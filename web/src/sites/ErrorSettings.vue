@@ -4,7 +4,7 @@ import { api, errorText } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import type { IssueList, ListedProject, Project } from '../errors/types';
 import { patchProject, projects } from '../workspace';
-import { environmentNames, projectChanges, projectForm } from './project-form';
+import { environmentNames, projectChanges, projectForm, REPORT_HINT } from './project-form';
 
 const props = defineProps<{ project: ListedProject; isApp: boolean }>();
 const emit = defineEmits<{ saved: [] }>();
@@ -13,7 +13,7 @@ const emit = defineEmits<{ saved: [] }>();
 const saved = { ...props.project };
 const form = reactive(projectForm(saved));
 const caps = [
-  { key: 'daily_item_cap', label: 'Events per day' },
+  { key: 'daily_item_cap', label: 'Reports per day' },
   { key: 'daily_new_issue_cap', label: 'New issues per day' },
   { key: 'max_issues', label: 'Stored issues' },
 ] as const;
@@ -104,6 +104,7 @@ void loadEnvironments();
         {{ label }}
         <input v-model.number="form[key]" type="number" min="1" max="1000000" required />
       </label>
+      <p class="hint">{{ REPORT_HINT }}</p>
     </fieldset>
     <p v-if="error" role="alert">{{ error }}</p>
     <button class="btn btn-primary" type="submit" :disabled="busy">Save</button>
@@ -146,6 +147,10 @@ legend {
   margin-top: 5px;
   color: var(--muted);
   font-size: 12px;
+}
+fieldset .hint {
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
 .warning {
   color: #865006;

@@ -3,6 +3,7 @@ import { ref, onBeforeUnmount, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { LinkIcon, CheckIcon } from '@lucide/vue';
 import { breakdownRequestKey, queryString } from '../dashboard-data';
+import { publicOrigin } from '../workspace';
 import ReportDialog from '../components/ReportDialog.vue';
 import Tip from '../components/Tip.vue';
 const route = useRoute();
@@ -27,7 +28,7 @@ async function copy() {
   }
 
   const href = router.resolve({ path: '/dashboard', query: Object.fromEntries(params) }).href;
-  const link = new URL(href, location.origin).href;
+  const link = new URL(href, publicOrigin()).href;
   try {
     await navigator.clipboard.writeText(link);
     copied.value = true;

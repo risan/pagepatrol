@@ -7,7 +7,7 @@ let lastChange: Promise<unknown> = Promise.resolve();
 import { computed, onMounted, ref } from 'vue';
 import { api, errorText } from '../api';
 import type { Site } from '../shared/types';
-import { reloadWorkspace } from '../workspace';
+import { publicOrigin, reloadWorkspace } from '../workspace';
 
 const props = defineProps<{ site: Site }>();
 const emit = defineEmits<{ saved: [] }>();
@@ -39,8 +39,8 @@ const typedDomain = ref('');
 const busy = ref(false);
 const ready = ref(false);
 const error = ref('');
-const popularUrl = `${window.location.origin}/api/v1/popular?site=${encodeURIComponent(props.site.id)}`;
-const publicPageUrl = `${window.location.origin}/public/${encodeURIComponent(props.site.id)}`;
+const popularUrl = `${publicOrigin()}/api/v1/popular?site=${encodeURIComponent(props.site.id)}`;
+const publicPageUrl = `${publicOrigin()}/public/${encodeURIComponent(props.site.id)}`;
 
 /** The tracker on the site reads the parameter and remembers the choice in this browser. */
 function ownVisitsUrl(host: string, choice: 'ignore' | 'count'): string {

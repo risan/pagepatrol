@@ -30,7 +30,7 @@ import { capitalize, countryName, formatNumber, PERIOD_WORDS } from '../format';
 import { ALL_SITES } from '../shared/all-sites';
 import { CHANNEL_LABELS } from '../shared/channels';
 import type { Breakdown, Period } from '../shared/types';
-import { entries, entryOfQuery, reloadWorkspace, sites } from '../workspace';
+import { entries, entryOfQuery, reloadWorkspace, sites, trafficQuery } from '../workspace';
 import Acquisition from './Acquisition.vue';
 import CopyReport from './CopyReport.vue';
 import CustomDates from './CustomDates.vue';
@@ -92,8 +92,9 @@ const liveCount = ref<{ url: string; live: number | null } | null>(null);
 const liveSequence = createRequestSequence();
 let liveTimer: number | null = null;
 
+const reportQuery = computed(() => trafficQuery(route.query));
 // Only the count for the filters in the address, never the one of the report shown before.
-const live = computed(() => (liveCount.value?.url === buildLiveUrl(route.query) ? liveCount.value.live : null));
+const live = computed(() => (liveCount.value?.url === buildLiveUrl(reportQuery.value) ? liveCount.value.live : null));
 const currentPeriod = computed(() => normalizedPeriod(route.query));
 /** An app has no traffic, but the choice in the header can be one after a visit to the error pages. */
 const appOnly = computed(() => {
@@ -102,11 +103,11 @@ const appOnly = computed(() => {
   return entry && !entry.site ? entry : null;
 });
 const activeSite = computed(() => {
-  if (queryString(route.query, 'site') === ALL_SITES && sites.value.length > 1) {
+  if (queryString(reportQuery.value, 'site') === ALL_SITES && sites.value.length > 1) {
     return { id: ALL_SITES, title: 'All projects' };
   }
 
-  const site = entryOfQuery(route.query)?.site;
+  const site = entryOfQuery(reportQuery.value)?.site;
   return site ? { id: site.id, title: site.domain } : null;
 });
 const reportFilters = computed(() => {
@@ -216,7 +217,7 @@ function siteQueryIsCanonical(): boolean {
   const firstSite = entries.value.find((entry) => entry.site)!;
   const selected = activeSite.value ?? firstSite;
 
-  if (queryString(route.query, 'site') !== selected.id) {
+  if (queryString(reportQuery.value, 'site') !== selected.id) {
     void router.replace({ query: siteQuery(route.query, selected.id) });
     return false;
   }
@@ -240,12 +241,12 @@ async function loadBreakdown(): Promise<void> {
 
   void loadLive();
   const request = requestSequence.begin();
-  const requested = breakdownRequestKey(route.query);
+  const requested = breakdownRequestKey(reportQuery.value);
   loading.value = true;
   loadError.value = null;
 
   try {
-    const breakdown = await api<Breakdown>(buildBreakdownUrl(route.query, localTimezoneOffset()));
+    const breakdown = await api<Breakdown>(buildBreakdownUrl(reportQuery.value, localTimezoneOffset()));
 
     if (!requestSequence.isCurrent(request)) {
       return;
@@ -278,7 +279,7 @@ async function loadLive(): Promise<void> {
   }
 
   const request = liveSequence.begin();
-  const url = buildLiveUrl(route.query);
+  const url = buildLiveUrl(reportQuery.value);
   let count: number | null = null;
   try {
     count = (await api<{ live: number }>(url)).live;
@@ -353,7 +354,7 @@ async function selectSite(siteId: string) {
   void router.push({ query: siteQuery(route.query, siteId) });
 }
 
-watch(() => breakdownRequestKey(route.query), loadBreakdown, { flush: 'post', immediate: true });
+watch(() => breakdownRequestKey(reportQuery.value), loadBreakdown, { flush: 'post', immediate: true });
 
 onMounted(() => {
   clockTimer = window.setInterval(() => {

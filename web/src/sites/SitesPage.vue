@@ -22,6 +22,7 @@ import { formatBytes, formatDate, formatNumber } from '../format';
 import type { SiteActivity } from '../shared/types';
 import { entries, latestClient, reloadWorkspace, type Entry } from '../workspace';
 import AddDialog from './AddDialog.vue';
+import { REPORT_HINT } from './project-form';
 import SettingsDialog from './SettingsDialog.vue';
 import SetupDialog from './SetupDialog.vue';
 
@@ -90,7 +91,7 @@ function openAdded(id: string): void {
   void load();
 }
 
-function errorsToday({ project }: Entry): number | null {
+function reportsToday({ project }: Entry): number | null {
   return project && project.today_items + project.today_dropped;
 }
 
@@ -126,7 +127,7 @@ const columns: GridColumn<Row>[] = [
     searchValue: () => '',
     width: 'minmax(5rem, 0.6fr)',
   },
-  { id: 'errors', label: 'Errors today', value: errorsToday, searchValue: () => '', width: 'minmax(6.5rem, 0.8fr)' },
+  { id: 'errors', label: 'Reports today', value: reportsToday, searchValue: () => '', width: 'minmax(6.5rem, 0.8fr)' },
   {
     id: 'added',
     label: 'Added',
@@ -205,8 +206,8 @@ const columns: GridColumn<Row>[] = [
       </template>
       <template #cell-errors="{ row }">
         <template v-if="row.project">
-          <span :title="`Up to ${formatNumber(row.project.daily_item_cap)} a day are stored`"
-            >{{ formatNumber(errorsToday(row)!) }}
+          <span :title="`${REPORT_HINT} Up to ${formatNumber(row.project.daily_item_cap)} a day are stored.`"
+            >{{ formatNumber(reportsToday(row)!) }}
             <span class="muted">/ {{ formatNumber(row.project.daily_item_cap) }}</span></span
           >
           <span v-if="row.project.today_dropped" class="dropped"

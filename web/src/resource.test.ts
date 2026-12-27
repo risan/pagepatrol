@@ -29,7 +29,8 @@ it('drops a slow answer to an older question, and keeps the answer when a refres
   await refresh();
   expect([data.value, error.value, loading.value]).toEqual([{ name: '/two' }, 'Try later', false]);
 
-  url.value = '/three';
-  await vi.waitFor(() => expect(data.value).toBeNull());
+  url.value = '/one';
+  await nextTick();
+  expect([data.value, loading.value]).toEqual([null, true]);
   scope.stop();
 });

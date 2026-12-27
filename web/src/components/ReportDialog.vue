@@ -9,7 +9,7 @@ const props = defineProps<{
   /** While a change is on its way, or while the dialog shows something only once. */
   locked?: boolean;
 }>();
-defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const titleId = useId();
 onMounted(() => dialog.value?.showModal());
@@ -22,6 +22,15 @@ function dismiss(event: Event): void {
     dialog.value?.close();
   }
 }
+
+/** A browser closes the dialog at the second Escape in a row, without asking. */
+function closed(): void {
+  if (props.locked) {
+    dialog.value?.showModal();
+  } else {
+    emit('close');
+  }
+}
 </script>
 
 <template>
@@ -29,7 +38,7 @@ function dismiss(event: Event): void {
     ref="dialog"
     :class="{ wide }"
     :aria-labelledby="titleId"
-    @close="$emit('close')"
+    @close="closed"
     @cancel="dismiss"
     @click.self="dismiss"
   >
@@ -38,7 +47,7 @@ function dismiss(event: Event): void {
         <h2 :id="titleId" class="section-title">{{ title }}</h2>
         <p v-if="description">{{ description }}</p>
       </div>
-      <button type="button" class="dialog-close" aria-label="Close" @click="dialog?.close()">
+      <button type="button" class="dialog-close" aria-label="Close" :disabled="locked" @click="dismiss">
         <XIcon :size="17" aria-hidden="true" />
       </button>
     </header>

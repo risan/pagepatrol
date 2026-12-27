@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import type { SourceQuality, QualityGroup } from '../shared/types';
 import { buildBreakdownUrl } from '../dashboard-data';
+import { trafficQuery } from '../workspace';
 import { api } from '../api';
 import GridDataDialog from '../components/GridDataDialog.vue';
 import ReportDialog from '../components/ReportDialog.vue';
@@ -91,7 +92,7 @@ async function load() {
   error.value = '';
   try {
     rows.value = await api<SourceQuality[]>(
-      buildBreakdownUrl(route.query, props.offset, props.asOf) + '&quality=' + props.group,
+      buildBreakdownUrl(trafficQuery(route.query), props.offset, props.asOf) + '&quality=' + props.group,
       {
         signal: controller.signal,
       },
