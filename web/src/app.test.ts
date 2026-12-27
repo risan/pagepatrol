@@ -86,7 +86,7 @@ it('drops the issues and the selection of one project as soon as another one is 
 
   const next = Promise.withResolvers<object>();
   answers['/errors/issues'] = () => next.promise;
-  await router.push('/dashboard/errors?site=app:2');
+  await router.push('/dashboard/errors?site=app:2&q=disk');
   await vi.waitFor(() => expect(text()).toContain('Loading issues'));
   expect(text()).not.toContain('Problem 11');
   expect(button('Resolve')).toBeUndefined();

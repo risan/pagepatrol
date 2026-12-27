@@ -148,6 +148,10 @@ legend {
   color: var(--muted);
   font-size: 12px;
 }
+fieldset .hint {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
 .warning {
   color: #865006;
 }

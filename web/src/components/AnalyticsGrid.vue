@@ -381,7 +381,8 @@ function toggleMobileSortDirection(): void {
         </div>
         <div v-if="visibleRows.length === 0" class="analytics-grid-row analytics-grid-empty-row" role="row">
           <div class="analytics-grid-empty" role="cell" :aria-colspan="visibleColumns.length" aria-live="polite">
-            <template v-if="search">No {{ label.toLowerCase() }} match “{{ search }}”.</template>
+            <!-- A list from the server can still be on its way. -->
+            <template v-if="search && !remote">No {{ label.toLowerCase() }} match “{{ search }}”.</template>
             <slot v-else name="empty">{{ emptyText }}</slot>
           </div>
         </div>
