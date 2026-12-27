@@ -14,7 +14,7 @@ use mcp_starter::work::Work;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::Shared;
-use crate::{assets, auth, errors, http, mcp, traffic};
+use crate::{assets, auth, backup, errors, http, mcp, traffic};
 
 /// Hard caps on what is read into memory. The handlers check their own, lower limits and answer those politely.
 const PUBLIC_BODY: usize = 128 << 10;
@@ -105,6 +105,7 @@ pub async fn schedule(app: Shared, shutdown: CancellationToken) {
         if slot % 288 == 36 {
             errors::daily(&app).await;
             traffic::daily(&app).await;
+            backup::daily(&app).await;
         }
     }
 }

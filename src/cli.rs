@@ -14,7 +14,8 @@ use tokio_util::task::TaskTracker;
 use crate::app::{App, system_clock};
 use crate::auth::{Auth, open_store};
 use crate::config::Config;
-use crate::db::Db;
+use crate::db::{self, Db};
+use crate::import;
 use crate::mail::Mailer;
 use crate::mcp::SERVICE;
 
@@ -25,6 +26,7 @@ const USAGE: &str = "usage: pagepulse <command>
   status              show whether a password is set, and the size of the database
   revoke-tokens       disconnect every AI assistant
   backup <file>       write a complete copy of the database to a new file
+  import <file>       add the data of the old PagePulse or Ooops! app; the server must be stopped
 
 Settings are environment variables: see docs/setup.md.
 ";
@@ -61,29 +63,30 @@ async fn dispatch(args: &[String], io: &mut Io, getenv: &Getenv) -> Result<Optio
                 .read(|state| oauth_status(state, jiff::Timestamp::now()))
                 .await
                 .map_err(|error| error.to_string())?;
-            let size = std::fs::metadata(config.data_dir.join("pagepulse.db")).map_or(0, |file| file.len());
+            let size = std::fs::metadata(config.data_dir.join(db::FILE_NAME)).map_or(0, |file| file.len());
             let _ = writeln!(io.stdout, "{state}Database: {:.1} MB", size as f64 / (1 << 20) as f64);
         }
-        ["backup", file] => backup(&config, Path::new(file))?,
+        ["backup", file] => {
+            db::copy_to(&config.data_dir.join(db::FILE_NAME), Path::new(file))?;
+        }
+        ["import", file] => {
+            let store = store()?;
+            // Also refuses while the server runs.
+            let lease = Lease::acquire(&store, &SERVICE).map_err(|error| error.to_string())?;
+
+            // Makes the tables.
+            drop(Db::open(&config.data_dir).map_err(|error| format!("database: {error}"))?);
+
+            for (table, rows) in import::run(&config.data_dir.join(db::FILE_NAME), Path::new(file))? {
+                let _ = writeln!(io.stdout, "{table}: {rows} rows added");
+            }
+
+            return Ok(Some(lease));
+        }
         _ => return Err(format!("unknown command\n\n{USAGE}")),
     }
 
     Ok(None)
-}
-
-/// A consistent copy, also while the server runs. Refuses a file that exists.
-fn backup(config: &Config, file: &Path) -> Result<(), String> {
-    if file.exists() {
-        return Err(format!("{} exists already", file.display()));
-    }
-
-    let source = config.data_dir.join("pagepulse.db");
-    let connection = rusqlite::Connection::open_with_flags(&source, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|error| format!("{}: {error}", source.display()))?;
-
-    connection.execute("VACUUM INTO ?1", [file.to_string_lossy()]).map_err(|error| error.to_string())?;
-
-    Ok(())
 }
 
 async fn serve_until_stopped(config: Config, io: &mut Io) -> Result<Lease, String> {

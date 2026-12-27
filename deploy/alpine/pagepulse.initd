@@ -1,0 +1,29 @@
+#!/sbin/openrc-run
+
+name="pagepulse"
+description="Web analytics and error tracking"
+
+command="/usr/local/bin/pagepulse"
+command_args="serve"
+command_user="pagepulse:pagepulse"
+# The log has no line for each request, only failures.
+output_log="/var/log/pagepulse/pagepulse.log"
+error_log="/var/log/pagepulse/pagepulse.log"
+
+# A panic ends the process on purpose (panic = "abort"); supervise-daemon starts it again.
+supervisor="supervise-daemon"
+respawn_delay=2
+respawn_max=5
+
+# On stop, SIGTERM lets the server finish the requests it already started.
+retry="TERM/65/KILL/5"
+
+# The memory cap of this service is rc_cgroup_settings in /etc/conf.d/pagepulse.
+
+depend() {
+	need net
+}
+
+start_pre() {
+	checkpath --directory --owner pagepulse:pagepulse --mode 0750 /var/log/pagepulse
+}
