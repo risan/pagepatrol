@@ -34,11 +34,13 @@
 
     // The site owner can turn counting off in their own browser. Nothing is stored for other readers. The choice is
     // stored under the name of PagePulse, so one that was made there still counts.
-    var query = new URLSearchParams(location.search);
-    var choice = query.get('pagepatrol') || query.get('pagepulse');
-    if (choice !== 'ignore' && choice !== 'count') {
-      choice = null;
-    }
+    var choice = null;
+    var choices = ['pagepulse', 'pagepatrol'].filter(function (name) {
+      var value = new URLSearchParams(location.search).get(name);
+      var known = value === 'ignore' || value === 'count';
+      choice = known ? value : choice;
+      return known;
+    });
 
     // Read for each event: the choice can change after a prerendered page was loaded. The choice in
     // the address counts even when the browser blocks storage.
@@ -75,7 +77,9 @@
     };
 
     var metaSlug = function () {
-      var meta = document.querySelector('meta[name="pagepatrol:slug"], meta[name="cf-analytics:slug"]');
+      var meta =
+        document.querySelector('meta[name="pagepatrol:slug"]') ||
+        document.querySelector('meta[name="cf-analytics:slug"]');
       return (meta && meta.getAttribute('content')) || undefined;
     };
 
@@ -212,7 +216,8 @@
 
         var detail = data ? { slug: slug, views: data.views, likes: data.likes } : null;
         document.dispatchEvent(new CustomEvent('pagepatrol:pageview', { detail: detail }));
-        if (window.cfAnalytics === api) {
+        // The script of PagePulse can be on this page and not have started yet.
+        if (window.cfAnalytics === api && document.querySelectorAll('script[data-site]').length < 2) {
           document.dispatchEvent(new CustomEvent('cf-analytics:pageview', { detail: detail }));
         }
 
@@ -272,8 +277,9 @@
         .catch(none)
         .then(function () {
           var url = new URL(location.href);
-          url.searchParams.delete('pagepatrol');
-          url.searchParams.delete('pagepulse');
+          choices.forEach(function (name) {
+            url.searchParams.delete(name);
+          });
           history.replaceState(history.state, '', url);
         })
         .catch(none);
