@@ -8,8 +8,6 @@ export interface Guide {
   title: string;
   description: string;
   source: string;
-  /** Shows the description, for a guide without its own first sentence. */
-  intro?: boolean;
 }
 
 export const GUIDES: Guide[] = [

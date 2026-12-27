@@ -315,11 +315,6 @@ pre code {
   font-size: clamp(2rem, 1.5rem + 1.6vw, 2.5rem);
 }
 
-.prose .lead {
-  margin-top: 0.5rem;
-  color: var(--muted);
-}
-
 .prose h2 {
   margin-top: 2rem;
   padding-top: 1rem;
