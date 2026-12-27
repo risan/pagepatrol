@@ -93,3 +93,42 @@ async fn bad_input_is_an_error_the_assistant_can_read() {
         assert!(failed && text.contains(part), "{name}: {text}");
     }
 }
+
+#[tokio::test]
+async fn an_assistant_reads_and_resolves_an_issue() {
+    let test = connected().await;
+    let (created, _) = tool(&test, "create_project", json!({ "name": "Shop" })).await;
+    let project: Value = serde_json::from_str(&created).unwrap();
+
+    assert_eq!(project["endpoint"], "https://stats.example.com/api/ingest");
+
+    let event = json!({
+        "release": "v1",
+        "items": [{
+            "fp": "00000000deadbeef",
+            "level": "error",
+            "message": "It broke",
+            "count": 2,
+            "sample": { "stack": "at /app.js:1:1", "url": "https://shop.example/cart?token=secret" },
+        }],
+    });
+    let path = format!("/api/ingest?key={}", project["key"].as_str().unwrap());
+
+    assert_eq!(test.post(&path, event).await.status, StatusCode::ACCEPTED);
+
+    let (issues, _) = tool(&test, "list_issues", json!({ "q": "broke" })).await;
+    let issues: Value = serde_json::from_str(&issues).unwrap();
+    let id = issues["issues"][0]["id"].clone();
+    let (issue, _) = tool(&test, "get_issue", json!({ "issue_id": id })).await;
+
+    assert!(issue.contains("https://shop.example/cart") && !issue.contains("secret"), "{issue}");
+
+    let (trend, _) = tool(&test, "get_issue_trend", json!({ "issue_id": id, "days": 2 })).await;
+
+    assert_eq!(trend, r#"[{"date":"2026-06-09","count":0},{"date":"2026-06-10","count":2}]"#);
+
+    let (_, failed) = tool(&test, "resolve_issue", json!({ "issue_id": id })).await;
+
+    assert!(!failed);
+    assert_eq!(test.sql("SELECT status FROM issues"), "resolved");
+}

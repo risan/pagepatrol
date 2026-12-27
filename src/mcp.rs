@@ -21,6 +21,7 @@ use serde_json::{Map, Value, json};
 use tower::ServiceExt;
 
 use crate::app::Shared;
+use crate::errors::trace;
 
 pub static SERVICE: ServiceInfo = ServiceInfo {
     command: "pagepulse",
@@ -721,9 +722,8 @@ impl Tools {
     async fn get_issue(&self, Parameters(input): Parameters<IssueInput>) -> CallToolResult {
         finish(
             async {
-                let mut answer = self.issue(input.issue_id).await?;
-                let samples = answer["samples"].take();
-                let samples = self.mapped(&answer["issue"], samples).await?;
+                let answer = self.issue(input.issue_id).await?;
+                let samples = self.mapped(&answer["issue"], &answer["samples"]).await?;
 
                 Ok(text(&json!({ "issue": answer["issue"], "daily": answer["daily"], "samples": samples })))
             }
@@ -738,14 +738,14 @@ impl Tools {
     async fn get_mapped_stack(&self, Parameters(input): Parameters<SampleInput>) -> CallToolResult {
         finish(
             async {
-                let mut answer = self.issue(input.issue_id).await?;
-                let sample = answer["samples"][input.sample].take();
+                let answer = self.issue(input.issue_id).await?;
+                let sample = &answer["samples"][input.sample];
 
                 if sample.is_null() {
                     return Ok(text(&json!({ "available": false })));
                 }
 
-                let samples = self.mapped(&answer["issue"], json!([sample])).await?;
+                let samples = self.mapped(&answer["issue"], &json!([sample])).await?;
                 let mut result = pick(&samples[0], &["ts", "release", "stack", "mapped_stack", "map_lookup_failed"]);
 
                 result["available"] = true.into();
@@ -943,9 +943,16 @@ impl Tools {
         )
     }
 
-    /// The samples of an issue as an assistant may see them, with source-mapped stacks where a map is published.
-    async fn mapped(&self, _issue: &Value, samples: Value) -> Result<Value, String> {
-        Ok(samples)
+    /// The samples of an issue as an assistant may see them, with mapped stacks where a source map is published.
+    async fn mapped(&self, issue: &Value, samples: &Value) -> Result<Vec<Value>, String> {
+        let project = issue["project_id"].as_i64().unwrap_or_default();
+        let samples = samples.as_array().map(Vec::as_slice).unwrap_or_default();
+
+        trace::sample_details(&self.app, project, samples).await.map_err(|error| {
+            eprintln!("mapped stacks: {error}");
+
+            "Pagepulse could not read the source maps.".to_string()
+        })
     }
 }
 
