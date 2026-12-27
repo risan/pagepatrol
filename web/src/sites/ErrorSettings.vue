@@ -60,12 +60,8 @@ async function save(): Promise<void> {
   }
 }
 
-/** The server deletes a part in each request, so that a large project does not stop the others. */
 async function deleteProject(): Promise<void> {
-  for (let done = false; !done;) {
-    ({ done } = await api<{ done: boolean }>(`/dashboard/api/errors/projects/${saved.id}`, { method: 'DELETE' }));
-  }
-
+  await api(`/dashboard/api/errors/projects/${saved.id}`, { method: 'DELETE' });
   emit('saved');
   await reloadWorkspace();
 }
