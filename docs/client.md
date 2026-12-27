@@ -1,6 +1,6 @@
-# Error client
+# Errors in apps
 
-The client sends the errors of a website, a Node.js program or a Cloudflare Worker to PagePatrol. It is not on npm. Write it
+The error client sends the errors of a website, a Node.js program or a Cloudflare Worker to PagePatrol. It is not on npm. Write it
 into your app from the folder of this repository, and commit it with the app:
 
 ```sh
@@ -323,11 +323,4 @@ import { checkIn } from "./vendor/pagepatrol/index.js";
 await checkIn("nightly import", 24 * 60);
 ```
 
-In a Worker it is `errors.checkIn("nightly import", 24 * 60, context)`. The number is the longest time between two runs in
-minutes, from 5 to 44,640 (31 days).
-
-- The first report starts the watch, so a job that never ran once is not known.
-- A report is late after a tenth of that time, but after 10 minutes at least and an hour at most.
-- You get one email for each job, and no other until it has reported again.
-- An app can have 20 jobs. **Jobs** in the dashboard lists them. Delete a job there that you removed or renamed.
-- Only environments that send emails are watched. Choose them in the settings of the app under **Sites**.
+See [Scheduled jobs](jobs.md) for the rules.

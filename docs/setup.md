@@ -1,4 +1,4 @@
-# Setup
+# Server setup
 
 This guide is for Alpine Linux, for example in a small Proxmox container. On another Linux only the service file differs.
 Run the commands as root in the container.
@@ -62,8 +62,24 @@ install -o pagepatrol -g pagepatrol -m 0600 /dev/null /var/lib/pagepatrol/smtp-p
 vi /var/lib/pagepatrol/smtp-password
 ```
 
+Then fill in the `PAGEPATROL_SMTP_*` and `PAGEPATROL_MAIL_*` lines in `/etc/conf.d/pagepatrol`, and restart.
+
 For Cloudflare Email Service the host is `smtp.mx.cloudflare.net`, the user is `api_token`, and the password is an API
 token that may send emails.
+
+## Settings
+
+All settings are variables in `/etc/conf.d/pagepatrol`.
+
+| Setting | Meaning | Without it |
+| :--- | :--- | :--- |
+| `PAGEPATROL_PUBLIC_URL` | The public HTTPS address. Needed for `/mcp` and for links in emails | `/mcp` is off |
+| `PAGEPATROL_LISTEN` | The address that the server listens on | `127.0.0.1:8090` |
+| `PAGEPATROL_DATA_DIR` | The folder of the database, the password hash, and the backups | `/var/lib/pagepatrol` |
+| `PAGEPATROL_TZ` | The time zone of the days in emails | `UTC` |
+| `PAGEPATROL_MAX_DB_MB` | Above this size, errors are only counted | `1024` |
+| `PAGEPATROL_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD_FILE` | The mail server. The port is `465` without a value | No emails |
+| `PAGEPATROL_MAIL_FROM`, `PAGEPATROL_MAIL_TO` | Who sends the emails, and who gets them | Needed with a mail server |
 
 ## Update
 

@@ -14,23 +14,65 @@ formats still work, so a website or an app only changes the host name.
 
 ## Start
 
+PagePatrol runs on your own server. You build it once, and copy one file there.
+
+You need:
+
+- a Linux server for x86_64, such as a small virtual machine or container;
+- Node 24, the Rust toolchain of `rust-toolchain.toml`, and [Zig](https://ziglang.org), to build the program;
+- an HTTPS address for the server, such as `stats.example.com`, before your websites can send data to it.
+
+### 1. Build it
+
+Run these in the folder of the source code:
+
 ```sh
 scripts/build-web.sh        # the dashboard, needs Node
-scripts/build-release.sh    # the static binary, needs Rust and Zig
+scripts/build-release.sh    # the program, needs Rust and Zig
+```
 
+### 2. Try it on your computer
+
+```sh
 export PAGEPATROL_DATA_DIR=./dev-data
 target/x86_64-unknown-linux-musl/release/pagepatrol set-password
 target/x86_64-unknown-linux-musl/release/pagepatrol serve
 ```
 
-Open <http://127.0.0.1:8090/dashboard>, log in, and add a website under **Sites**. It shows the script for your pages and
-the setup for the errors of your app.
+Open <http://127.0.0.1:8090/dashboard> and log in. To put it on a server, follow [Server setup](docs/setup.md).
 
-## More
+### 3. Add your website
 
-- [Send the errors of an app](docs/client.md), with source maps and scheduled jobs
-- [Install it on a server](docs/setup.md), with a Cloudflare Tunnel or a reverse proxy
-- [How it is built, and how the memory stays small](docs/architecture.md)
+Choose **Sites**, then **Add site**, and enter the domain. The dashboard shows the script for your pages. Put it in the
+`<head>` of every page:
+
+```html
+<script defer src="https://stats.example.com/script.js" data-site="example.com"></script>
+```
+
+The script counts nothing on `localhost`, so open your real website to test it. See [Tracking](docs/tracking.md).
+
+### 4. Report the errors of your app
+
+The same **Sites** page has the setup for errors. You copy a small client into your app, and start it with your key:
+
+```js
+init({ endpoint: "https://stats.example.com/api/ingest", key: "<project public key>" });
+```
+
+See [Errors in apps](docs/client.md).
+
+## Guides
+
+- [Tracking](docs/tracking.md): the script, button clicks, missing pages, campaigns, and likes
+- [Errors in apps](docs/client.md): the error client and source maps
+- [Scheduled jobs](docs/jobs.md): an email when a job does not run
+- [Dashboard](docs/dashboard.md): periods, filters, and issues
+- [AI assistants](docs/mcp.md): ask Claude or ChatGPT about your websites
+- [Metrics and privacy](docs/metrics.md): what each number means, and what is stored
+- [HTTP API](docs/api.md): every address for your own code
+- [Server setup](docs/setup.md): install, emails, updates, and backups
+- [How it is built](docs/architecture.md): the parts, and how the memory stays small
 
 ## Development
 
