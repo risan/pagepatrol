@@ -80,6 +80,7 @@ All settings are variables in `/etc/conf.d/pagepatrol`.
 | `PAGEPATROL_MAX_DB_MB` | Above this size, errors are only counted | `1024` |
 | `PAGEPATROL_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD_FILE` | The mail server. The port is `465` without a value | No emails |
 | `PAGEPATROL_MAIL_FROM`, `PAGEPATROL_MAIL_TO` | Who sends the emails, and who gets them | Needed with a mail server |
+| `PAGEPATROL_DEFAULT_SITE` | The website of calls to older addresses, such as `/api/views`, that name none | `risanb.com` |
 
 ## Update
 
