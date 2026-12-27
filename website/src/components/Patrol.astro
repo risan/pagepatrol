@@ -45,7 +45,7 @@ import { broken, site, stops } from '../lib/demo';
 </div>
 <p class="round-note">
   <span>{site.name} is a made-up website. These are its last 7 days.</span>
-  <button type="button" id="motion" aria-pressed="false" hidden>
+  <button type="button" id="motion" hidden>
     <PauseIcon class="pause" size={14} aria-hidden="true" />
     <PlayIcon class="play" size={14} aria-hidden="true" />
     <span>Pause motion</span>
@@ -75,7 +75,6 @@ import { broken, site, stops } from '../lib/demo';
   button.hidden = false;
   button.addEventListener('click', toggleMotion);
   onMotion((on) => {
-    button.setAttribute('aria-pressed', String(!on));
     button.querySelector('span')!.textContent = on ? 'Pause motion' : 'Play motion';
   });
 </script>

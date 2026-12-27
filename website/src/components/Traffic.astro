@@ -54,7 +54,7 @@ const number = (value: number) => value.toLocaleString('en-US');
           </ul>
 
           <div class="card chart">
-            <h4><ChartLineIcon size={14} aria-hidden="true" /> Visitors over time</h4>
+            <h3><ChartLineIcon size={14} aria-hidden="true" /> Visitors over time</h3>
             <div class="plot">
               <div class="scale" aria-hidden="true">
                 <span>{number(max)}</span>
@@ -76,7 +76,7 @@ const number = (value: number) => value.toLocaleString('en-US');
           </div>
 
           <div class="card sources">
-            <h4><WaypointsIcon size={14} aria-hidden="true" /> Traffic sources</h4>
+            <h3><WaypointsIcon size={14} aria-hidden="true" /> Traffic sources</h3>
             <ul class="rows">
               {sources.map(([name, views]) => (
                 <li style={`--part:${views / sources[0][1]}`}><span>{name}</span> <b>{number(views)}</b></li>
@@ -85,7 +85,7 @@ const number = (value: number) => value.toLocaleString('en-US');
           </div>
 
           <div class="card">
-            <h4><FilesIcon size={14} aria-hidden="true" /> Pages</h4>
+            <h3><FilesIcon size={14} aria-hidden="true" /> Pages</h3>
             <ul class="rows">
               {pages.map(([path, views]) => (
                 <li style={`--part:${views / pages[0][1]}`}><span>{path}</span> <b>{number(views)}</b></li>
@@ -94,7 +94,7 @@ const number = (value: number) => value.toLocaleString('en-US');
           </div>
 
           <div class="card">
-            <h4><MousePointerClickIcon size={14} aria-hidden="true" /> Button clicks</h4>
+            <h3><MousePointerClickIcon size={14} aria-hidden="true" /> Button clicks</h3>
             <table>
               <thead><tr><th>Button</th><th>Clicks</th><th>Visitors</th></tr></thead>
               <tbody>
@@ -106,7 +106,7 @@ const number = (value: number) => value.toLocaleString('en-US');
           </div>
 
           <div class="card">
-            <h4><FileQuestionMarkIcon size={14} aria-hidden="true" /> Missing pages</h4>
+            <h3><FileQuestionMarkIcon size={14} aria-hidden="true" /> Missing pages</h3>
             <table>
               <thead><tr><th>Missing page</th><th>Hits</th></tr></thead>
               <tbody>

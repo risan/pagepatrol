@@ -11,7 +11,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
 
   <div class="dash-body" data-view="list" hidden>
     <div class="card wide issue-list">
-      <h4><BugIcon size={14} aria-hidden="true" /> Issues</h4>
+      <h3><BugIcon size={14} aria-hidden="true" /> Issues</h3>
       <p class="tabs" role="group" aria-label="Issues by status">
         <button type="button" data-status="open" aria-pressed="true">Open <span data-count="open">3</span></button>
         <button type="button" data-status="resolved" aria-pressed="false">Resolved <span data-count="resolved">4</span></button>
@@ -46,7 +46,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
           <button type="button" class="back"><ArrowLeftIcon size={14} aria-hidden="true" /> Errors</button> / {site.name} / <b>#{id}</b>
         </p>
         <div class="card wide issue-head">
-          <h4 tabindex="-1">{type}</h4>
+          <h3 tabindex="-1">{type}</h3>
           <span class="level" data-level={level}>{level}</span>
           <span class="status" role="status">Open</span>
           <button type="button" class="resolve">Resolve</button>
@@ -56,7 +56,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
         <div class="issue-main">
           <p class="facts"><span>{event}</span> <span>production</span> <span>Release <code>1.4.0</code></span></p>
           <div class="card">
-            <h4><CodeXmlIcon size={14} aria-hidden="true" /> Stack trace</h4>
+            <h3><CodeXmlIcon size={14} aria-hidden="true" /> Stack trace</h3>
             <button type="button" class="files" aria-pressed="false">Show built files</button>
             <div class="stack" tabindex="0" role="region" aria-label="Stack trace">
               <p class="title"><code>{type}: {message}</code></p>
@@ -73,7 +73,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
             </div>
           </div>
           <div class="card">
-            <h4><FootprintsIcon size={14} aria-hidden="true" /> What happened before</h4>
+            <h3><FootprintsIcon size={14} aria-hidden="true" /> What happened before</h3>
             <ol class="steps">
               {steps.map(([kind, text, offset]) => {
                 const Icon = stepIcons[kind as keyof typeof stepIcons];
@@ -86,7 +86,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
         </div>
 
         <div class="card overview">
-          <h4>Overview</h4>
+          <h3>Overview</h3>
           <dl>
             <div><dt>Events</dt><dd>{events}</dd></div>
             <div><dt>Page visits</dt><dd>{visits}</dd></div>
@@ -123,7 +123,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
   rows.forEach((row) =>
     row.querySelector('button')!.addEventListener('click', () => {
       show(row.dataset.issue!);
-      demo.querySelector<HTMLElement>(`[data-view="${row.dataset.issue}"] h4`)!.focus();
+      demo.querySelector<HTMLElement>(`[data-view="${row.dataset.issue}"] h3`)!.focus();
     }),
   );
   tabs.forEach((tab) =>

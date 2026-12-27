@@ -458,8 +458,14 @@ pre code {
     min-width: 8rem;
   }
 
-  .prose td:nth-child(2) {
+  .prose td:nth-child(2):not(:last-child) {
     min-width: 13rem;
+  }
+
+  /* A long call breaks, so that a table with two columns needs no sideways scrolling. */
+  .prose td:first-child code {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

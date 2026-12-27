@@ -472,8 +472,8 @@ h1 {
   text-align: left;
 }
 
-#motion[aria-pressed='true'] .pause,
-#motion[aria-pressed='false'] .play {
+[data-still] #motion .pause,
+html:not([data-still]) #motion .play {
   display: none;
 }
 
@@ -814,7 +814,7 @@ h1 {
   cursor: pointer;
 }
 
-.window h4 {
+.window h3 {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -839,6 +839,10 @@ h1 {
   padding: 0.6rem 0.75rem;
   background: #132238;
   color: #fff;
+}
+
+.dash-bar :focus-visible {
+  outline-color: #fff;
 }
 
 .dash-brand {
@@ -1182,7 +1186,7 @@ h1 {
   gap: 0.4rem 0.6rem;
 }
 
-.issue-head h4 {
+.issue-head h3 {
   font-size: 1.125rem;
 }
 
