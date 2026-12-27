@@ -19,12 +19,12 @@
       return Promise.resolve(null);
     };
 
-    // Websites made for PagePulse call it by its old name. While its own script is on the page too, that name is
-    // never taken, not even before that script has loaded: the website would show the wrong numbers.
+    // Websites made for PagePulse call it by its old name. A page that has both scripts turns that off with
+    // data-legacy="false", or it could show the wrong numbers.
     var api = null;
     var publish = function (functions) {
       api = window.pagePatrol = functions;
-      if (!window.cfAnalytics && document.querySelectorAll('script[data-site]').length < 2) {
+      if (!window.cfAnalytics && script.getAttribute('data-legacy') !== 'false') {
         window.cfAnalytics = api;
       }
     };

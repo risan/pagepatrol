@@ -42,8 +42,8 @@ beforeEach(() => {
 interface FakeOptions {
   /** What another script put on the page before. */
   window?: Record<string, unknown>;
-  /** The number of tracker scripts on the page. */
-  trackers?: number;
+  /** The attribute data-legacy of the script tag. */
+  legacy?: string;
   /** The page names, by the name of their meta tag. */
   metas?: Record<string, string>;
   hostname?: string;
@@ -104,6 +104,10 @@ function runTracker(options: FakeOptions = {}) {
           return options.site === undefined ? 'example.com' : options.site;
         }
 
+        if (name === 'data-legacy') {
+          return options.legacy ?? null;
+        }
+
         if (name === 'data-outbound') {
           return options.outbound ?? null;
         }
@@ -122,7 +126,6 @@ function runTracker(options: FakeOptions = {}) {
       ? { scrollHeight: options.scroll.height, clientHeight: options.scroll.view, scrollTop: options.scroll.top }
       : undefined,
     body: options.scroll ? { scrollHeight: options.scroll.height } : undefined,
-    querySelectorAll: () => ({ length: options.trackers ?? 1 }),
     querySelector: (selector: string) => {
       if (options.throwOnQuery) {
         throw new Error('broken page');
@@ -799,8 +802,8 @@ describe('websites made for PagePulse', () => {
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id, name: 'Share' });
   });
 
-  it('leaves the old name and the old event alone while the script of PagePulse is still loading', async () => {
-    const tracker = runTracker({ trackers: 2 });
+  it('leaves the old name and the old event alone when the page asks for it', async () => {
+    const tracker = runTracker({ legacy: 'false' });
     await tracker.api.last;
     expect(tracker.window.cfAnalytics).toBeUndefined();
     expect(tracker.dispatched.map((event) => event.type)).toEqual(['pagepatrol:pageview']);

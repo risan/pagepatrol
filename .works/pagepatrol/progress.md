@@ -13,6 +13,6 @@
   emails and no source maps of that site.
 - The website is online since 2026-12-27 at `https://pagepatrol.risanb.com` (Worker `pagepatrol-website`). It is published
   by hand: `npm run build`, then `npx cf --profile risan deploy ./dist` in `website/`, with `CLOUDFLARE_ACCOUNT_ID` set.
-- `risanb.com` takes part in the test too. Its PagePulse script tag must stand before the one of PagePatrol: the second
-  script sees the first tag, and leaves the name `cfAnalytics` to it.
+- `risanb.com` takes part in the test too. The PagePatrol tag there has `data-legacy="false"`, which leaves the name
+  `cfAnalytics` to PagePulse, and with it the counts that the pages show.
 - Next, after a yes of the owner: move the live data and the other websites. The import needs empty tables, so it replaces what the test collected.
