@@ -116,7 +116,7 @@ try {
   headers.Cookie = login.headers.get('set-cookie').split(';')[0];
 
   const view = (i) =>
-    fetch(`${BASE}/api/v1/event`, {
+    fetch(`${BASE}/api/v1/views`, {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain',
