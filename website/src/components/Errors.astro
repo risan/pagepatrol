@@ -1,0 +1,162 @@
+---
+import { ArrowLeftIcon, BugIcon, CodeXmlIcon, CompassIcon, FootprintsIcon, MousePointerClickIcon, NetworkIcon } from '@lucide/astro';
+import DashBar from './DashBar.astro';
+import { issues, site } from '../lib/demo';
+
+const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch: NetworkIcon };
+---
+
+<div class="window" id="errors-demo" data-nosnippet>
+  <DashBar current="Errors" />
+
+  <div class="dash-body" data-view="list" hidden>
+    <div class="card wide issue-list">
+      <h4><BugIcon size={14} aria-hidden="true" /> Issues</h4>
+      <p class="tabs" role="group" aria-label="Issues by status">
+        <button type="button" data-status="open" aria-pressed="true">Open <span data-count="open">3</span></button>
+        <button type="button" data-status="resolved" aria-pressed="false">Resolved <span data-count="resolved">4</span></button>
+      </p>
+      <p class="columns" aria-hidden="true"><span>Issue</span><span>Events</span><span>Visits</span><span>Last seen</span></p>
+      <ul>
+        {
+          issues.map(({ id, type, level, message, events, visits, first, last, regressed }) => (
+            <li data-issue={id}>
+              <button type="button">
+                <span class="issue">
+                  <b>{type}</b> <span class="level" data-level={level}>{level}</span>
+                  <code>{message}</code>
+                  <small>{regressed && <em>Regressed</em>} First seen {first}</small>
+                </span>
+                <span><span class="unseen">Events: </span>{events}</span>
+                <span><span class="unseen">Page visits: </span>{visits}</span>
+                <span><span class="unseen">Last seen: </span>{last}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="none" hidden>No issues from this demo here.</p>
+    </div>
+  </div>
+
+  {
+    issues.map(({ id, type, level, message, events, visits, seen, event, built, original, steps }, index) => (
+      <div class="dash-body" data-view={id} hidden={index > 0}>
+        <p class="crumbs">
+          <button type="button" class="back"><ArrowLeftIcon size={14} aria-hidden="true" /> Errors</button> / {site.name} / <b>#{id}</b>
+        </p>
+        <div class="card wide issue-head">
+          <h4 tabindex="-1">{type}</h4>
+          <span class="level" data-level={level}>{level}</span>
+          <span class="status" role="status">Open</span>
+          <button type="button" class="resolve">Resolve</button>
+          <code>{message}</code>
+        </div>
+
+        <div class="issue-main">
+          <p class="facts"><span>{event}</span> <span>production</span> <span>Release <code>1.4.0</code></span></p>
+          <div class="card">
+            <h4><CodeXmlIcon size={14} aria-hidden="true" /> Stack trace</h4>
+            <button type="button" class="files" aria-pressed="false">Show built files</button>
+            <div class="stack" tabindex="0" role="region" aria-label="Stack trace">
+              <p class="title"><code>{type}: {message}</code></p>
+              <div class="original">
+                {original.map(([start, place, end]) => (
+                  <p><code>&nbsp;&nbsp;{start}<b>{place}</b>{end}</code></p>
+                ))}
+              </div>
+              <div class="built" hidden>
+                {built.map((frame) => (
+                  <p><code>&nbsp;&nbsp;{frame}</code></p>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <h4><FootprintsIcon size={14} aria-hidden="true" /> What happened before</h4>
+            <ol class="steps">
+              {steps.map(([kind, text, offset]) => {
+                const Icon = stepIcons[kind as keyof typeof stepIcons];
+                return (
+                  <li><Icon size={13} aria-hidden="true" /> <b>{kind}</b> <code>{text}</code> <span>{offset}</span></li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+
+        <div class="card overview">
+          <h4>Overview</h4>
+          <dl>
+            <div><dt>Events</dt><dd>{events}</dd></div>
+            <div><dt>Page visits</dt><dd>{visits}</dd></div>
+            <div><dt>First seen</dt><dd>{seen[0]}</dd></div>
+            <div><dt>Last seen</dt><dd>{seen[1]}</dd></div>
+            <div><dt>Latest release</dt><dd><code>1.4.0</code></dd></div>
+          </dl>
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  const demo = document.querySelector('#errors-demo')!;
+  const views = [...demo.querySelectorAll<HTMLElement>('.dash-body')];
+  const rows = [...demo.querySelectorAll<HTMLElement>('li[data-issue]')];
+  const tabs = [...demo.querySelectorAll<HTMLButtonElement>('button[data-status]')];
+  const resolved = new Set<string>();
+  let status = 'open';
+
+  function show(name: string) {
+    views.forEach((view) => (view.hidden = view.dataset.view !== name));
+  }
+
+  function list() {
+    rows.forEach((row) => (row.hidden = resolved.has(row.dataset.issue!) !== (status === 'resolved')));
+    demo.querySelector<HTMLElement>('.none')!.hidden = rows.some((row) => !row.hidden);
+    tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.status === status)));
+    demo.querySelector('[data-count="open"]')!.textContent = String(rows.length - resolved.size);
+    demo.querySelector('[data-count="resolved"]')!.textContent = String(4 + resolved.size);
+  }
+
+  rows.forEach((row) =>
+    row.querySelector('button')!.addEventListener('click', () => {
+      show(row.dataset.issue!);
+      demo.querySelector<HTMLElement>(`[data-view="${row.dataset.issue}"] h4`)!.focus();
+    }),
+  );
+  tabs.forEach((tab) =>
+    tab.addEventListener('click', () => {
+      status = tab.dataset.status!;
+      list();
+    }),
+  );
+  views
+    .filter((view) => view.dataset.view !== 'list')
+    .forEach((view) => {
+      const id = view.dataset.view!;
+      const resolve = view.querySelector<HTMLButtonElement>('.resolve')!;
+      const files = view.querySelector<HTMLButtonElement>('.files')!;
+
+      view.querySelector('.back')!.addEventListener('click', () => {
+        list();
+        show('list');
+        demo.querySelector<HTMLElement>('[data-status][aria-pressed="true"]')!.focus();
+      });
+      resolve.addEventListener('click', () => {
+        const done = !resolved.has(id);
+        resolved[done ? 'add' : 'delete'](id);
+        view.querySelector('.status')!.textContent = done ? 'Resolved' : 'Open';
+        view.querySelector('.status')!.classList.toggle('done', done);
+        resolve.textContent = done ? 'Reopen' : 'Resolve';
+      });
+      files.addEventListener('click', () => {
+        const built = files.getAttribute('aria-pressed') !== 'true';
+        files.setAttribute('aria-pressed', String(built));
+        files.textContent = built ? 'Show original files' : 'Show built files';
+        view.querySelector<HTMLElement>('.original')!.hidden = built;
+        view.querySelector<HTMLElement>('.built')!.hidden = !built;
+      });
+    });
+</script>

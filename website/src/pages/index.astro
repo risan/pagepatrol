@@ -1,0 +1,357 @@
+---
+import { Code } from 'astro:components';
+import {
+  ArrowRightIcon,
+  BellRingIcon,
+  CalendarDaysIcon,
+  DatabaseIcon,
+  GlobeIcon,
+  MonitorSmartphoneIcon,
+  ServerIcon,
+  SparklesIcon,
+} from '@lucide/astro';
+import '../styles/home.css';
+import Copy from '../components/Copy.astro';
+import Errors from '../components/Errors.astro';
+import Field from '../components/Field.astro';
+import Patrol from '../components/Patrol.astro';
+import Traffic from '../components/Traffic.astro';
+import Page from '../layouts/Page.astro';
+import { site } from '../lib/demo';
+import { REPO } from '../lib/site';
+
+const title = 'PagePatrol: analytics and error tracking for your own websites';
+const description =
+  'See who visits your websites and what breaks in them. Web analytics and error tracking in one small program on your own server. Open source, no cookies.';
+
+const traffic = [
+  ['Visits', 'visitors, views, bounce rate, and time on page'],
+  ['Sources', 'search, social, AI assistants, campaigns, and more'],
+  ['Places', 'countries, cities, devices, and browsers'],
+  ['Reading', 'scroll depth, and which pages people finish'],
+  ['Actions', 'button clicks, links to other websites, and missing pages'],
+  ['On your pages', 'view counts and a like button, without accounts'],
+];
+
+const errors = [
+  ['Issues', 'the same error many times is one item'],
+  ['Stack traces', 'your own files and lines, with source maps'],
+  ['Releases', 'see the release where an error came back'],
+  ['Triage', 'resolve, ignore for a while, or link the fix'],
+  ['Alerts', 'an email for new, returning, and growing errors'],
+  ['Scheduled jobs', 'an email when a backup or a cron job does not run'],
+];
+
+const tag = `<script
+  defer
+  src="https://stats.example.com/script.js"
+  data-site="example.com"
+></script>`;
+
+const client = `init({
+  endpoint: "https://stats.example.com/api/ingest",
+  key: "<project public key>",
+});`;
+
+const build = `scripts/build-web.sh
+scripts/build-release.sh`;
+
+const run = `pagepatrol set-password
+pagepatrol serve`;
+
+const data = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', name: 'PagePatrol', url: Astro.site, description, inLanguage: 'en' },
+    {
+      '@type': 'SoftwareApplication',
+      name: 'PagePatrol',
+      description,
+      url: Astro.site,
+      image: new URL('/og.png', Astro.site),
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'Linux',
+      license: 'https://opensource.org/license/mit',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      author: { '@type': 'Person', name: 'Risan Bagja', url: 'https://risanb.com' },
+    },
+  ],
+};
+---
+
+<Page title={title} description={description} data={data}>
+  <section class="hero">
+    <Field />
+    <div class="wrap">
+      <h1>Know <span class="mark-traffic">who visits</span>, and <span class="mark-errors">what breaks</span></h1>
+      <p class="lead">
+        PagePatrol is analytics and error tracking for your own websites. It is one small program on your own server.
+      </p>
+      <p class="actions">
+        <a class="button" href="#setup">Set it up</a>
+        <a class="button quiet" href="/docs/">Read the docs</a>
+      </p>
+      <Patrol />
+    </div>
+  </section>
+
+  <section class="band part traffic" id="traffic">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker">Traffic</p>
+        <h2>See who came, and what they read</h2>
+        <p>One small script counts your visitors. It sets no cookies.</p>
+      </div>
+      <div class="show">
+        <Traffic />
+        <aside data-nosnippet>
+          <h3><CalendarDaysIcon size={20} aria-hidden="true" /> Every Monday, by email</h3>
+          <div class="mail">
+            <p class="subject"><b>Weekly report: 3,602 views, Dec 14 – Dec 20</b></p>
+            <p class="from"><b>PagePatrol</b> Weekly report, Dec 14 – Dec 20</p>
+            <div class="sheet-mail">
+              <p class="title"><b>{site.name}</b> <small>{site.domain}</small></p>
+              <dl class="totals">
+                <div><dt>Page views</dt><dd>3,602 <small class="good">+9%</small></dd></div>
+                <div><dt>Visitors</dt><dd>2,140 <small class="good">+7%</small></dd></div>
+                <div><dt>Likes</dt><dd>38 <small class="good">+12%</small></dd></div>
+              </dl>
+              <p class="small">Page views per day</p>
+              <ul class="bars" aria-label="Page views per day, Monday to Sunday">
+                {
+                  [['Mon', 371], ['Tue', 489], ['Wed', 513], ['Thu', 476], ['Fri', 1045], ['Sat', 420], ['Sun', 288]].map(([day, views]) => (
+                    <li style={`--part:${Number(views) / 1045}`}><i /><span>{day}</span><b class="unseen">{views}</b></li>
+                  ))
+                }
+              </ul>
+              <table>
+                <thead><tr><th>Top pages</th><th>Views</th></tr></thead>
+                <tbody>
+                  <tr><td>Home page</td><td>1,398</td></tr>
+                  <tr><td>/blog/hello</td><td>1,020</td></tr>
+                  <tr><td>/docs</td><td>552</td></tr>
+                </tbody>
+              </table>
+              <table>
+                <thead><tr><th>Top sources</th><th>Views</th></tr></thead>
+                <tbody>
+                  <tr><td>Google</td><td>1,010</td></tr>
+                  <tr><td>Hacker News</td><td>690</td></tr>
+                  <tr><td>ChatGPT</td><td>262</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <p class="note">You also get an email when a website has much more traffic than usual.</p>
+        </aside>
+      </div>
+      <ul class="features">
+        {traffic.map(([name, detail]) => <li><b>{name}</b> {detail}</li>)}
+      </ul>
+      <p class="more"><a href="/docs/tracking/">What the script can do <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+    </div>
+  </section>
+
+  <section class="band part errors" id="errors">
+    <div class="wrap">
+      <div class="head">
+        <p class="kicker">Errors</p>
+        <h2>See what broke, and where in your code</h2>
+        <p>A small client in your app reports each error. The same errors become one issue.</p>
+      </div>
+      <div class="show">
+        <Errors />
+        <aside data-nosnippet>
+          <h3><BellRingIcon size={20} aria-hidden="true" /> When it breaks, by email</h3>
+          <div class="mail">
+            <p class="subject"><b>1 new issue in {site.name}</b></p>
+            <div class="sheet-mail">
+              <p class="title"><b>1 new issue</b> in {site.name}</p>
+              <div class="alert">
+                <p><span class="new">New</span> <b><em>TypeError:</em> Cannot read properties of undefined (reading 'email')</b></p>
+                <p class="small">3 events in 3 page visits · first seen 21 Dec, 11:44 · in production · release 1.4.0</p>
+                <p class="view-link">View issue</p>
+              </div>
+            </div>
+          </div>
+          <p class="note">It checks every 5 minutes, and sends at most one such email in 30 minutes.</p>
+        </aside>
+      </div>
+      <ul class="features">
+        {errors.map(([name, detail]) => <li><b>{name}</b> {detail}</li>)}
+      </ul>
+      <p class="more"><a href="/docs/client/">How to add the error client <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+    </div>
+  </section>
+
+  <section class="band cream" id="small">
+    <div class="wrap">
+      <div class="head">
+        <h2>One small program on your server</h2>
+        <p>One file to copy, and one database file. It needs no database server and no other program.</p>
+      </div>
+      <div class="flow">
+        <ul class="in">
+          <li class="from-traffic"><GlobeIcon size={20} aria-hidden="true" /> <span><b>Your websites</b> send page views</span></li>
+          <li class="from-errors"><MonitorSmartphoneIcon size={20} aria-hidden="true" /> <span><b>Your apps</b> send errors</span></li>
+        </ul>
+        <div class="server">
+          <p class="name"><ServerIcon size={18} aria-hidden="true" /> Your server</p>
+          <p class="binary"><img src="/favicon.svg" alt="" width="40" height="40" /> <span><b>pagepatrol</b> one program</span></p>
+          <p class="file"><DatabaseIcon size={18} aria-hidden="true" /> <code>pagepatrol.db</code></p>
+        </div>
+        <ul class="out">
+          <li><span><b>Your dashboard</b> with one password</span></li>
+          <li><span><b>Your inbox</b> with reports and alerts</span></li>
+          <li><span><b>Your AI assistant</b> if you want one</span></li>
+        </ul>
+      </div>
+      <dl class="numbers">
+        <div><dt>The program</dt><dd><b>7.8</b> MB</dd></div>
+        <div><dt>Its own memory at rest</dt><dd>about <b>3</b> MB</dd></div>
+        <div><dt>In the largest report we measured, with 200,000 page views and likes</dt><dd>at most <b>12.3</b> MB</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band" id="privacy">
+    <div class="wrap">
+      <div class="head">
+        <h2>Visitors are counted, not followed</h2>
+        <p>
+          Each visitor gets a new code every day. The key that made the old codes is deleted. So you see how many came,
+          but not who came back.
+        </p>
+      </div>
+      <div class="ledger">
+        <div class="stored-traffic">
+          <h3>Stored for a page view</h3>
+          <ul>
+            <li>The page, the time, and where the visitor came from</li>
+            <li>Country, city, browser, system, and type of device</li>
+            <li>Time on the page and scroll depth</li>
+            <li>The visitor’s code for that day</li>
+          </ul>
+        </div>
+        <div class="stored-errors">
+          <h3>Stored for an error</h3>
+          <ul>
+            <li>The message and the stack trace</li>
+            <li>The page address, without the part after “?”</li>
+            <li>The full browser name and the window size</li>
+            <li>The last steps, and the tags that your app adds</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Not stored</h3>
+          <ul class="not">
+            <li>Cookies, or a visitor ID in the browser</li>
+            <li>IP addresses</li>
+            <li>A profile that follows someone from day to day</li>
+            <li>Your data in the database of another company</li>
+          </ul>
+        </div>
+      </div>
+      <p class="more"><a href="/docs/metrics/">Read what is stored, and how each number is counted <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+    </div>
+  </section>
+
+  <section class="band soft">
+    <div class="wrap ask">
+      <div>
+        <h2>Ask your assistant</h2>
+        <p>Claude, ChatGPT, and other assistants can read your numbers and your errors. They sign in with your password.</p>
+        <p class="more"><a href="/docs/mcp/">Connect an assistant <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+      </div>
+      <div class="chat" data-nosnippet>
+        <p class="you">What broke on {site.name} today?</p>
+        <div class="answer">
+          <SparklesIcon size={18} aria-hidden="true" />
+          <p>
+            One new error: <code>TypeError</code> when a form is sent on <code>/signup</code>. It happened 14 times. It
+            comes from <code>src/pages/Signup.vue</code>, line 48.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band cream" id="setup">
+    <Field />
+    <div class="wrap">
+      <div class="head">
+        <h2>Set it up in four steps</h2>
+        <p>You need a Linux server for x86_64 and an HTTPS address. <a href="/docs/">The full guide</a> explains every step.</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <h3>Build it</h3>
+          <p>Get <a href={REPO}>the code</a>, and build one program. You need Node, Rust, and Zig.</p>
+          <div class="codes"><Code code={build} lang="sh" theme="github-light-high-contrast" /></div>
+        </li>
+        <li>
+          <h3>Start it</h3>
+          <p>Choose a password, and start the server. <a href="/docs/setup/">Set it up as a service</a>.</p>
+          <div class="codes"><Code code={run} lang="sh" theme="github-light-high-contrast" /></div>
+        </li>
+        <li class="step-traffic">
+          <h3>Count your visitors</h3>
+          <p>Add your website in the dashboard. Put its script in the <code>&lt;head&gt;</code> of your pages.</p>
+          <div class="codes"><Code code={tag} lang="html" theme="github-light-high-contrast" /></div>
+        </li>
+        <li class="step-errors">
+          <h3>Catch your errors</h3>
+          <p>Copy the error client into your app, and start it with your key.</p>
+          <div class="codes"><Code code={client} lang="js" theme="github-light-high-contrast" /></div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap questions">
+      <h2>Questions</h2>
+      <div>
+        <details>
+          <summary>What does it cost?</summary>
+          <p>PagePatrol is free and open source, under the MIT license. You pay only for your own server.</p>
+        </details>
+        <details>
+          <summary>What can’t PagePatrol do?</summary>
+          <p>
+            It does not recognize people who come back on another day. It has no funnels, no performance traces, and no
+            session replay. One person with one password uses the dashboard. The error client is for JavaScript; other
+            programs can use <a href="/docs/api/#send-errors">the HTTP API</a>. If you need more, choose a larger product.
+          </p>
+        </details>
+        <details>
+          <summary>I use PagePulse or Ooops!. What changes?</summary>
+          <p>
+            PagePatrol takes over from both. Their addresses and data formats still work, so a website or an app only
+            changes the host name. <a href="/docs/setup/#bring-over-the-data-of-pagepulse-or-ooops">Bring over your data</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Do I need a cookie banner?</summary>
+          <p>
+            That depends on your country, so check your rules. PagePatrol sets no cookies and saves no visitor ID in the
+            browser. The guide lists <a href="/docs/metrics/#what-is-stored-for-a-page-view">what is stored for each view</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Will it slow down my website?</summary>
+          <p>
+            The script is about 2 KB, and the browser loads it in the background. A normal visit sends two small requests:
+            one at the start and one at the end.
+          </p>
+        </details>
+        <details>
+          <summary>Do my websites have to run on the same server?</summary>
+          <p>No. Your websites and apps can run anywhere. They only need to reach your PagePatrol over HTTPS.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</Page>
+
+<Copy />
