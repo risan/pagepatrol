@@ -120,7 +120,8 @@ try {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain',
-        'CF-Connecting-IP': `10.${(i >> 8) & 255}.${i & 255}.7`,
+        Origin: `https://${SITE}`,
+        'CF-Connecting-IP': `10.0.${(i % 3000) >> 8}.${(i % 3000) & 255}`,
         'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
       },
       body: JSON.stringify({ site: SITE, slug: `post-${i % 600}`, path: `/posts/post-${i % 600}/`, referrer: 'https://google.com/' }),
