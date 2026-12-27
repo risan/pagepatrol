@@ -293,10 +293,63 @@ async fn a_spike_needs_50_views_and_a_site_of_14_days() {
     fail(&test, true);
     assert_eq!(hourly(&test).await, []);
     fail(&test, false);
+    test.advance(HOUR);
     assert_eq!(hourly(&test).await.len(), 1);
 
     add_site(&test.app, "small.com", "Small");
     seed(&test.app, &views(49, json!({ "site": "small.com", "ago": HOUR })));
     seed(&test.app, &[json!({ "site": "small.com", "ago": 20 * DAY })]);
     assert_eq!(hourly(&test).await, []);
+}
+
+#[tokio::test]
+async fn what_changes_during_a_slow_email_counts_for_the_next_one() {
+    let test = berlin(|_| {}).await;
+
+    skip_weekly(&test);
+
+    for (site, count) in [("example.com", 70), ("quiet.com", 60)] {
+        if site != "example.com" {
+            add_site(&test.app, site, site);
+        }
+
+        seed(&test.app, &views(count, json!({ "site": site, "ago": HOUR })));
+        seed(&test.app, &[json!({ "site": site, "ago": 40 * DAY })]);
+    }
+
+    let (app, clock) = (test.app.clone(), test.clock.clone());
+
+    match &test.app.mailer {
+        Mailer::Fake { during, .. } => {
+            *during.lock().unwrap() = Some(Box::new(move || {
+                run(&app, "UPDATE sites SET removed_at = '2026-06-15 06:00:00' WHERE id = 'quiet.com'");
+                clock.fetch_add(2 * MINUTE, Ordering::SeqCst);
+            }));
+        }
+        _ => unreachable!("the test mailer is a fake"),
+    }
+
+    let subjects: Vec<_> = hourly(&test).await.into_iter().map(|email| email.subject).collect();
+
+    assert_eq!(subjects, ["example.com: 70 views in 24 hours"]);
+
+    // The 48 hours start when the email was sent.
+    test.advance(48 * HOUR - 1);
+    seed(&test.app, &views(200, json!({ "ago": HOUR })));
+    assert_eq!(hourly(&test).await, []);
+    test.advance(1);
+    assert_eq!(hourly(&test).await.len(), 1);
+}
+
+#[tokio::test]
+async fn an_email_that_a_crash_stopped_is_sent_an_hour_later() {
+    let test = berlin(|_| {}).await;
+
+    run(
+        &test.app,
+        "INSERT INTO notifications (site, kind, claimed_at) VALUES ('', 'weekly', '2026-06-15T05:59:00.000Z')",
+    );
+    assert_eq!(hourly(&test).await, []);
+    test.advance(HOUR);
+    assert_eq!(hourly(&test).await.len(), 1);
 }

@@ -7,6 +7,8 @@ use jiff::tz::TimeZone;
 pub const DEFAULT_LISTEN: &str = "127.0.0.1:8090";
 pub const DEFAULT_DATA_DIR: &str = "/var/lib/pagepulse";
 const DEFAULT_MAX_DB_MB: u64 = 1024;
+/// As in the old PagePulse: this website calls the older routes without its name.
+const DEFAULT_SITE: &str = "risanb.com";
 
 #[derive(Clone)]
 pub struct Smtp {
@@ -30,7 +32,7 @@ pub struct Config {
     pub time_zone_name: String,
     /// Above this size, errors are only counted: no new issues, no details.
     pub max_db_bytes: u64,
-    /// The site of old tracker calls that send none.
+    /// The site of calls to the older routes that send none.
     pub default_site: String,
     /// None: no emails.
     pub smtp: Option<Smtp>,
@@ -68,7 +70,7 @@ impl Config {
             time_zone,
             time_zone_name,
             max_db_bytes: max_db_mb << 20,
-            default_site: get("DEFAULT_SITE"),
+            default_site: or(get("DEFAULT_SITE"), DEFAULT_SITE),
             smtp: smtp(&get)?,
         })
     }

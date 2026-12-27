@@ -67,10 +67,8 @@ pub fn dashboard(path: &str) -> Response {
 }
 
 /// The tracker, for other websites.
-pub fn public_script(name: &str) -> Response {
-    let response = serve(name, "public, max-age=3600").unwrap_or_else(|| StatusCode::NOT_FOUND.into_response());
-
-    crate::http::cors(response)
+pub fn tracker() -> Response {
+    serve("script.js", "public, max-age=3600").unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
 }
 
 #[cfg(test)]

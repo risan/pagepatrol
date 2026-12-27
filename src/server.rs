@@ -14,9 +14,12 @@ use mcp_starter::work::Work;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::Shared;
+use crate::db::{set_state, state};
+use crate::http::cut_body;
 use crate::{assets, auth, backup, errors, http, mcp, traffic};
 
-/// Hard caps on what is read into memory. The handlers check their own, lower limits and answer those politely.
+/// Hard caps on what is read into memory. The rest of a larger body is not read. Every handler has a lower limit of its
+/// own, so it refuses the first part of such a body too, in the form that its clients expect.
 const PUBLIC_BODY: usize = 128 << 10;
 const MAP_BODY: usize = 2 << 20;
 
@@ -34,17 +37,18 @@ pub fn router(app: Shared, work: &Arc<Work>) -> Router {
     let api = owner_api()
         // Inside the login check, so nobody without a session makes the server read a large body.
         .layer(from_fn_with_state(MAP_BODY, buffer_body))
+        .layer(from_fn_with_state(MAP_BODY, cut_body))
         .layer(from_fn_with_state(app.clone(), auth::require_owner));
     let public = Router::new()
         .route("/dashboard/api/login", post(auth::login))
         .route("/dashboard/api/logout", post(auth::logout))
         .merge(traffic::public_routes())
         .merge(errors::public_routes())
-        .layer(from_fn_with_state(PUBLIC_BODY, buffer_body));
+        .layer(from_fn_with_state(PUBLIC_BODY, buffer_body))
+        .layer(from_fn_with_state(PUBLIC_BODY, cut_body));
 
     let routes = Router::new()
         .route("/", get(|| async { Redirect::temporary("/dashboard") }))
-        .route("/script.js", get(|| async { assets::public_script("script.js") }))
         .merge(public)
         // Checks its upload token before it reads the body.
         .merge(errors::upload_routes(app.clone(), MAP_BODY))
@@ -83,28 +87,55 @@ async fn private_api(request: Request, next: Next) -> Response {
 pub async fn schedule(app: Shared, shutdown: CancellationToken) {
     const STEP_MS: i64 = 5 * 60_000;
 
+    let mut last_hour = 0;
+
     loop {
-        let now = app.now();
-        let wait = STEP_MS - now.rem_euclid(STEP_MS);
+        let wait = STEP_MS - app.now().rem_euclid(STEP_MS);
 
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_millis(wait as u64)) => {}
             _ = shutdown.cancelled() => return,
         }
 
-        let slot = (now + wait).div_euclid(STEP_MS);
+        run_due(&app, &mut last_hour).await;
+    }
+}
 
-        errors::every_five_minutes(&app).await;
+/// One step of the scheduled work. It looks at what is not done yet and not at the exact time, so a late step or a
+/// restart skips nothing. `last_hour` is the last hour with a step, or 0 after a start.
+pub async fn run_due(app: &Shared, last_hour: &mut i64) {
+    const HOUR_MS: i64 = 3_600_000;
+    const DONE: &str = "daily_done";
 
-        // 12 steps are an hour.
-        if slot % 12 == 0 {
-            traffic::hourly(&app).await;
-        }
+    let hour = app.now().div_euclid(HOUR_MS);
 
-        // 03:00 UTC, when little happens.
-        if slot % 288 == 36 {
-            traffic::daily(&app).await;
-            backup::daily(&app).await;
-        }
+    errors::every_five_minutes(app).await;
+
+    if hour == *last_hour {
+        return;
+    }
+
+    *last_hour = hour;
+    traffic::hourly(app).await;
+
+    // From 03:00 UTC, when little happens. What failed is tried again an hour later.
+    let day = (hour - 3).div_euclid(24).to_string();
+    let done = app.db.get(|connection| state(connection, DONE)).unwrap_or_else(|error| {
+        eprintln!("daily work: {error}");
+
+        None
+    });
+
+    if done.as_ref() == Some(&day) {
+        return;
+    }
+
+    let salts_are_gone = traffic::daily(app);
+
+    if backup::daily(app).await
+        && salts_are_gone
+        && let Err(error) = app.db.write(|tx| set_state(tx, DONE, &day))
+    {
+        eprintln!("daily work: {error}");
     }
 }

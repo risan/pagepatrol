@@ -19,6 +19,7 @@ use super::sources::{Channel, classify, tagged_channel};
 use super::time::{day, iso, sql_time};
 use super::{Answer, Problem, agent, read_object, text};
 use crate::app::{App, Shared};
+use crate::assets;
 use crate::auth::{hex, random_hex};
 use crate::http::{Query, client_ip, json, no_store};
 
@@ -35,6 +36,7 @@ pub fn routes() -> Router<Shared> {
     let read = |handler: axum::routing::MethodRouter<Shared>| handler.options(preflight).fallback(unknown);
 
     Router::new()
+        .route("/script.js", read(get(|| async { assets::tracker() })))
         .route("/api/v1/health", read(get(health)))
         .route("/api/v1/views", read(post(view)))
         // The older name. Ad blockers block it, because it looks like the /api/event of other trackers.

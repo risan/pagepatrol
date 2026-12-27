@@ -20,12 +20,14 @@ pub enum Mailer {
     Fake {
         sent: std::sync::Mutex<Vec<Email>>,
         fail: std::sync::atomic::AtomicBool,
+        /// What happens while an email is on its way.
+        during: std::sync::Mutex<Option<Box<dyn FnMut() + Send>>>,
     },
 }
 
 impl Mailer {
     pub fn fake() -> Mailer {
-        Mailer::Fake { sent: Default::default(), fail: Default::default() }
+        Mailer::Fake { sent: Default::default(), fail: Default::default(), during: Default::default() }
     }
 
     pub fn is_on(&self) -> bool {
@@ -36,7 +38,11 @@ impl Mailer {
     pub async fn send(&self, email: Email) -> bool {
         match self {
             Mailer::Off => false,
-            Mailer::Fake { sent, fail } => {
+            Mailer::Fake { sent, fail, during } => {
+                if let Some(during) = during.lock().unwrap().as_mut() {
+                    during();
+                }
+
                 if fail.load(std::sync::atomic::Ordering::SeqCst) {
                     return false;
                 }

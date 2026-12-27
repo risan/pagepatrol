@@ -27,7 +27,7 @@ const HOST: &str = "stats.example.com";
 pub struct TestApp {
     pub app: Shared,
     router: Router,
-    clock: Arc<AtomicI64>,
+    pub clock: Arc<AtomicI64>,
     session: Option<String>,
     _dir: tempfile::TempDir,
 }
@@ -92,7 +92,6 @@ impl TestApp {
 
                 Arc::new(move || clock.load(Ordering::SeqCst))
             },
-            errors: Default::default(),
             config,
         });
 

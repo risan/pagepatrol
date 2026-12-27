@@ -5,7 +5,6 @@ use std::sync::Arc;
 use crate::auth::Auth;
 use crate::config::Config;
 use crate::db::Db;
-use crate::errors::Memory;
 use crate::limits::Limits;
 use crate::mail::Mailer;
 
@@ -23,7 +22,6 @@ pub struct App {
     pub limits: Limits,
     pub mailer: Mailer,
     pub clock: Clock,
-    pub errors: Memory,
 }
 
 pub type Shared = Arc<App>;

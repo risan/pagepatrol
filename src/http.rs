@@ -1,8 +1,14 @@
 //! Small helpers for requests and responses.
 
-use axum::body::{Body, Bytes, to_bytes};
+use std::pin::Pin;
+use std::task::{Context, Poll, ready};
+
+use axum::body::{Body, Bytes, HttpBody, to_bytes};
+use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use http_body::Frame;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
@@ -65,6 +71,41 @@ pub async fn read_body(request: Request<Body>, limit: usize) -> Result<Bytes, Bo
 
         if too_large { BodyError::TooLarge } else { BodyError::Broken }
     })
+}
+
+/// A body that ends after `left` bytes, whatever comes.
+struct Cut {
+    body: Body,
+    left: usize,
+}
+
+impl HttpBody for Cut {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(mut self: Pin<&mut Self>, context: &mut Context) -> Poll<Option<Result<Frame<Bytes>, axum::Error>>> {
+        if self.left == 0 {
+            return Poll::Ready(None);
+        }
+
+        let frame = ready!(Pin::new(&mut self.body).poll_frame(context));
+
+        Poll::Ready(frame.map(|frame| {
+            frame.map(|frame| {
+                frame.map_data(|mut data| {
+                    data.truncate(self.left);
+                    self.left -= data.len();
+
+                    data
+                })
+            })
+        }))
+    }
+}
+
+/// Middleware: the handler gets the first `limit` bytes of the body.
+pub async fn cut_body(State(limit): State<usize>, request: Request<Body>, next: Next) -> Response {
+    next.run(request.map(|body| Body::new(Cut { body, left: limit }))).await
 }
 
 pub fn json_object(bytes: &[u8]) -> Option<Map<String, Value>> {

@@ -132,3 +132,22 @@ async fn an_assistant_reads_and_resolves_an_issue() {
     assert!(!failed);
     assert_eq!(test.sql("SELECT status FROM issues"), "resolved");
 }
+
+#[tokio::test]
+async fn a_section_that_is_asked_for_twice_is_there() {
+    let test = connected().await;
+
+    test.app
+        .db
+        .write(|tx| {
+            tx.execute("INSERT INTO sites (id, name, domain, created_at) VALUES ('a.com', 'A', 'a.com', '')", [])
+        })
+        .unwrap();
+
+    let (text, is_error) =
+        tool(&test, "get_report", json!({ "site": "a.com", "period": "7d", "sections": ["pages", "pages"] })).await;
+    let report: Value = serde_json::from_str(&text).unwrap();
+
+    assert!(!is_error);
+    assert_eq!(report["pages"], json!([]));
+}

@@ -5,13 +5,16 @@ use std::collections::HashMap;
 use axum::body::Bytes;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Params, Row};
+use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 /// The text of a body. JavaScript cuts an emoji in half without a word, and serde_json refuses the half that is left,
 /// so it becomes the replacement character.
 pub fn text_of(body: Bytes) -> String {
-    let mut bytes = String::from_utf8_lossy(&body).into_owned().into_bytes();
+    // A byte order mark says nothing, and serde_json refuses it.
+    let mut bytes =
+        String::from_utf8_lossy(body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&body)).into_owned().into_bytes();
 
     drop(body);
 
@@ -54,9 +57,10 @@ pub struct Fields<'a>(HashMap<String, &'a RawValue>);
 
 impl<'a> Fields<'a> {
     pub fn of(text: &'a str) -> Result<Fields<'a>, NotFields> {
-        serde_json::from_str(text)
-            .map(Fields)
-            .map_err(|error| if error.is_data() { NotFields::NotAnObject } else { NotFields::BadJson })
+        serde_json::from_str(text).map(Fields).map_err(|_| match serde_json::from_str::<IgnoredAny>(text) {
+            Ok(_) => NotFields::NotAnObject,
+            Err(_) => NotFields::BadJson,
+        })
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -166,9 +170,21 @@ mod tests {
             assert_eq!(serde_json::from_str::<String>(&read).unwrap(), text, "{body}");
         }
 
+        assert_eq!(text_of(Bytes::from_static(b"\xef\xbb\xbf{}")), "{}");
         assert_eq!(text_of(Bytes::from_static(b"\\")), "\\");
         assert_eq!(text_of(Bytes::from_static(b"\\u12")), "\\u12");
         assert_eq!(text_of(Bytes::from_static(b"a\xffb")), "a\u{fffd}b");
+    }
+
+    #[test]
+    fn broken_json_is_told_from_another_shape() {
+        for text in ["[1]", "3", "null"] {
+            assert!(matches!(Fields::of(text), Err(NotFields::NotAnObject)), "{text}");
+        }
+
+        for text in ["", "[1", "{", "3 4"] {
+            assert!(matches!(Fields::of(text), Err(NotFields::BadJson)), "{text}");
+        }
     }
 
     #[test]

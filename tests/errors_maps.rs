@@ -253,7 +253,7 @@ async fn one_release_cannot_take_the_store() {
 
 #[tokio::test]
 async fn a_full_store_has_room_again_after_the_next_check() {
-    for (count, files, bytes) in [(8, 1, 4 * MIB), (6, 250, 100)] {
+    for (count, files, bytes) in [(8, 1, 12 * MIB), (6, 750, 100)] {
         let (test, web) = web().await;
         let token = token(&test, &web).await;
 
@@ -288,15 +288,54 @@ async fn no_map_is_stored_over_the_storage_limit() {
 }
 
 #[tokio::test]
+async fn the_storage_limit_holds_between_two_uploads() {
+    let mut test = TestApp::with(|config| config.max_db_bytes = 1 << 20).await;
+
+    test.log_in(PASSWORD).await;
+
+    let web = project(&test, json!({ "name": "web" })).await;
+    let token = token(&test, &web).await;
+    let large = |release: &str| {
+        let map = merged(map(), json!({ "names": ["n".repeat(500_000)] }));
+
+        merged(body(), json!({ "release": release, "map": map }))
+    };
+
+    event(&test, &web, json!({}), json!({})).await;
+    assert_eq!(put(&test, &token, large("1")).await.status, 200);
+    assert_eq!(put(&test, &token, large("2")).await.json(), json!({ "error": "storage reserved for ingest" }));
+    assert!(test.app.db.used_bytes().unwrap() < 1 << 20);
+
+    // Errors see it at once too.
+    change(&test, "INSERT INTO state VALUES ('x', hex(zeroblob(400000)))");
+    event(&test, &web, json!({ "fp": "aaaaaaaa" }), json!({})).await;
+    assert_eq!(test.sql("SELECT COUNT(*) FROM issues"), 1);
+}
+
+#[tokio::test]
+async fn the_cleanup_never_leaves_a_part_of_a_release() {
+    let (test, web) = web().await;
+
+    // 3,390 files, a little over the target of 3,375.
+    for (index, files) in [(1, 300), (2, 1500), (3, 1590)] {
+        add_release(&test, &web, &format!("r{index}"), index, files, 1);
+    }
+
+    tick(&test).await;
+    assert_eq!(releases(&test, &web), ["r2", "r3"]);
+    assert_eq!(test.sql("SELECT COUNT(*) FROM source_maps"), 3090);
+}
+
+#[tokio::test]
 async fn the_cleanup_keeps_the_newest_releases_of_each_project() {
     let (test, web) = web().await;
     let quiet = project(&test, json!({ "name": "quiet" })).await;
     let gone = project(&test, json!({ "name": "gone" })).await;
 
-    add_release(&test, &quiet, "only", START - 300 * DAY, 1, 8 * MIB);
+    add_release(&test, &quiet, "only", START - 300 * DAY, 1, 24 * MIB);
 
     for (index, release) in ["r1", "r2", "r3", "r4"].iter().enumerate() {
-        add_release(&test, &web, release, START - (9 - index as i64) * DAY, 2, 4 * MIB);
+        add_release(&test, &web, release, START - (9 - index as i64) * DAY, 2, 12 * MIB);
     }
 
     add_release(&test, &gone, "gone", START, 60, 1);
@@ -305,7 +344,7 @@ async fn the_cleanup_keeps_the_newest_releases_of_each_project() {
     change(&test, &format!("INSERT INTO source_maps VALUES ({}, 'r1', '/late.js', {START}, 1, '{{}}')", web.id));
     tick(&test).await;
 
-    // r1 is the fourth. Without r2, exactly 24 MiB stay. The old one is the newest of its project.
+    // r1 is the fourth. Without r2, exactly 72 MiB stay. The old one is the newest of its project.
     assert_eq!(releases(&test, &web), ["r3", "r4"]);
     assert_eq!(releases(&test, &quiet), ["only"]);
     assert!(releases(&test, &gone).is_empty());
@@ -359,8 +398,8 @@ async fn the_cleanup_finishes_a_project_delete_that_stopped() {
 
     tick(&test).await;
     event(&test, &web, json!({ "sample": { "n": 1 } }), json!({})).await;
-    // As the first step of a delete leaves it.
-    change(&test, "DELETE FROM projects; UPDATE state SET value = '0' WHERE key = 'errors.cleanup_at'");
+    // As the first step of a delete leaves it, and a cleanup that stopped too.
+    change(&test, "DELETE FROM projects; UPDATE state SET value = '1' WHERE key = 'errors.cleanup_at'");
     test.advance(5 * MINUTE);
     tick(&test).await;
     assert_eq!(test.sql("SELECT (SELECT COUNT(*) FROM issues) + (SELECT COUNT(*) FROM samples)"), 0);
