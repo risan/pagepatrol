@@ -1,7 +1,16 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ListedProject } from './errors/types';
 import type { Site } from './shared/types';
-import { entries, errorScope, mergeEntries, reloadWorkspace, sites } from './workspace';
+import {
+  clearWorkspace,
+  entries,
+  errorScope,
+  loadWorkspace,
+  mergeEntries,
+  publicUrl,
+  reloadWorkspace,
+  sites,
+} from './workspace';
 
 const site = (id: string, name = '') => ({ id, domain: id, name }) as Site;
 const project = (id: number, name: string, siteId: string | null) => ({ id, name, site_id: siteId }) as ListedProject;
@@ -49,4 +58,29 @@ it('shows the newest lists when an older answer arrives last', async () => {
   sites.value = [site('a.com'), site('b.com')];
   expect(errorScope({})).toBe('all');
   expect(errorScope({ site: 'b.com' })).toMatchObject({ id: 'b.com' });
+});
+
+it('stays empty after the end of a login, also when an answer arrives later', async () => {
+  const slow = Promise.withResolvers<void>();
+  vi.stubGlobal('fetch', async () => {
+    await slow.promise;
+
+    return Response.json({
+      public_url: 'https://stats.example.com',
+      sites: [site('a.com')],
+      projects: [project(1, 'worker', null)],
+      latest_client: '1.0.0',
+    });
+  });
+
+  sites.value = [site('a.com')];
+  const pending = loadWorkspace();
+  clearWorkspace();
+  expect(entries.value).toEqual([]);
+  slow.resolve();
+  await pending;
+  expect([entries.value, publicUrl.value]).toEqual([[], '']);
+
+  await loadWorkspace();
+  expect([entries.value.length, publicUrl.value]).toEqual([2, 'https://stats.example.com']);
 });

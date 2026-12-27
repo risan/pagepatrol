@@ -4,6 +4,7 @@ import { ArrowRightIcon } from '@lucide/vue';
 import { useRoute } from 'vue-router';
 import type { BucketDetails } from '../shared/types';
 import { buildBreakdownUrl } from '../dashboard-data';
+import { trafficQuery } from '../workspace';
 import { api } from '../api';
 import { formatNumber, formatShare } from '../format';
 import ReportDialog from '../components/ReportDialog.vue';
@@ -24,7 +25,7 @@ const controller = new AbortController();
 async function load() {
   error.value = '';
   try {
-    const url = buildBreakdownUrl(route.query, props.offset, props.asOf);
+    const url = buildBreakdownUrl(trafficQuery(route.query), props.offset, props.asOf);
     detail.value = await api<BucketDetails>(url + '&bucket=' + encodeURIComponent(props.bucket), {
       signal: controller.signal,
     });

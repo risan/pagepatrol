@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { onLoggedOut } from './api';
 import { normalizedDashboardQuery } from './dashboard-data';
+import { clearWorkspace } from './workspace';
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -57,6 +58,12 @@ router.beforeEach((to) => {
   const query = to.name === 'traffic' ? normalizedDashboardQuery(to.query) : null;
 
   return query ? { path: to.path, query, hash: to.hash, replace: true } : true;
+});
+
+router.afterEach((to) => {
+  if (to.name === 'login') {
+    clearWorkspace();
+  }
 });
 
 // Several requests can fail at the same moment, and only the first one knows the page to come back to.

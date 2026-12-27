@@ -2,7 +2,10 @@ import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { api, errorText } from './api';
 import { createRequestSequence } from './dashboard-data';
 
-/** Reads an address of the API now, and again when the address changes. Without an address it reads nothing. */
+/**
+ * Reads an address of the API now, and again when the address changes. Without an address it reads nothing.
+ * The answer to another address goes away at once, because a change could reach the wrong thing. A refresh keeps it.
+ */
 export function useResource<T>(url: () => string | null) {
   const data = shallowRef<T | null>(null);
   const error = ref('');
@@ -16,8 +19,12 @@ export function useResource<T>(url: () => string | null) {
     error.value = '';
     loading.value = target !== null;
 
-    if (target === null) {
+    if (target !== shown) {
       data.value = null;
+      shown = target;
+    }
+
+    if (target === null) {
       return;
     }
 
@@ -26,16 +33,10 @@ export function useResource<T>(url: () => string | null) {
 
       if (requests.isCurrent(request)) {
         data.value = answer;
-        shown = target;
       }
     } catch (cause) {
       if (requests.isCurrent(request)) {
         error.value = errorText(cause);
-
-        // The answer to another question would be wrong here, but a failed refresh can keep the one it has.
-        if (shown !== target) {
-          data.value = null;
-        }
       }
     } finally {
       if (requests.isCurrent(request)) {

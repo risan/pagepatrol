@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ActivityIcon,
@@ -55,6 +55,17 @@ const {
   refresh: refreshList,
 } = useResource<IssueList>(() => issuesUrl(route.query, scope.value));
 
+const issues = computed(() => list.value?.issues ?? []);
+/** Keeps the numbers and the menus in place while the next list of the same project loads. Never for its issues. */
+const lastList = shallowRef<IssueList | null>(null);
+
+watch(
+  () => (scope.value === ALL_SITES ? ALL_SITES : scope.value.id),
+  () => {
+    lastList.value = null;
+  },
+);
+
 function refresh(): void {
   void refreshAnalytics();
   void refreshList();
@@ -92,7 +103,7 @@ const status = computed({
   set: (value) => patchFilters({ status: value === 'open' ? null : value }),
 });
 const statusTabs = computed(() => {
-  const counts = list.value?.counts;
+  const counts = lastList.value?.counts;
   const label = (name: string, count: number | undefined) =>
     count === undefined ? name : `${name} ${formatNumber(count)}`;
 
@@ -126,13 +137,13 @@ function nameOptions(all: string, names: string[] = [], selected: string | null)
 
 const nameFilters = computed(() =>
   [
-    { key: 'environment' as const, all: 'All environments', names: list.value?.environments },
-    { key: 'release' as const, all: 'All releases', names: list.value?.releases },
+    { key: 'environment' as const, all: 'All environments', names: lastList.value?.environments },
+    { key: 'release' as const, all: 'All releases', names: lastList.value?.releases },
   ].map(({ key, all, names }) => ({ key, options: nameOptions(all, names, filters.value[key]) })),
 );
 
 const remote = computed<GridRemote>(() => ({
-  total: list.value?.total ?? 0,
+  total: lastList.value?.total ?? 0,
   pageIndex: Math.floor(filters.value.start / ISSUES_PER_PAGE),
   search: filters.value.search,
   sort: { id: filters.value.sort, desc: true },
@@ -149,9 +160,18 @@ function changeGrid({ pageIndex = 0, search, sort }: Partial<GridRemote>): void 
   void (search === undefined ? router.push({ query }) : router.replace({ query }));
 }
 
-// The last page can lose all its issues, for example after they are resolved.
 watch(list, (result) => {
-  if (result && filters.value.start && filters.value.start >= result.total) {
+  selected.value.clear();
+  changeError.value = '';
+
+  if (!result) {
+    return;
+  }
+
+  lastList.value = result;
+
+  // The last page can lose all its issues, for example after they are resolved.
+  if (filters.value.start && filters.value.start >= result.total) {
     const last = Math.max(0, Math.ceil(result.total / ISSUES_PER_PAGE) - 1);
     void router.replace({ query: patchQuery(route.query, { start: last ? String(last * ISSUES_PER_PAGE) : null }) });
   }
@@ -167,17 +187,13 @@ const columns = computed<GridColumn<ListedIssue>[]>(() => [
 const selected = ref(new Set<number>());
 const busy = ref(false);
 const changeError = ref('');
-const selectedIssues = computed(() => list.value?.issues.filter(({ id }) => selected.value.has(id)) ?? []);
-const allSelected = computed(() => selected.value.size === list.value?.issues.length);
+const locked = computed(() => busy.value || listLoading.value || !!listError.value);
+const selectedIssues = computed(() => issues.value.filter(({ id }) => selected.value.has(id)));
+const allSelected = computed(() => selected.value.size === issues.value.length);
 /** Waiting for the next release needs a project that sends its releases. */
 const canWait = computed(() =>
   selectedIssues.value.every(({ project_id: id }) => projects.value.find((project) => project.id === id)?.has_releases),
 );
-
-watch(list, () => {
-  selected.value.clear();
-  changeError.value = '';
-});
 
 function select(id: number, on: boolean): void {
   if (on) {
@@ -188,7 +204,7 @@ function select(id: number, on: boolean): void {
 }
 
 function selectAll(on: boolean): void {
-  selected.value = new Set(on ? list.value?.issues.map(({ id }) => id) : []);
+  selected.value = new Set(on ? issues.value.map(({ id }) => id) : []);
 }
 
 async function changeSelected(change: StatusChange): Promise<void> {
@@ -347,17 +363,13 @@ function issueLink(id: number) {
               <button v-if="filtered" class="btn" type="button" @click="patchFilters(NO_FILTERS)">Clear filters</button>
             </div>
           </div>
-          <div v-else-if="!list" class="loading-state" role="status">
-            <RefreshCwIcon class="loading-spinner icon-19" aria-hidden="true" />
-            <span>Loading issues…</span>
-          </div>
           <AnalyticsGrid
             v-else
-            :rows="list.issues"
+            :rows="issues"
             :columns="columns"
             :remote="remote"
             :page-size="ISSUES_PER_PAGE"
-            :class="{ 'is-loading': listLoading }"
+            :class="{ 'is-loading': list && listLoading }"
             label="Issues"
             empty-text=""
             @change="changeGrid"
@@ -406,7 +418,7 @@ function issueLink(id: number) {
                 aria-label="Select all issues on this page"
                 :checked="allSelected && selected.size > 0"
                 :indeterminate="selected.size > 0 && !allSelected"
-                :disabled="!list.issues.length"
+                :disabled="!issues.length"
                 @change="selectAll(isChecked($event))"
               />
             </template>
@@ -438,7 +450,7 @@ function issueLink(id: number) {
                   <span v-if="row.traffic !== 2" class="bot" title="Judged by the name that the browser sends">
                     <BotIcon :size="13" aria-hidden="true" />{{ row.traffic === 1 ? 'Likely bot' : 'Bots too' }}
                   </span>
-                  <span v-if="list.environments.length > 1 && row.environments.length">{{
+                  <span v-if="list && list.environments.length > 1 && row.environments.length">{{
                     row.environments.join(', ')
                   }}</span>
                   <span :title="formatTime(row.first_seen)">First seen {{ ago(row.first_seen) }}</span>
@@ -462,7 +474,11 @@ function issueLink(id: number) {
               <span :title="formatTime(row.last_seen)">{{ ago(row.last_seen) }}</span>
             </template>
             <template #empty>
-              <div class="issues-empty">
+              <div v-if="!list" class="loading-state" role="status">
+                <RefreshCwIcon class="loading-spinner icon-19" aria-hidden="true" />
+                <span>Loading issues…</span>
+              </div>
+              <div v-else class="issues-empty">
                 <BugOffIcon :size="22" aria-hidden="true" />
                 {{ filtered ? 'No issues match these filters.' : 'No open issues.' }}
               </div>
@@ -472,14 +488,14 @@ function issueLink(id: number) {
 
         <div v-if="selected.size" class="bulk" role="group" aria-label="Change the selected issues">
           <span class="bulk-count" role="status">{{ countOf(selected.size, 'issue') }} selected</span>
-          <button v-if="!allSelected" class="btn" type="button" :disabled="busy" @click="selectAll(true)">
-            Select all {{ list?.issues.length }}
+          <button v-if="!allSelected" class="btn" type="button" :disabled="locked" @click="selectAll(true)">
+            Select all {{ issues.length }}
           </button>
           <template v-if="filters.status !== 'resolved'">
             <button
               class="btn btn-primary"
               type="button"
-              :disabled="busy"
+              :disabled="locked"
               @click="changeSelected({ status: 'resolved' })"
             >
               Resolve
@@ -489,18 +505,18 @@ function issueLink(id: number) {
               class="btn"
               type="button"
               title="For a fix that is not live yet: events from the releases known now do not reopen the issues"
-              :disabled="busy"
+              :disabled="locked"
               @click="changeSelected({ status: 'resolved', next_release: true })"
             >
               Resolve in next release
             </button>
           </template>
-          <IgnoreMenu v-if="filters.status !== 'ignored'" :disabled="busy" @change="changeSelected" />
+          <IgnoreMenu v-if="filters.status !== 'ignored'" :disabled="locked" @change="changeSelected" />
           <button
             v-if="filters.status !== 'open'"
             class="btn"
             type="button"
-            :disabled="busy"
+            :disabled="locked"
             @click="changeSelected({ status: 'open' })"
           >
             Reopen

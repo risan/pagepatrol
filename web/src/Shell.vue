@@ -6,7 +6,7 @@ import { api, errorText } from './api';
 import { siteQuery } from './dashboard-data';
 import SiteSelect from './SiteSelect.vue';
 import { ALL_SITES } from './shared/all-sites';
-import { entries, entryOfQuery, errorScope, loadWorkspace, sites } from './workspace';
+import { entries, entryOfQuery, errorScope, loadWorkspace, sites, trafficQuery } from './workspace';
 
 const route = useRoute();
 const router = useRouter();
@@ -22,7 +22,9 @@ const links = [
 ];
 
 const onErrorPages = computed(() => route.name === 'errors' || route.name === 'issue');
-const hasPicker = computed(() => entries.value.length > 0 && (route.name === 'traffic' || onErrorPages.value));
+const hasPicker = computed(
+  () => ready.value && entries.value.length > 0 && (route.name === 'traffic' || onErrorPages.value),
+);
 // Only Traffic needs two websites for a report over all of them.
 const allLabel = computed(() => {
   const { length } = onErrorPages.value ? entries.value : sites.value;
@@ -36,7 +38,9 @@ const picked = computed(() => {
     return scope === ALL_SITES ? ALL_SITES : scope.id;
   }
 
-  return route.query.site === ALL_SITES ? ALL_SITES : (entryOfQuery(route.query)?.id ?? null);
+  const query = trafficQuery(route.query);
+
+  return query.site === ALL_SITES ? ALL_SITES : (entryOfQuery(query)?.id ?? null);
 });
 
 /** An app without a website only has errors. */
@@ -115,6 +119,7 @@ void load();
       <RefreshCwIcon class="loading-spinner icon-19" aria-hidden="true" />
       <span>Loading dashboard…</span>
     </div>
-    <RouterView v-else />
+    <!-- Each issue gets its own page, so that nothing of the last one stays. -->
+    <RouterView v-else :key="String(route.params.id)" />
   </main>
 </template>

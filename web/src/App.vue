@@ -3,12 +3,12 @@ import { TooltipProvider } from 'reka-ui';
 import { watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import Shell from './Shell.vue';
-import { entryOfQuery } from './workspace';
+import { entryOfQuery, trafficQuery } from './workspace';
 
 const route = useRoute();
 
 watch(
-  () => (route.name === 'traffic' && entryOfQuery(route.query)?.site?.domain) || route.meta.title,
+  () => (route.name === 'traffic' && entryOfQuery(trafficQuery(route.query))?.site?.domain) || route.meta.title,
   (title) => {
     document.title = [title, 'Pagepulse'].filter(Boolean).join(' · ');
   },

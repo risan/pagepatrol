@@ -21,6 +21,11 @@ export const latestClient = ref('');
 /** Empty when the server has no public address. AI assistants cannot connect then. */
 export const publicUrl = ref('');
 
+/** The address that other programs reach the server on. The browser can use another one, for example on this machine. */
+export function publicOrigin(): string {
+  return publicUrl.value || window.location.origin;
+}
+
 /** The websites first, then the apps. The project of a removed website is an app of its own. */
 export function mergeEntries(siteList: Site[], projectList: ListedProject[]): Entry[] {
   const websites = siteList.map((site) => ({
@@ -55,6 +60,11 @@ export function entryOfProject(projectId: number): Entry | null {
 /** The choice for the error pages. Without one that exists, it is everything. */
 export function errorScope(query: LocationQuery): Entry | typeof ALL_SITES {
   return entryOfQuery(query) ?? (entries.value.length === 1 ? entries.value[0] : ALL_SITES);
+}
+
+/** With one website, a report over all of them is the report of that one. The address keeps the choice for the errors. */
+export function trafficQuery(query: LocationQuery): LocationQuery {
+  return query.site === ALL_SITES && sites.value.length === 1 ? { ...query, site: sites.value[0].id } : query;
 }
 
 /** Shows a change that the server confirmed, without reading the lists again. */
@@ -95,7 +105,24 @@ async function readLists(request: number): Promise<void> {
   latestClient.value = projectList.latest_client;
 }
 
+const loads = createRequestSequence();
+
 export async function loadWorkspace(): Promise<void> {
+  const load = loads.begin();
   const [me] = await Promise.all([api<{ public_url: string }>('/dashboard/api/me'), reloadWorkspace()]);
-  publicUrl.value = me.public_url;
+
+  if (loads.isCurrent(load)) {
+    publicUrl.value = me.public_url;
+  }
+}
+
+/** For the end of a login. An answer that is still on its way cannot bring anything back. */
+export function clearWorkspace(): void {
+  requests.invalidate();
+  loads.invalidate();
+  latest = Promise.resolve();
+  sites.value = [];
+  projects.value = [];
+  latestClient.value = '';
+  publicUrl.value = '';
 }
