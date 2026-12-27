@@ -582,3 +582,40 @@ async fn a_new_website_gets_its_project_or_the_one_that_is_there() {
 
     assert!(list["projects"].as_array().unwrap().iter().any(|project| project["site_id"] == "news.example.com"));
 }
+
+#[tokio::test]
+async fn a_new_project_can_belong_to_a_site() {
+    let test = owner().await;
+
+    change(
+        &test,
+        "INSERT INTO sites (id, name, domain, created_at, removed_at) VALUES
+           ('shop', 'Shop', 'shop.example.com', '', NULL), ('gone', 'Gone', 'gone.example.com', '', '2026-06-01')",
+    );
+
+    // The address alone links nothing.
+    let app = json!({ "name": "app", "address": "shop.example.com", "site_id": null });
+
+    assert_eq!(call(&test, "POST", "/projects", app).await.1["site_id"], Value::Null);
+
+    for (site, status, answer) in [
+        (json!("nope"), 404, "unknown site"),
+        (json!("gone"), 404, "unknown site"),
+        (json!(5), 400, "site_id must be a text"),
+    ] {
+        let body = json!({ "name": "a", "site_id": site });
+
+        assert_eq!(call(&test, "POST", "/projects", body).await, (status, error(answer)), "{site}");
+    }
+
+    let body = json!({ "name": "Shop", "address": "shop.example.com", "site_id": "shop" });
+    let (status, shop) = call(&test, "POST", "/projects", body).await;
+
+    assert_eq!(status, 201);
+    assert_has(&shop, json!({ "name": "Shop", "site_id": "shop" }));
+
+    let again = json!({ "name": "Shop 2", "site_id": "shop" });
+
+    assert_eq!(call(&test, "POST", "/projects", again).await, (409, error("this site has a project already")));
+    assert_eq!(test.sql("SELECT COUNT(*) FROM projects"), 2);
+}

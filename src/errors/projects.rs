@@ -143,21 +143,32 @@ fn cap(field: &str, value: &Value) -> Result<i64, Problem> {
         .ok_or_else(|| Problem::bad(format!("{field} must be an integer from 1 to {MAX_CAP}")))
 }
 
-/// Tells a taken name from other errors.
-fn name_problem(error: rusqlite::Error) -> Problem {
-    if error.to_string().contains("UNIQUE constraint failed: projects.name") {
+/// Tells a taken name or website from other errors.
+fn taken_problem(error: rusqlite::Error) -> Problem {
+    let text = error.to_string();
+
+    if text.contains("UNIQUE constraint failed: projects.name") {
         return Problem::Refused(StatusCode::CONFLICT, "a project with this name exists".to_string());
+    }
+
+    if text.contains("UNIQUE constraint failed: projects.site_id") {
+        return Problem::Refused(StatusCode::CONFLICT, "this site has a project already".to_string());
     }
 
     error.into()
 }
 
-/// The new project. `fields`: `name`, and maybe `address` and the caps.
+/// The new project. `fields`: `name`, and maybe `address`, the caps and the `site_id` of its website.
 pub fn create(app: &App, fields: &Map<String, Value>) -> Result<Value, Problem> {
     let name = project_name(fields.get("name").unwrap_or(&Value::Null))?;
     let address = match fields.get("address") {
         Some(value) => site_address(value).ok_or_else(|| Problem::bad(BAD_ADDRESS))?,
         None => String::new(),
+    };
+    let site = match fields.get("site_id") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(site)) => Some(site),
+        Some(_) => return Err(Problem::bad("site_id must be a text")),
     };
     let mut caps = CAPS.map(|(_, default)| default);
 
@@ -169,13 +180,19 @@ pub fn create(app: &App, fields: &Map<String, Value>) -> Result<Value, Problem> 
 
     let now = app.now();
     let sql = format!(
-        "INSERT INTO projects (name, address, public_key, daily_item_cap, daily_new_issue_cap, max_issues, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING {COLUMNS}"
+        "INSERT INTO projects (name, address, site_id, public_key, daily_item_cap, daily_new_issue_cap, max_issues,
+           created_at)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+         WHERE ?3 IS NULL OR EXISTS (SELECT 1 FROM sites WHERE id = ?3 AND removed_at IS NULL)
+         RETURNING {COLUMNS}"
     );
     let project = app
         .db
-        .write(|tx| tx.query_row(&sql, (name, address, random_hex(16), caps[0], caps[1], caps[2], now), object))
-        .map_err(name_problem)?;
+        .write(|tx| {
+            tx.query_row(&sql, (name, address, site, random_hex(16), caps[0], caps[1], caps[2], now), object).optional()
+        })
+        .map_err(taken_problem)?
+        .ok_or_else(|| Problem::Refused(StatusCode::NOT_FOUND, "unknown site".to_string()))?;
 
     Ok(view(project).into())
 }
@@ -273,7 +290,7 @@ fn update(app: &App, id: i64, fields: &Map<String, Value>) -> Result<Value, Prob
 
             Ok((project, exists(tx, id)?))
         })
-        .map_err(name_problem)?;
+        .map_err(taken_problem)?;
 
     match project {
         Some(project) => {
