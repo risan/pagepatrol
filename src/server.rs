@@ -103,7 +103,6 @@ pub async fn schedule(app: Shared, shutdown: CancellationToken) {
 
         // 03:00 UTC, when little happens.
         if slot % 288 == 36 {
-            errors::daily(&app).await;
             traffic::daily(&app).await;
             backup::daily(&app).await;
         }
