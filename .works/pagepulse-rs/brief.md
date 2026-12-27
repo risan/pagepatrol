@@ -63,3 +63,33 @@ The two old apps stay as they are and keep running. They are the specification:
 2. `errors` branch: `src/errors/**`, `tests/errors_*.rs`.
 3. `web` branch: `web/**`, `scripts/build-web.sh`.
 4. `main`: MCP, commands, import, deploy, docs, joining the parts.
+
+## Dashboard API (the seam between the slices)
+
+- `GET /dashboard/api/me` → `{public_url, time_zone}`; 401 on any path means "log in". `POST /dashboard/api/login`
+  `{password}` → 200, 401 wrong, 429 wait, 503 no password set, always `{error}` when not 200. `POST …/logout`.
+- Traffic: the old `/dashboard/api/{sites,sites/activity,pages,live,breakdown}`, unchanged.
+- Errors: the old `/api/admin/X` is now `/dashboard/api/errors/X`, same bodies and answers, for `analytics`, `usage`,
+  `projects`, `projects/:id`, `projects/:id/upload-token`, `jobs`, `issues`, `issues/:id`, `source-maps`. Changes:
+  - each project also has `site_id` (string or null);
+  - `usage` has no `budget`, `counts_only_at`, `rows_written`, `system_rows_written`; it has `db_bytes` and
+    `max_db_bytes`, and keeps `items`, `daily_item_cap`, `dropped` for each project;
+  - `me` does not exist (use the one above).
+- `POST /dashboard/api/sites` also creates the linked project. `traffic` calls
+  `crate::errors::project_for_site(tx: &rusqlite::Transaction, site_id: &str, name: &str, now: i64) -> rusqlite::Result<()>`
+  in the same transaction as the site. It does nothing when the site has a project. A taken name gets the domain, then
+  a number, added. An unlinked project whose `address` is this domain is linked instead of making a new one.
+  The `errors` slice writes it; the stub in `src/errors/mod.rs` is there so that `traffic` compiles.
+- Removing a site keeps its project, as its traffic data is kept too.
+
+## Pages
+
+One header: brand, site picker, `Traffic`, `Errors`, `Jobs`, `Sites`, log out. The picker's choice stays when moving
+between Traffic and Errors. It lists the websites and also the apps without a website (these open Errors).
+
+- `/dashboard` traffic report, as in PagePulse. `/dashboard/errors` the issue list with the event chart and totals on top
+  (Ooops' Analytics and Issues in one page), `/dashboard/errors/:id` one issue, `/dashboard/jobs`.
+- `/dashboard/sites`: websites and apps in one list, each with its tracking script, its error client setup (key, upload
+  token, source maps), its settings, and today's error usage. The database size is a small line below the list.
+- `/dashboard/assistants`: how to connect an AI assistant to `<public_url>/mcp`. Linked from Sites, not in the header.
+- `/dashboard/login`.

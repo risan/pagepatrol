@@ -23,6 +23,11 @@ pub fn admin_routes() -> Router<Shared> {
     Router::new()
 }
 
+/// Makes the project that collects the errors of a new website, or links the one that is already there.
+pub fn project_for_site(_tx: &rusqlite::Transaction, _site_id: &str, _name: &str, _now: i64) -> rusqlite::Result<()> {
+    Ok(())
+}
+
 pub async fn every_five_minutes(_app: &Shared) {}
 
 pub async fn daily(_app: &Shared) {}
