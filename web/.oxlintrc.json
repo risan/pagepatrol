@@ -1,0 +1,7 @@
+{
+  "ignorePatterns": ["dist/**"],
+  "plugins": ["vue"],
+  "rules": {
+    "no-debugger": "error"
+  }
+}
