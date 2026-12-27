@@ -16,6 +16,7 @@ const PAGE_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'sel
      font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 /// Vite puts a hash of the content in the names of the files in this folder.
 const HASHED: &str = "dashboard/build/";
+const PAGE: &str = "dashboard/index.html";
 
 /// `cache` is the Cache-Control of a file whose name stays the same when its content changes.
 fn serve(path: &str, cache: &'static str) -> Option<Response> {
@@ -42,7 +43,9 @@ fn serve(path: &str, cache: &'static str) -> Option<Response> {
 pub fn dashboard(path: &str) -> Response {
     let path = path.trim_start_matches('/');
 
-    if let Some(response) = serve(path, "public, max-age=86400") {
+    if path != PAGE
+        && let Some(response) = serve(path, "public, max-age=86400")
+    {
         return response;
     }
 
@@ -50,7 +53,7 @@ pub fn dashboard(path: &str) -> Response {
         return StatusCode::NOT_FOUND.into_response();
     }
 
-    let Some(mut response) = serve("dashboard/index.html", "no-cache") else {
+    let Some(mut response) = serve(PAGE, "no-cache") else {
         return (StatusCode::NOT_FOUND, "This build has no dashboard: run scripts/build-web.sh first.\n")
             .into_response();
     };
@@ -77,5 +80,23 @@ mod tests {
     #[test]
     fn the_table_is_sorted_as_the_search_needs() {
         assert!(ASSETS.is_sorted_by_key(|asset| asset.path));
+    }
+
+    #[test]
+    fn every_address_of_the_page_has_its_policy_and_is_never_kept() {
+        // Needs scripts/build-web.sh first.
+        if ASSETS.is_empty() {
+            return;
+        }
+
+        for path in ["/dashboard", "/dashboard/", "/dashboard/index.html", "/dashboard/errors/5"] {
+            let response = dashboard(path);
+
+            assert_eq!(response.headers()[header::CACHE_CONTROL], "no-cache", "{path}");
+            assert_eq!(response.headers()[header::CONTENT_SECURITY_POLICY], PAGE_POLICY, "{path}");
+            assert_eq!(response.headers()[header::X_FRAME_OPTIONS], "DENY", "{path}");
+        }
+
+        assert_eq!(dashboard("/dashboard/build/gone.js").status(), StatusCode::NOT_FOUND);
     }
 }
