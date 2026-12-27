@@ -3,10 +3,10 @@
 //! of their own, one at a time, and both are gone when the report is done. That bounds the memory.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use tokio::sync::Semaphore;
 
 const SCHEMA: &[&str] = &[include_str!("../schema/001.sql")];
@@ -14,13 +14,15 @@ const SCHEMA: &[&str] = &[include_str!("../schema/001.sql")];
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;
 pub const FILE_NAME: &str = "pagepulse.db";
+/// The end of the name of a copy that is not whole yet.
+pub const PART: &str = ".part";
 
 pub type Result<T> = rusqlite::Result<T>;
 
 pub struct Db {
     main: Mutex<Connection>,
     path: PathBuf,
-    reports: Semaphore,
+    reports: Arc<Semaphore>,
 }
 
 fn configure(connection: &Connection, cache_kb: i64) -> Result<()> {
@@ -41,7 +43,7 @@ impl Db {
         connection.pragma_update(None, "journal_size_limit", 4 << 20)?;
         migrate(&mut connection)?;
 
-        Ok(Db { main: Mutex::new(connection), path, reports: Semaphore::new(1) })
+        Ok(Db { main: Mutex::new(connection), path, reports: Arc::new(Semaphore::new(1)) })
     }
 
     pub fn path(&self) -> &Path {
@@ -70,10 +72,12 @@ impl Db {
         T: Send + 'static,
         F: FnOnce(&Connection) -> Result<T> + Send + 'static,
     {
-        let _turn = self.reports.acquire().await.expect("never closed");
+        let turn = self.reports.clone().acquire_owned().await.expect("never closed");
         let path = self.path.clone();
 
         tokio::task::spawn_blocking(move || {
+            // Held by the work itself, which goes on when the request that wanted it is gone.
+            let _turn = turn;
             let mut connection =
                 Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
 
@@ -89,41 +93,57 @@ impl Db {
 
     /// The size of the file, without the space that deleted rows left free.
     pub fn used_bytes(&self) -> Result<u64> {
-        self.get(|connection| {
-            connection.query_row(
-                "SELECT (page_count - freelist_count) * page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size",
-                [],
-                |row| row.get::<_, i64>(0).map(|bytes| bytes as u64),
-            )
-        })
+        self.get(used_bytes)
     }
 }
 
+/// The same inside a transaction, with its own changes.
+pub fn used_bytes(connection: &Connection) -> Result<u64> {
+    connection.query_row(
+        "SELECT (page_count - freelist_count) * page_size FROM pragma_page_count, pragma_freelist_count, pragma_page_size",
+        [],
+        |row| row.get::<_, i64>(0).map(|bytes| bytes as u64),
+    )
+}
+
+/// What the scheduled work remembers between runs.
+pub fn state(connection: &Connection, key: &str) -> Result<Option<String>> {
+    connection.query_row("SELECT value FROM state WHERE key = ?", [key], |row| row.get(0)).optional()
+}
+
+pub fn set_state(connection: &Connection, key: &str, value: &str) -> Result<()> {
+    connection.execute("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)", [key, value])?;
+
+    Ok(())
+}
+
 /// Writes a complete copy of the database to a new file, also while the server runs. The copy gets its name only when
-/// it is whole and on the disk.
+/// it is whole and on the disk, and never replaces a file.
 pub fn copy_to(database: &Path, file: &Path) -> std::result::Result<(), String> {
     if file.exists() {
         return Err(format!("{} exists already", file.display()));
     }
 
-    let part = file.with_extension("part");
-    let _ = std::fs::remove_file(&part);
+    let folder = file.parent().filter(|folder| !folder.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    // A name of its own, so no other file is touched.
+    let part = folder.join(format!("{name}.{}{PART}", crate::auth::random_hex(8)));
     let copy = || -> std::result::Result<(), Box<dyn std::error::Error>> {
         let connection = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
         configure(&connection, MAIN_CACHE_KB)?;
         connection.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
         std::fs::File::open(&part)?.sync_all()?;
-        std::fs::rename(&part, file)?;
+        // Fails when the name was taken meanwhile. A rename would replace that file.
+        std::fs::hard_link(&part, file)?;
+        std::fs::File::open(folder)?.sync_all()?;
 
         Ok(())
     };
+    let result = copy().map_err(|error| format!("backup to {}: {error}", file.display()));
+    let _ = std::fs::remove_file(&part);
 
-    copy().map_err(|error| {
-        let _ = std::fs::remove_file(&part);
-
-        format!("backup to {}: {error}", file.display())
-    })
+    result
 }
 
 fn migrate(connection: &mut Connection) -> Result<()> {
@@ -191,7 +211,92 @@ mod tests {
 
         assert_eq!(value, "1");
         assert!(copy_to(db.path(), &file).is_err());
-        assert!(!dir.path().join("copy.part").exists());
+    }
+
+    fn names(folder: &Path) -> Vec<String> {
+        let mut names: Vec<_> =
+            std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+
+        names.sort();
+
+        names
+    }
+
+    #[test]
+    fn a_copy_leaves_other_files_alone_also_when_it_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+
+        std::fs::write(folder.path().join("now.part"), "mine").unwrap();
+        copy_to(db.path(), &folder.path().join("now.db")).unwrap();
+        assert!(copy_to(&dir.path().join("gone.db"), &folder.path().join("other.db")).is_err());
+        assert!(copy_to(db.path(), &folder.path().join("now.part")).is_err());
+        assert_eq!(names(folder.path()), ["now.db", "now.part"]);
+        assert_eq!(std::fs::read(folder.path().join("now.part")).unwrap(), b"mine");
+    }
+
+    #[test]
+    fn a_full_disk_undoes_the_change_and_damages_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let add = |key: &str, bytes: i64| {
+            db.write(|tx| tx.execute("INSERT INTO state VALUES (?1, hex(zeroblob(?2)))", (key, bytes)))
+        };
+
+        add("before", 10).unwrap();
+        // As SQLite sees a disk without space.
+        db.get(|connection| {
+            let pages: i64 = connection.query_row("PRAGMA page_count", [], |row| row.get(0))?;
+
+            connection.query_row(&format!("PRAGMA max_page_count = {}", pages + 2), [], |_| Ok(()))
+        })
+        .unwrap();
+
+        let error = add("large", 100_000).unwrap_err();
+
+        assert_eq!(error.sqlite_error_code(), Some(rusqlite::ErrorCode::DiskFull));
+        // Small changes still work, and so does everything after the next start.
+        add("after", 10).unwrap();
+        drop(db);
+
+        let (keys, check): (String, String) = Db::open(dir.path())
+            .unwrap()
+            .get(|connection| {
+                connection.query_row(
+                    "SELECT (SELECT group_concat(key) FROM state), (SELECT * FROM pragma_integrity_check)",
+                    [],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+            })
+            .unwrap();
+
+        assert_eq!((keys.as_str(), check.as_str()), ("after,before", "ok"));
+    }
+
+    #[tokio::test]
+    async fn a_report_whose_request_is_gone_keeps_its_turn() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let (started, has_started) = tokio::sync::oneshot::channel();
+        let (finish, may_finish) = std::sync::mpsc::channel::<()>();
+        let first = db.report(move |_| {
+            started.send(()).unwrap();
+            may_finish.recv().unwrap();
+
+            Ok(())
+        });
+
+        tokio::select! {
+            _ = first => unreachable!("it waits"),
+            _ = has_started => {}
+        }
+
+        let short = Duration::from_millis(50);
+
+        assert!(tokio::time::timeout(short, db.report(|_| Ok(()))).await.is_err());
+        finish.send(()).unwrap();
+        db.report(|_| Ok(())).await.unwrap();
     }
 
     #[tokio::test]

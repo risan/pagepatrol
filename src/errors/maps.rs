@@ -15,15 +15,16 @@ use super::projects::{exists, hash_token, is_token};
 use super::source_map::{SourceMap, is_asset};
 use super::{Problem, Reply, cleanup, storage_full};
 use crate::app::{App, Shared};
-use crate::http::{BodyError, header as header_text, json as answer, read_body};
+use crate::http::{BodyError, cut_body, header as header_text, json as answer, read_body};
 
 const MAX_BYTES: usize = 1_500_000;
 /// For the fields around a map, and for a request without one.
 const MAX_FIELDS: usize = 8192;
 const MAX_RELEASE: usize = 200;
 const MAX_ID: i64 = 9_007_199_254_740_991;
-const STORE_BYTES: i64 = 32 << 20;
-const STORE_FILES: i64 = 1500;
+/// Room for the newest release of ten projects, each of the largest size, and for the next ones.
+pub const STORE_BYTES: i64 = 96 << 20;
+pub const STORE_FILES: i64 = 4500;
 /// The cleanup always keeps a project's newest release, so one release may not take the store from all projects.
 const RELEASE_BYTES: i64 = 6 << 20;
 const RELEASE_FILES: i64 = 300;
@@ -39,6 +40,7 @@ pub fn upload_routes(app: Shared, body_limit: usize) -> Router<Shared> {
     Router::new()
         .route("/api/source-maps", any(upload))
         .layer(from_fn_with_state(body_limit, buffer_body))
+        .layer(from_fn_with_state(body_limit, cut_body))
         .layer(from_fn_with_state(app, check_token))
 }
 
@@ -164,10 +166,11 @@ async fn store(app: &App, request: Request, uploader: Uploader) -> Reply {
     drop(body);
     drop(text);
 
-    let full = storage_full(app)?;
     let now = app.now();
 
-    app.db.write(|tx| insert(tx, &uploader, &scope, &payload, full, now)).map_err(Problem::from)??;
+    app.db
+        .write(|tx| insert(tx, &uploader, &scope, &payload, app.config.max_db_bytes, now))
+        .map_err(Problem::from)??;
 
     Ok(answer(StatusCode::OK, &json!({ "ok": true })))
 }
@@ -177,7 +180,7 @@ fn insert(
     uploader: &Uploader,
     scope: &Scope,
     payload: &str,
-    full: bool,
+    max_db_bytes: u64,
     now: i64,
 ) -> rusqlite::Result<Result<(), Problem>> {
     // Again, because the token can change while the body arrives.
@@ -211,7 +214,7 @@ fn insert(
                 "a different map already exists for this release and asset".to_string(),
             )));
         }
-        None if full => return too_many("storage reserved for ingest"),
+        None if storage_full(tx, max_db_bytes, payload.len())? => return too_many("storage reserved for ingest"),
         None => {}
     }
 

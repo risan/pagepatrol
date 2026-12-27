@@ -100,7 +100,6 @@ async fn serve_until_stopped(config: Config, io: &mut Io) -> Result<Lease, Strin
         limits: Default::default(),
         mailer: config.smtp.clone().map_or(Mailer::Off, Mailer::Smtp),
         clock: system_clock(),
-        errors: Default::default(),
         config,
     });
     let listener = TcpListener::bind(&app.config.listen)

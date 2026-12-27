@@ -2,7 +2,7 @@
 //! Its bcrypt hash is in `state.json`, which the OAuth server of mcp-starter owns.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use axum::body::Body;
@@ -51,12 +51,12 @@ pub struct Auth {
     /// The password hash, read again when the file changes, so a new password ends every session at once.
     known: Mutex<Option<Known>>,
     /// bcrypt is slow on purpose. One check at a time keeps a flood of guesses from taking the whole processor.
-    checks: Semaphore,
+    checks: Arc<Semaphore>,
 }
 
 impl Auth {
     pub fn new(store: StateStore) -> Auth {
-        Auth { path: store.path().to_path_buf(), store, known: Mutex::new(None), checks: Semaphore::new(1) }
+        Auth { path: store.path().to_path_buf(), store, known: Mutex::new(None), checks: Arc::new(Semaphore::new(1)) }
     }
 
     pub fn store(&self) -> &StateStore {
@@ -170,11 +170,15 @@ pub async fn login(State(app): State<Shared>, request: Request<Body>) -> Answer 
             "No password is set. Run `pagepulse set-password` on the server.",
         ));
     };
-    let turn = app.auth.checks.acquire().await?;
+    let turn = app.auth.checks.clone().acquire_owned().await?;
     let checked = hash.clone();
-    let matches = tokio::task::spawn_blocking(move || bcrypt::verify(password, &checked).unwrap_or(false)).await?;
+    let matches = tokio::task::spawn_blocking(move || {
+        // Held by the check itself, which goes on when the request is gone.
+        let _turn = turn;
 
-    drop(turn);
+        bcrypt::verify(password, &checked).unwrap_or(false)
+    })
+    .await?;
 
     if !matches {
         return Ok(error(StatusCode::UNAUTHORIZED, "Wrong password"));

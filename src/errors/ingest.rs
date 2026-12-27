@@ -1,5 +1,7 @@
 //! `/api/ingest`: takes a batch of errors, or the report of one run of a job, from any website or app.
 
+use std::borrow::Cow;
+
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -43,7 +45,7 @@ struct Item<'a> {
     visit_events: i64,
     first: i64,
     last: i64,
-    sample: Option<&'a str>,
+    sample: Option<Cow<'a, str>>,
     bot_count: i64,
 }
 
@@ -112,9 +114,14 @@ async fn receive(app: &App, request: Request) -> Reply {
     let text = text_of(body);
     let now = app.now();
     let batch = parse(&text, now).map_err(Problem::bad)?;
-    let full = storage_full(app)?;
 
-    app.db.write(|tx| store(tx, key, &batch, full, now)).map_err(Problem::from)?
+    app.db
+        .write(|tx| {
+            let full = storage_full(tx, app.config.max_db_bytes, 0)?;
+
+            store(tx, key, &batch, full, now)
+        })
+        .map_err(Problem::from)?
 }
 
 fn unknown_key() -> Problem {
@@ -175,7 +182,7 @@ fn parse_items(text: &str, now: i64) -> Result<Vec<Item<'_>>, String> {
                 seen.visit_events += item.visit_events;
                 seen.first = seen.first.min(item.first);
                 seen.last = seen.last.max(item.last);
-                seen.sample = seen.sample.or(item.sample);
+                seen.sample = seen.sample.take().or(item.sample);
             }
             None => items.push(item),
         }
@@ -201,8 +208,10 @@ fn parse_item(text: &str, now: i64) -> Result<Item<'_>, String> {
     };
     let first = time(&item.value("first_ts"), now);
     let last = time(&item.value("last_ts"), now);
-    let sample = item.raw("sample").filter(|sample| sample.starts_with(['{', '[']));
-    let agent = sample.and_then(|sample| Fields::of(sample).ok()).and_then(|sample| sample.text("user_agent"));
+    let raw = item.raw("sample").filter(|sample| sample.starts_with(['{', '[']));
+    // None when it is nested too deep to be read again.
+    let sample = raw.and_then(|raw| Some((raw, serde_json::from_str::<Value>(raw).ok()?)));
+    let agent = sample.as_ref().and_then(|(_, sample)| sample["user_agent"].as_str());
 
     Ok(Item {
         fingerprint,
@@ -214,8 +223,11 @@ fn parse_item(text: &str, now: i64) -> Result<Item<'_>, String> {
         visit_events: visits.map_or(0, |_| count),
         first: first.min(last),
         last: first.max(last),
-        sample: sample.filter(|sample| sample.len() <= MAX_SAMPLE),
-        bot_count: if agent.is_some_and(|agent| bot_name(&agent).is_some()) { count } else { 0 },
+        bot_count: if agent.is_some_and(|agent| bot_name(agent).is_some()) { count } else { 0 },
+        // Spaces and escapes such as `\u00e9` do not count.
+        sample: sample
+            .map(|(raw, sample)| if raw.len() > MAX_SAMPLE { sample.to_string().into() } else { Cow::from(raw) })
+            .filter(|sample| sample.len() <= MAX_SAMPLE),
     })
 }
 
@@ -388,7 +400,7 @@ fn store_errors(
                 })
             })
             .optional()?;
-        let sample = item.sample.filter(|_| !full);
+        let sample = item.sample.as_deref().filter(|_| !full);
         let (id, slot) = match known {
             Some(known) => {
                 let sampled = update(tx, &known, batch, item, sample.is_some(), mails, now)?;

@@ -94,7 +94,7 @@ async fn a_visitor_adds_one_view_a_day_to_the_counter_of_a_page() {
     assert_eq!(rows(&test.app, "SELECT json_array(day) FROM salts"), json!([["2026-12-21"]]));
 
     test.set_now(millis("2026-12-22T03:00:00Z"));
-    pagepulse::traffic::daily(&test.app).await;
+    assert!(pagepulse::traffic::daily(&test.app));
 
     assert_eq!(test.sql("SELECT COUNT(*) FROM salts"), 0);
 }
@@ -548,4 +548,74 @@ async fn the_public_page_shows_no_secrets() {
     test.advance(2 * HOUR);
     run(&test.app, "ALTER TABLE events RENAME TO broken");
     assert_eq!(get("/public/example.com?period=7d").await.text(), next);
+}
+
+#[tokio::test]
+async fn the_older_routes_know_their_website_without_its_name() {
+    let test = TestApp::new().await;
+
+    add_site(&test.app, "risanb.com", "Blog");
+
+    let call = async |method: &str, path: &str, body: &str| {
+        let request = Request::builder().method(method).uri(path).header("origin", "https://risanb.com");
+
+        test.send(request.body(Body::from(body.to_string())).unwrap()).await
+    };
+
+    for (path, answer) in [
+        ("/api/views", json!({ "ok": true, "views": 1, "likes": 0 })),
+        ("/api/likes", json!({ "ok": true, "views": 1, "likes": 2 })),
+    ] {
+        let reply = call("POST", path, r#"{"slug":"a","count":2}"#).await.json();
+
+        assert_has(&reply, answer);
+    }
+
+    assert_eq!(call("GET", "/api/stats?slug=a", "").await.json()["views"], 1);
+}
+
+#[tokio::test]
+async fn a_huge_body_is_refused_as_any_other() {
+    let test = TestApp::new().await;
+    let huge = "x".repeat(200 << 10);
+    let post = async |path: &str| {
+        test.send(
+            Request::post(path)
+                .header("host", "a.com")
+                .header("origin", "https://a.com")
+                .body(Body::from(huge.clone()))
+                .unwrap(),
+        )
+        .await
+    };
+
+    for (path, status, error) in [
+        ("/api/v1/views", 413, "Body too large"),
+        ("/api/ingest?key=0123456789abcdef0123456789abcdef", 413, "body too large"),
+        ("/api/ingest?key=wrong", 401, "unknown key"),
+    ] {
+        let reply = post(path).await;
+
+        assert_eq!((reply.status.as_u16(), reply.json()), (status, json!({ "error": error })), "{path}");
+        assert_eq!(reply.headers["access-control-allow-origin"], "*", "{path}");
+    }
+
+    assert_eq!(post("/dashboard/api/login").await.json(), json!({ "error": "Wrong password" }));
+}
+
+#[tokio::test]
+async fn other_websites_may_load_the_tracker() {
+    let test = TestApp::new().await;
+    let call = async |method: &str| {
+        test.send(Request::builder().method(method).uri("/script.js").body(Body::empty()).unwrap()).await
+    };
+
+    for (method, status) in [("OPTIONS", 204), ("POST", 404)] {
+        let reply = call(method).await;
+
+        assert_eq!(reply.status, status, "{method}");
+        assert_eq!(reply.headers["access-control-allow-origin"], "*", "{method}");
+    }
+
+    assert_eq!(call("GET").await.headers["access-control-allow-methods"], "GET, POST, OPTIONS");
 }

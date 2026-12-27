@@ -1087,6 +1087,7 @@ dependencies = [
  "flate2",
  "getrandom 0.4.4",
  "hmac",
+ "http-body",
  "http-body-util",
  "jiff 0.2.46",
  "lettre",

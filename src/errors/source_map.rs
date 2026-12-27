@@ -192,6 +192,8 @@ impl<'a> SourceMap<'a> {
         let mut shift = 0;
         let mut value = 0u32;
         let mut segments = 0;
+        // Empty lines count too, or a map of only separators would have no limit.
+        let mut separators = 0;
 
         for index in 0..=bytes.len() {
             let byte = bytes.get(index).copied();
@@ -200,12 +202,16 @@ impl<'a> SourceMap<'a> {
                 let after_comma = index > 0 && bytes[index - 1] == b',';
                 let is_empty = field == 0 && byte != Some(b',') && !after_comma;
 
-                if shift != 0 || (!is_empty && !matches!(field, 1 | 4 | 5)) || segments > MAX_SEGMENTS {
+                segments += usize::from(!is_empty);
+                separators += usize::from(byte.is_some());
+
+                if shift != 0
+                    || (!is_empty && !matches!(field, 1 | 4 | 5))
+                    || segments > MAX_SEGMENTS
+                    || separators > MAX_SEGMENTS
+                {
                     return Err(Invalid);
                 }
-
-                // Empty lines count too, or a map of only separators would have no limit.
-                segments += 1;
 
                 if !is_empty {
                     let source = (field > 1).then(|| Source {
@@ -379,6 +385,9 @@ mod tests {
         }
 
         assert!(check(&";".repeat(MAX_SEGMENTS + 1)).is_err());
+        assert!(check(&";".repeat(MAX_SEGMENTS)).is_ok());
+        assert!(check(&format!("A{}", ",A".repeat(MAX_SEGMENTS))).is_err());
+        assert!(check(&format!("A{}", ",A".repeat(MAX_SEGMENTS - 1))).is_ok());
         assert!(check(&format!("{}ACAA", "AAAA,".repeat(280_000))).is_err());
         assert!(check(&format!("AAAA{}", ",CAAC".repeat(280_000))).is_ok());
     }

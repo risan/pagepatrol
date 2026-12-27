@@ -550,3 +550,23 @@ async fn knows_the_newest_client_of_the_last_month() {
     test.log_in(common::PASSWORD).await;
     assert_eq!(client(&test).await, (Value::Null, json!(false)));
 }
+
+#[tokio::test]
+async fn the_size_of_a_sample_is_that_of_its_content() {
+    let (test, web) = web().await;
+    let escaped = r"\u0061".repeat(1400);
+    let body = format!(
+        "\u{feff}{{\"items\": [{{\"fp\": \"{FP}\", \"level\": \"error\", \"message\": \"m\", \"count\": 1,
+           \"sample\": {{ \"stack\": \"{escaped}\" }}}}]}}"
+    );
+
+    assert_eq!(post_raw(&test, &web.key, body).await.status, 202);
+    assert_eq!(samples(&test), [(0, json!({ "stack": "a".repeat(1400) }))]);
+
+    // Nobody could read it back.
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let body = format!(r#"{{"items":[{{"fp":"bbbbbbbb","level":"error","message":"m","count":1,"sample":{deep}}}]}}"#);
+
+    assert_eq!(post_raw(&test, &web.key, body).await.status, 202);
+    assert_eq!(samples(&test).len(), 1);
+}

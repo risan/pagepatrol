@@ -619,3 +619,38 @@ async fn a_new_project_can_belong_to_a_site() {
     assert_eq!(call(&test, "POST", "/projects", again).await, (409, error("this site has a project already")));
     assert_eq!(test.sql("SELECT COUNT(*) FROM projects"), 2);
 }
+
+#[tokio::test]
+async fn an_issue_id_is_never_used_again() {
+    let (test, web) = web().await;
+
+    event(&test, &web, json!({}), json!({})).await;
+
+    let old = issue(&test, FP)["id"].as_i64().unwrap();
+
+    assert_eq!(test.delete(&format!("{API}/issues/{old}")).await.status, 200);
+    event(&test, &web, json!({ "fp": "aaaaaaaa" }), json!({})).await;
+    assert!(issue(&test, "aaaaaaaa")["id"].as_i64().unwrap() > old);
+}
+
+#[tokio::test]
+async fn a_website_gets_a_project_with_a_free_name() {
+    let (test, _) = web().await;
+    let long = "n".repeat(120);
+
+    change(
+        &test,
+        &format!(
+            "INSERT INTO sites (id, name, domain, created_at) VALUES ('a.com', 'web', 'a.com', ''), ('b.com', '{long}', 'b.com', '')"
+        ),
+    );
+
+    let track = async |site: &str| test.post(&format!("{API}/projects"), json!({ "site_id": site })).await;
+    let made = track("a.com").await;
+
+    assert_eq!(made.status, 201);
+    assert_has(&made.json(), json!({ "name": "web (a.com)", "site_id": "a.com", "address": "a.com" }));
+    assert_eq!(track("a.com").await.status, 409);
+    assert_eq!(track("gone.com").await.status, 404);
+    assert_eq!(track("b.com").await.json()["name"].as_str().unwrap().len(), 100);
+}

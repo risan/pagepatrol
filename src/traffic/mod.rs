@@ -142,13 +142,16 @@ pub async fn hourly(app: &Shared) {
 }
 
 /// Deletes the salts of earlier days, so nobody can link their visitor hashes to a person any more. The first view of
-/// a day does that too, but a day can be without views.
-pub async fn daily(app: &Shared) {
+/// a day does that too, but a day can be without views. Returns whether it worked.
+pub fn daily(app: &Shared) -> bool {
     let today = time::day(app.now());
+    let result = app.db.write(|tx| tx.execute("DELETE FROM salts WHERE day < ?1", [today]));
 
-    if let Err(error) = app.db.write(|tx| tx.execute("DELETE FROM salts WHERE day < ?1", [today])) {
+    if let Err(error) = &result {
         eprintln!("old salts not deleted: {error}");
     }
+
+    result.is_ok()
 }
 
 #[cfg(test)]

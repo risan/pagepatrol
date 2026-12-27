@@ -1,7 +1,7 @@
 //! The weekly report and the emails about much more traffic than usual. Every hour looks for what is due, so an email
 //! that failed is tried again an hour later.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 
 use super::email_content::{SiteWeek, Spike, WeekTotals, spike_email, weekly_email};
 use super::email_dates::{Week, days_before, due_week};
@@ -12,6 +12,8 @@ use super::time::{DAY, HOUR, iso, sql_time};
 use crate::app::Shared;
 use crate::mail::Email;
 
+/// Less than the hour until the next try, and more than a slow mail server takes.
+const CLAIM: i64 = 30 * 60_000;
 const SPIKE_PAUSE: i64 = 48 * HOUR;
 const SPIKE_MIN_VIEWS: i64 = 50;
 const SPIKE_FACTOR: f64 = 3.0;
@@ -57,30 +59,34 @@ impl Notification {
     }
 }
 
-/// Saves the email as sent before it goes out, so a crash can lose one but never repeats one. When the mail server
-/// does not take it, the row becomes what it was, and the next hour tries again.
+/// Claims the email, sends it and saves it as sent. The claim is written first, so nothing goes out when the database
+/// takes no changes. After a failed email or a crash it ends by itself, and the next hour tries again.
 async fn send_once(app: &Shared, notification: &Notification, email: Email) -> rusqlite::Result<()> {
-    let Notification { site, kind, period, .. } = notification;
-    let save = "INSERT INTO notifications (site, kind, sent_period, sent_at) VALUES (?1, ?2, ?3, ?4)
-        ON CONFLICT(site, kind) DO UPDATE SET sent_period = excluded.sent_period, sent_at = excluded.sent_at";
+    let Notification { site, kind, period, pause } = notification;
     let now = app.now();
-    let before: (Option<String>, Option<String>) = app.db.write(|tx| {
-        let before = tx
-            .query_row(
-                "SELECT sent_period, sent_at FROM notifications WHERE site = ?1 AND kind = ?2",
-                params![site, kind],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
-
-        tx.execute(save, params![site, kind, period, iso(now)])?;
-
-        Ok(before.unwrap_or_default())
+    // Also reads again whether it is due and the site still there: the emails before it take time.
+    let claimed = app.db.write(|tx| {
+        tx.execute(
+            "INSERT INTO notifications (site, kind, claimed_at)
+            SELECT ?1, ?2, ?3 WHERE ?1 = '' OR EXISTS (SELECT 1 FROM sites WHERE id = ?1 AND removed_at IS NULL)
+            ON CONFLICT(site, kind) DO UPDATE SET claimed_at = excluded.claimed_at
+            WHERE (claimed_at IS NULL OR claimed_at <= ?4)
+              AND (?5 IS NULL OR sent_period IS NULL OR sent_period < ?5)
+              AND (sent_at IS NULL OR sent_at <= ?6)",
+            params![site, kind, iso(now), iso(now - CLAIM), period, iso(now - pause)],
+        )
     })?;
 
-    if !app.mailer.send(email).await {
-        app.db.write(|tx| tx.execute(save, params![site, kind, before.0, before.1]))?;
+    if claimed == 0 || !app.mailer.send(email).await {
+        return Ok(());
     }
+
+    app.db.write(|tx| {
+        tx.execute(
+            "UPDATE notifications SET claimed_at = NULL, sent_period = ?3, sent_at = ?4 WHERE site = ?1 AND kind = ?2",
+            params![site, kind, period, iso(app.now())],
+        )
+    })?;
 
     Ok(())
 }

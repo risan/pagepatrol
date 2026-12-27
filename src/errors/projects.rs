@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
 use super::client_version::{LATEST, add_client};
-use super::json::{integer_from, make_flag, make_json, object, objects, units};
+use super::json::{cut, integer_from, make_flag, make_json, object, objects, units};
 use super::{MINUTE_MS, Problem, RETENTION_DAYS, Reply, cleanup, day_of};
 use crate::app::{App, Shared};
 use crate::auth::{hex, random_hex};
@@ -152,14 +152,19 @@ fn taken_problem(error: rusqlite::Error) -> Problem {
     }
 
     if text.contains("UNIQUE constraint failed: projects.site_id") {
-        return Problem::Refused(StatusCode::CONFLICT, "this site has a project already".to_string());
+        return has_project_already();
     }
 
     error.into()
 }
 
-/// The new project. `fields`: `name`, and maybe `address`, the caps and the `site_id` of its website.
+/// The new project. `fields`: `name`, and maybe `address`, the caps and the `site_id` of its website. With only a
+/// `site_id` it is the project that a new website gets.
 pub fn create(app: &App, fields: &Map<String, Value>) -> Result<Value, Problem> {
+    if let (Some(Value::String(site)), 1) = (fields.get("site_id"), fields.len()) {
+        return create_for_site(app, site);
+    }
+
     let name = project_name(fields.get("name").unwrap_or(&Value::Null))?;
     let address = match fields.get("address") {
         Some(value) => site_address(value).ok_or_else(|| Problem::bad(BAD_ADDRESS))?,
@@ -192,9 +197,41 @@ pub fn create(app: &App, fields: &Map<String, Value>) -> Result<Value, Problem> 
             tx.query_row(&sql, (name, address, site, random_hex(16), caps[0], caps[1], caps[2], now), object).optional()
         })
         .map_err(taken_problem)?
-        .ok_or_else(|| Problem::Refused(StatusCode::NOT_FOUND, "unknown site".to_string()))?;
+        .ok_or_else(unknown_site)?;
 
     Ok(view(project).into())
+}
+
+fn create_for_site(app: &App, site: &str) -> Result<Value, Problem> {
+    let now = app.now();
+
+    app.db.write(|tx| {
+        let name = "SELECT name, EXISTS (SELECT 1 FROM projects WHERE site_id = ?1) FROM sites
+          WHERE id = ?1 AND removed_at IS NULL";
+        let Some((name, has_project)) =
+            tx.query_row(name, [site], |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?))).optional()?
+        else {
+            return Ok(Err(unknown_site()));
+        };
+
+        if has_project {
+            return Ok(Err(has_project_already()));
+        }
+
+        project_for_site(tx, site, &name, now)?;
+
+        let project = tx.query_row(&format!("SELECT {COLUMNS} FROM projects WHERE site_id = ?"), [site], object)?;
+
+        Ok(Ok(view(project).into()))
+    })?
+}
+
+fn unknown_site() -> Problem {
+    Problem::Refused(StatusCode::NOT_FOUND, "unknown site".to_string())
+}
+
+fn has_project_already() -> Problem {
+    Problem::Refused(StatusCode::CONFLICT, "this site has a project already".to_string())
 }
 
 /// Without commas, because the dashboard shows the names as one text.
@@ -349,8 +386,8 @@ pub fn project_for_site(tx: &Transaction, site_id: &str, name: &str, now: i64) -
         tx.query_row("SELECT EXISTS (SELECT 1 FROM projects WHERE name = ?)", [name], |row| row.get::<_, bool>(0))
     };
     // Room for a number, within the length that the dashboard allows.
-    let with_domain = super::json::cut(&format!("{name} ({domain})"), MAX_NAME - 4).to_string();
-    let mut free = name.to_string();
+    let with_domain = cut(&format!("{name} ({domain})"), MAX_NAME - 4).to_string();
+    let mut free = cut(name, MAX_NAME).to_string();
     let mut number = 1;
 
     while is_taken(&free)? {

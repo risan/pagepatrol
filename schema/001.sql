@@ -61,6 +61,8 @@ CREATE TABLE notifications (
   kind TEXT NOT NULL,
   sent_period TEXT,
   sent_at TEXT,
+  -- Set while the email is on its way.
+  claimed_at TEXT,
   PRIMARY KEY (site, kind)
 );
 
@@ -95,7 +97,8 @@ CREATE TABLE projects (
 );
 
 CREATE TABLE issues (
-  id INTEGER PRIMARY KEY,
+  -- Never used again: an old email or tab must not change another issue.
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   project_id INTEGER NOT NULL,
   fingerprint TEXT NOT NULL,
   level TEXT NOT NULL,

@@ -16,16 +16,15 @@ mod source_map;
 pub mod trace;
 mod trouble;
 
-use std::sync::Mutex;
-
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, patch, post};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 use serde_json::json;
 
-use crate::app::{App, Shared};
+use crate::app::Shared;
+use crate::db::{self, set_state, state};
 use crate::http;
 
 pub use projects::{create as create_project, list as list_projects, project_for_site};
@@ -37,14 +36,6 @@ const MINUTE_MS: i64 = 60_000;
 const PAUSE_MS: i64 = 30 * MINUTE_MS - 30_000;
 /// The days that daily counts and usage are kept, today included.
 const RETENTION_DAYS: i64 = 30;
-const SIZE_CHECK_MS: u64 = 60_000;
-
-/// What is remembered between requests to save reads. Never the only copy of anything.
-#[derive(Default)]
-pub struct Memory {
-    /// The size of the database, and when it was read.
-    size: Mutex<Option<(i64, u64)>>,
-}
 
 /// Why a request is not answered: refused, with a text for the caller, or failed inside.
 #[derive(Debug)]
@@ -129,33 +120,10 @@ fn day_of(ms: i64) -> i64 {
     ms.div_euclid(DAY_MS)
 }
 
-/// Whether the database is over its limit. Events are only counted then: no new issues, no details.
-fn storage_full(app: &App) -> rusqlite::Result<bool> {
-    let now = app.now();
-    let mut size = app.errors.size.lock().unwrap();
-    let known = size.filter(|(at, _)| now.abs_diff(*at) < SIZE_CHECK_MS);
-    let bytes = match known {
-        Some((_, bytes)) => bytes,
-        None => {
-            let bytes = app.db.used_bytes()?;
-
-            *size = Some((now, bytes));
-
-            bytes
-        }
-    };
-
-    Ok(bytes > app.config.max_db_bytes)
-}
-
-fn state(connection: &Connection, key: &str) -> rusqlite::Result<Option<String>> {
-    connection.query_row("SELECT value FROM state WHERE key = ?", [key], |row| row.get(0)).optional()
-}
-
-fn set_state(connection: &Connection, key: &str, value: &str) -> rusqlite::Result<()> {
-    connection.execute("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)", [key, value])?;
-
-    Ok(())
+/// Whether the database is over its limit of `max` bytes, or would be with `more`. Events are only counted then: no new
+/// issues, no details.
+fn storage_full(connection: &Connection, max: u64, more: usize) -> rusqlite::Result<bool> {
+    Ok(db::used_bytes(connection)? + more as u64 > max)
 }
 
 /// A time kept in `state`, or 0.

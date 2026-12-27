@@ -547,6 +547,11 @@ impl Tools {
                 result["tz_offset_minutes"] = report["tz_offset"].take();
 
                 for name in sections.into_iter().map(word) {
+                    // A section that was asked for twice.
+                    if result.get(&name).is_some() {
+                        continue;
+                    }
+
                     let mut part = report[&name].take();
 
                     if let Some(rows) = part.as_array_mut()
@@ -584,7 +589,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Find pages by a part of their path, best match first. Use the slug as \"page\" in get_report. Ten pages per call.",
+        description = "Find pages by a part of their path, best match first. For \"page\" in get_report, write \"slug:\" and then the slug. Ten pages per call.",
         annotations(title = "Search pages", read_only_hint = true, open_world_hint = false)
     )]
     async fn search_pages(&self, Parameters(input): Parameters<SearchInput>) -> CallToolResult {
