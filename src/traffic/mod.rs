@@ -27,11 +27,6 @@ use serde_json::{Map, Value};
 use crate::app::Shared;
 use crate::http::{BodyError, Failure, error, read_body};
 
-// For the MCP server, which answers from the same functions as the dashboard.
-pub use report::{Report, live, report};
-pub use search::{FoundPages, search_pages};
-pub use sites::{Activity, Site, activity, add_site, list_sites};
-
 /// Real payloads are well under 2 KB.
 const BODY_LIMIT: usize = 8 * 1024;
 

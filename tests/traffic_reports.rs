@@ -808,23 +808,13 @@ async fn a_report_over_all_sites_keeps_their_pages_apart() {
 }
 
 #[tokio::test]
-async fn the_functions_for_other_modules_give_the_same_report() {
-    use pagepulse::http::Query;
-    use pagepulse::traffic;
-
+async fn a_report_has_notes_about_what_stands_out() {
     let test = owner_at(NOW).await;
 
     seed(&test.app, &repeat(12, json!({ "ago": HOUR, "hash": null })));
 
-    let app = &test.app;
-    let query = "site=example.com&period=7d";
-    let data = serde_json::to_value(traffic::report(app, &Query::parse(query)).await.unwrap()).unwrap();
-
-    assert_eq!(data, report(&test, "period=7d").await);
-    assert_eq!(data["insights"][0]["kind"], "peak");
-    assert_eq!(traffic::live(app, &Query::parse(query)).await.unwrap(), 0);
-    assert_eq!(traffic::add_site(app, "new.com", "New").unwrap().id, "new.com");
-    assert_eq!(traffic::list_sites(app).unwrap().len(), 2);
-    assert_eq!(traffic::activity(app).await.unwrap()[0].views_24h, 12);
-    assert_eq!(traffic::search_pages(app, &Query::parse("site=example.com&q=home")).await.unwrap().pages.len(), 1);
+    assert_has(
+        &report(&test, "period=7d").await["insights"][0],
+        json!({ "kind": "peak", "tone": "good", "lead": "Busiest day: Sun, Dec 20.", "page": "home" }),
+    );
 }
