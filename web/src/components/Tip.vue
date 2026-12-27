@@ -32,6 +32,9 @@ const open = defineModel<boolean>('open');
   text-align: center;
   text-wrap: balance;
   box-shadow: 0 3px 9px rgb(19 34 56 / 10%);
+}
+/* The label can cover a button of the row above. Clicks go through it, and through the wrapper of Reka UI. */
+[data-reka-popper-content-wrapper]:has(> .tip) {
   pointer-events: none;
 }
 .tip-arrow {
