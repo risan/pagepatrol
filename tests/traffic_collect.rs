@@ -56,9 +56,18 @@ async fn a_view_is_stored_with_its_place_and_browser() {
     );
 
     // Cloudflare says XX when it does not know the country. The older name of the route does the same.
-    send(&test, "/api/v1/event", body, &[("cf-ipcountry", "XX")]).await;
-
-    assert_eq!(test.sql("SELECT country FROM events WHERE id = 2"), Value::Null);
+    send(&test, "/api/v1/event", body.clone(), &[("cf-ipcountry", "XX")]).await;
+    // Without Cloudflare in front, there is no place at all.
+    assert_eq!(send(&test, "/api/v1/views", body.clone(), &[]).await.status, 200);
+    assert_eq!(send(&test, "/api/v1/likes", body, &[]).await.status, 200);
+    assert_eq!(
+        rows(&test.app, "SELECT json_array(type, country, city) FROM events WHERE id > 1 ORDER BY id"),
+        json!([["view", null, null], ["view", null, null], ["like", null, null]])
+    );
+    assert_has(
+        &test.get("/dashboard/api/breakdown?site=example.com").await.json()["countries"],
+        json!([{ "code": "Unknown", "views": 2 }, { "code": "BR", "views": 1 }]),
+    );
 }
 
 #[tokio::test]
