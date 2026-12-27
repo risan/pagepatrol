@@ -286,20 +286,24 @@ await publishMaps("dist");
 ```
 
 In any other build, choose the release yourself, for example the commit. Each build needs another one, because a stored
-map never changes. Upload the maps, and then delete them:
+map never changes. Vite puts a variable that starts with `VITE_` into the code, so give it to `init` as
+`release: import.meta.env.VITE_RELEASE`. Then build, upload the maps, and delete them:
 
-```js
-import { execSync } from "node:child_process";
-import { deleteMaps, uploadMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
-
-const release = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
-
-await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, release, "dist");
-await deleteMaps("dist");
+```sh
+export VITE_RELEASE=$(git rev-parse --short=7 HEAD)
+npm run build && node upload-maps.mjs
 ```
 
-`init` runs in the browser and needs the same text. Let the build write it into the code, in Vite for example with
-`define: { __RELEASE__: JSON.stringify(release) }`, and call `init({ …, release: __RELEASE__ })`.
+```js
+// upload-maps.mjs
+import { deleteMaps, uploadMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
+
+try {
+  await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, process.env.VITE_RELEASE, "dist");
+} finally {
+  await deleteMaps("dist");
+}
+```
 
 When the folder is not the root of the site, add its path: `publishMaps("dist", { prefix: "/shop/" })` or a fourth argument
 `"/shop/"` for `uploadMaps`.
