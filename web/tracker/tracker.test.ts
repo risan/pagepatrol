@@ -42,6 +42,10 @@ beforeEach(() => {
 interface FakeOptions {
   /** What another script put on the page before. */
   window?: Record<string, unknown>;
+  /** The number of tracker scripts on the page. */
+  trackers?: number;
+  /** The page names, by the name of their meta tag. */
+  metas?: Record<string, string>;
   hostname?: string;
   search?: string;
   site?: string | null;
@@ -118,12 +122,15 @@ function runTracker(options: FakeOptions = {}) {
       ? { scrollHeight: options.scroll.height, clientHeight: options.scroll.view, scrollTop: options.scroll.top }
       : undefined,
     body: options.scroll ? { scrollHeight: options.scroll.height } : undefined,
-    querySelector: () => {
+    querySelectorAll: () => ({ length: options.trackers ?? 1 }),
+    querySelector: (selector: string) => {
       if (options.throwOnQuery) {
         throw new Error('broken page');
       }
 
-      return options.slugMeta ? { getAttribute: () => options.slugMeta } : null;
+      const name = selector.match(/name="(.+?)"/)![1];
+      const slug = options.metas?.[name] ?? (name === 'pagepatrol:slug' ? options.slugMeta : undefined);
+      return slug ? { getAttribute: () => slug } : null;
     },
     addEventListener: (type: string, fn: () => void, options?: { capture?: boolean }) => {
       (listeners[`document:${type}`] ??= []).push({ fn, capture: options?.capture === true });
@@ -581,7 +588,7 @@ describe('tracker behavior', () => {
     defaultPrevented: true,
     target: { closest: (selector: string) => (selector.includes('[data-pagepatrol-click]') ? match : link || null) },
   });
-  const signUp = { getAttribute: () => 'Sign up' };
+  const signUp = { getAttribute: (name: string) => (name === 'data-pagepatrol-click' ? 'Sign up' : null) };
 
   it('counts clicks on named buttons, also when the page stops the event or outbound links are off', async () => {
     const tracker = runTracker({ outbound: 'false' });
@@ -790,6 +797,31 @@ describe('websites made for PagePulse', () => {
     expect(tracker.window.cfAnalytics).toBe(pagePulse);
     expect(tracker.dispatched.map((event) => event.type)).toEqual(['pagepatrol:pageview']);
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id, name: 'Share' });
+  });
+
+  it('sends no old event while the script of PagePulse is still loading', async () => {
+    const tracker = runTracker({ trackers: 2 });
+    await tracker.api.last;
+    expect(tracker.dispatched.map((event) => event.type)).toEqual(['pagepatrol:pageview']);
+  });
+
+  it('prefers the new name of a page, and still reads the old one', async () => {
+    const old = { 'cf-analytics:slug': 'old-name' };
+    const slugOf = async (metas: Record<string, string>) => {
+      const tracker = runTracker({ metas });
+      await tracker.api.last;
+      return tracker.requests[0].body.slug;
+    };
+    expect(await slugOf(old)).toBe('old-name');
+    expect(await slugOf({ ...old, 'pagepatrol:slug': 'new-name' })).toBe('new-name');
+  });
+
+  it('takes the address option that it knows, and leaves the other one alone', async () => {
+    for (const search of ['?pagepatrol=other&pagepulse=ignore', '?pagepatrol=ignore&pagepulse=other']) {
+      const owner = runTracker({ search });
+      expect(await owner.api.last, search).toMatchObject({ id: null });
+      expect(owner.location.search, search).toMatch(/^\?pagep\w+=other$/);
+    }
   });
 
   it('keeps its own view when the script of PagePulse starts later', async () => {

@@ -36,5 +36,8 @@ npm run build && node upload-maps.mjs`;
 
 export const uploadMapsCode = `import { deleteMaps, uploadMaps } from './src/vendor/pagepatrol/upload-maps.mjs';
 
-await uploadMaps(process.env.PAGEPATROL_UPLOAD_TOKEN, process.env.VITE_RELEASE, 'dist');
-await deleteMaps('dist');`;
+try {
+  await uploadMaps(process.env.PAGEPATROL_UPLOAD_TOKEN, process.env.VITE_RELEASE, 'dist');
+} finally {
+  await deleteMaps('dist');
+}`;
