@@ -14,7 +14,7 @@ import { broken, site, stops } from '../lib/demo';
           <div class="sheet" data-kind={kind} aria-hidden="true">
             <span class="chrome"><i /><i /><i /></span>
             <span class="body"><i /><i /><i /><i /></span>
-            {errors && <span class="flag"><TriangleAlertIcon size={18} stroke-width={2.5} /></span>}
+            {errors > 0 && <span class="flag"><TriangleAlertIcon size={18} stroke-width={2.5} /></span>}
           </div>
           <p class="path">{path}</p>
           <p class="who">

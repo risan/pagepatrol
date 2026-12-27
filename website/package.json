@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build --force && node scripts/check-links.mjs",
+    "build": "astro check && astro build --force && node scripts/check-demo.mjs && node scripts/check-links.mjs",
     "preview": "astro build --force && astro preview",
     "deploy": "npm run build && cf deploy ./dist"
   },

@@ -13,8 +13,8 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
     <div class="card wide issue-list">
       <h3><BugIcon size={14} aria-hidden="true" /> Issues</h3>
       <p class="tabs" role="group" aria-label="Issues by status">
-        <button type="button" data-status="open" aria-pressed="true">Open <span data-count="open">3</span></button>
-        <button type="button" data-status="resolved" aria-pressed="false">Resolved <span data-count="resolved">4</span></button>
+        <button type="button" data-status="open" aria-pressed="true">Open <span data-count="open">{issues.length}</span></button>
+        <button type="button" data-status="resolved" aria-pressed="false">Resolved <span data-count="resolved">0</span></button>
       </p>
       <p class="columns" aria-hidden="true"><span>Issue</span><span>Events</span><span>Visits</span><span>Last seen</span></p>
       <ul>
@@ -35,7 +35,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
           ))
         }
       </ul>
-      <p class="none" hidden>No issues from this demo here.</p>
+      <p class="none" hidden></p>
     </div>
   </div>
 
@@ -114,10 +114,12 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
 
   function list() {
     rows.forEach((row) => (row.hidden = resolved.has(row.dataset.issue!) !== (status === 'resolved')));
-    demo.querySelector<HTMLElement>('.none')!.hidden = rows.some((row) => !row.hidden);
+    const none = demo.querySelector<HTMLElement>('.none')!;
+    none.hidden = rows.some((row) => !row.hidden);
+    none.textContent = status === 'open' ? 'No open issues.' : 'No resolved issues yet. Open an issue and choose Resolve.';
     tabs.forEach((tab) => tab.setAttribute('aria-pressed', String(tab.dataset.status === status)));
     demo.querySelector('[data-count="open"]')!.textContent = String(rows.length - resolved.size);
-    demo.querySelector('[data-count="resolved"]')!.textContent = String(4 + resolved.size);
+    demo.querySelector('[data-count="resolved"]')!.textContent = String(resolved.size);
   }
 
   rows.forEach((row) =>

@@ -2,103 +2,130 @@
 
 export const site = { name: 'Paper Boat', domain: 'example.com' };
 
-/** The pages that the patrol walks past, with the last 7 days. */
-export const stops = [
-  { path: '/', kind: 'home', visitors: 1204, trend: [42, 46, 48, 100, 62, 33, 35] },
-  { path: '/pricing', kind: 'plans', visitors: 386, trend: [38, 44, 40, 92, 68, 40, 42] },
-  { path: '/signup', kind: 'form', visitors: 143, trend: [30, 36, 34, 90, 62, 44, 48], errors: 14 },
-  { path: '/blog/hello', kind: 'post', visitors: 912, trend: [24, 28, 30, 100, 64, 30, 28] },
-  { path: '/docs', kind: 'docs', visitors: 268, trend: [52, 58, 62, 80, 66, 40, 46] },
-];
+export const number = (value: number) => value.toLocaleString('en-US');
 
-/** The stop of the broken page. */
-export const broken = stops.findIndex(({ errors }) => errors);
+// The visitors of each day from Oct 23 to Dec 21, 2026, which is today in the demo.
+const daily = [
+  201, 188, 226, 240, 236, 210, 166, 180, 232, 251, 255, 246, 214, 170, 182, 236, 252, 266, 250, 221, 172, 190, 238, 244,
+  252, 300, 262, 184, 188, 240,
+  // Nov 22
+  236, 214, 262, 281, 270, 248, 190, 204, 270, 296, 302, 288, 251, 198, 212, 280,
+  // Dec 8
+  281, 296, 312, 338, 301, 238, 250,
+  // Dec 15
+  268, 291, 305, 622, 402, 214, 216,
+];
+// The week of the weekly report, Dec 14 to 20, has its own page views.
+const reportViews = [371, 489, 513, 476, 1045, 420, 288];
+const views = daily.map((visitors, at) => reportViews[at - 52] ?? Math.round(visitors * 1.6));
+const likes = daily.map((visitors) => Math.round(visitors / 56));
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** The total of `length` days up to the record `end`, the same total of the days before, and the change. */
+function total(values: number[], end: number, length: number) {
+  const now = sum(values.slice(end - length, end));
+  const before = sum(values.slice(end - 2 * length, end - length));
+
+  return { now, change: percent(now, before) };
+}
+
+const percent = (now: number, before: number) => Math.round((now / before - 1) * 100);
+const arrow = (change: number) => `${change > 0 ? '↗' : '↘'}${Math.abs(change)}%`;
+
+/** The share of each page in the page views and in the visitors of a week. */
+const pageShares = [
+  ['/', 0.38, 0.5194],
+  ['/blog/hello', 0.28, 0.3934],
+  ['/docs', 0.15, 0.1156],
+  ['/pricing', 0.125, 0.1665],
+  ['/signup', 0.048, 0.0617],
+] as const;
+const sourceShares = [
+  ['Search', 0.318],
+  ['Social', 0.259],
+  ['Direct', 0.231],
+  ['AI assistants', 0.104],
+  ['Other websites', 0.088],
+] as const;
+
+function period(id: string, range: string, dates: string[], bounce: [string, string], time: [string, string]) {
+  const length = id === '7d' ? 7 : 30;
+  const days = daily.slice(-length);
+  const visitors = total(daily, daily.length, length);
+  const seen = total(views, daily.length, length);
+  const liked = total(likes, daily.length, length);
+  const perVisitor = seen.now / visitors.now;
+  const perVisitorChange = percent((100 + seen.change) / 100, (100 + visitors.change) / 100);
+  const busiest = daily.indexOf(Math.max(...days), daily.length - length);
+  const date = new Date(Date.UTC(2026, 9, 23 + busiest));
+  const format: Intl.DateTimeFormatOptions = id === '7d' ? { weekday: 'short' } : { month: 'short' };
+  const share = (of: number, part: number) => Math.round(of * part);
+
+  return {
+    id,
+    range,
+    days,
+    before: daily.slice(-2 * length, -length),
+    dates,
+    peak: `${daily[busiest]} · ${date.toLocaleDateString('en-US', { ...format, timeZone: 'UTC' })} ${date.getUTCDate()}`,
+    stats: [
+      ['Visitors', number(visitors.now), arrow(visitors.change), visitors.change > 0],
+      ['Page views', number(seen.now), arrow(seen.change), seen.change > 0],
+      ['Views per visitor', perVisitor.toFixed(1), arrow(perVisitorChange), perVisitorChange > 0],
+      ['Bounce rate', bounce[0], bounce[1], true],
+      ['Time on page', time[0], time[1], true],
+      ['Likes', number(liked.now), arrow(liked.change), liked.change > 0],
+    ] as const,
+    sources: sourceShares.map(([name, part]) => [name, share(seen.now, part)] as const),
+    pages: pageShares.map(([path, part]) => [path, share(seen.now, part)] as const),
+    buttons: [
+      ['Start free trial', share(visitors.now, 0.0414), share(visitors.now, 0.035)],
+      ['Subscribe', share(visitors.now, 0.019), share(visitors.now, 0.0177)],
+    ] as const,
+    missing: [
+      ['/pricing-old', 'news.example.org', share(visitors.now, 0.0099)],
+      ['/blog/helo', 'Direct', share(visitors.now, 0.0026)],
+    ] as const,
+  };
+}
 
 export const periods = [
-  {
-    id: '7d',
-    range: 'Dec 15–21, 2026',
-    // The values of each day, and the same days of the period before.
-    days: [268, 291, 305, 622, 402, 214, 216],
-    before: [220, 239, 250, 510, 330, 175, 177],
-    dates: ['Tue 15', 'Wed 16', 'Thu 17', 'Fri 18', 'Sat 19', 'Sun 20', 'Mon 21'],
-    peak: '622 · Fri 18',
-    stats: [
-      ['Visitors', '2,318', '↗15%', true],
-      ['Page views', '3,905', '↗15%', true],
-      ['Views per visitor', '1.7', '↘1%', false],
-      ['Bounce rate', '58%', '↘3 pts', true],
-      ['Time on page', '1m 12s', '↗9%', true],
-      ['Likes', '41', '↗24%', true],
-    ] as const,
-    sources: [
-      ['Search', 1240],
-      ['Social', 1011],
-      ['Direct', 902],
-      ['AI assistants', 405],
-      ['Other websites', 347],
-    ] as const,
-    pages: [
-      ['/', 1512],
-      ['/blog/hello', 1103],
-      ['/docs', 601],
-      ['/pricing', 498],
-      ['/signup', 191],
-    ] as const,
-    buttons: [
-      ['Start free trial', 96, 81],
-      ['Subscribe', 44, 41],
-    ] as const,
-    missing: [
-      ['/pricing-old', 'news.example.org', 23],
-      ['/blog/helo', 'Direct', 6],
-    ] as const,
-  },
-  {
-    id: '30d',
-    range: 'Nov 22 – Dec 21, 2026',
-    days: [
-      236, 214, 262, 281, 270, 248, 190, 204, 270, 296, 302, 288, 251, 198, 212, 280, 301, 322, 298, 262, 204, 226,
-      284, 291, 305, 622, 402, 214, 216, 285,
-    ],
-    before: [
-      201, 188, 226, 240, 236, 210, 166, 180, 232, 251, 255, 246, 214, 170, 182, 236, 252, 266, 250, 221, 172, 190,
-      238, 244, 252, 300, 262, 184, 188, 240,
-    ],
-    dates: ['Nov 22', 'Nov 29', 'Dec 6', 'Dec 13', 'Dec 21'],
-    peak: '622 · Dec 17',
-    stats: [
-      ['Visitors', '8,734', '↗18%', true],
-      ['Page views', '14,310', '↗17%', true],
-      ['Views per visitor', '1.6', '↘1%', false],
-      ['Bounce rate', '61%', '↘2 pts', true],
-      ['Time on page', '1m 5s', '↗4%', true],
-      ['Likes', '152', '↗11%', true],
-    ] as const,
-    sources: [
-      ['Search', 4820],
-      ['Social', 3400],
-      ['Direct', 3260],
-      ['AI assistants', 1540],
-      ['Other websites', 1290],
-    ] as const,
-    pages: [
-      ['/', 5480],
-      ['/blog/hello', 4210],
-      ['/docs', 2160],
-      ['/pricing', 1790],
-      ['/signup', 670],
-    ] as const,
-    buttons: [
-      ['Start free trial', 337, 288],
-      ['Subscribe', 151, 139],
-    ] as const,
-    missing: [
-      ['/pricing-old', 'news.example.org', 81],
-      ['/blog/helo', 'Direct', 19],
-    ] as const,
-  },
+  period(
+    '7d',
+    'Dec 15–21, 2026',
+    ['Tue 15', 'Wed 16', 'Thu 17', 'Fri 18', 'Sat 19', 'Sun 20', 'Mon 21'],
+    ['58%', '↘3 pts'],
+    ['1m 12s', '↗9%'],
+  ),
+  period(
+    '30d',
+    'Nov 22 – Dec 21, 2026',
+    ['Nov 22', 'Nov 29', 'Dec 6', 'Dec 13', 'Dec 21'],
+    ['61%', '↘2 pts'],
+    ['1m 5s', '↗4%'],
+  ),
 ];
+
+// The weekly report comes on Monday, so it ends the day before today.
+const lastWeek = daily.length - 1;
+const weekViews = total(views, lastWeek, 7);
+
+export const report = {
+  range: 'Dec 14 – Dec 20',
+  views: weekViews,
+  visitors: total(daily, lastWeek, 7),
+  likes: total(likes, lastWeek, 7),
+  days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, at) => [day, reportViews[at]] as const),
+  pages: ['Home page', '/blog/hello', '/docs'].map(
+    (name, at) => [name, Math.round(weekViews.now * pageShares[at][1])] as const,
+  ),
+  sources: [
+    ['Google', Math.round(weekViews.now * 0.28)],
+    ['Hacker News', Math.round(weekViews.now * 0.192)],
+    ['ChatGPT', Math.round(weekViews.now * 0.073)],
+  ] as const,
+};
 
 export const issues = [
   {
@@ -142,7 +169,7 @@ export const issues = [
     built: ['at r (https://example.com/assets/index-4f9a1c.js:1:30544)'],
     original: [['at r (', 'src/lib/pay.ts:22:11', ') [charge]']],
     steps: [
-      ['Navigation', '/pricing', '-12.4 s'],
+      ['Navigation', '/checkout', '-12.4 s'],
       ['Click', 'button', '-2.0 s'],
       ['Fetch', 'POST /api/pay · 502', '-40 ms'],
     ],
@@ -161,9 +188,25 @@ export const issues = [
     regressed: false,
     built: ['at i (https://example.com/assets/index-4f9a1c.js:1:12089)'],
     original: [['at i (', 'src/lib/dates.ts:9:18', ') [formatDay]']],
-    steps: [['Navigation', '/blog/hello', '-3.2 s']],
+    steps: [['Navigation', '/account', '-3.2 s']],
   },
 ];
+
+/** The pages that the patrol walks past, with the last 7 days. The errors are those of the issues that began there. */
+export const stops = [
+  { path: '/', kind: 'home', trend: [42, 46, 48, 100, 62, 33, 35] },
+  { path: '/pricing', kind: 'plans', trend: [38, 44, 40, 92, 68, 40, 42] },
+  { path: '/signup', kind: 'form', trend: [30, 36, 34, 90, 62, 44, 48] },
+  { path: '/blog/hello', kind: 'post', trend: [24, 28, 30, 100, 64, 30, 28] },
+  { path: '/docs', kind: 'docs', trend: [52, 58, 62, 80, 66, 40, 46] },
+].map((stop) => ({
+  ...stop,
+  visitors: Math.round(total(daily, daily.length, 7).now * pageShares.find(([path]) => path === stop.path)![2]),
+  errors: sum(issues.filter((issue) => issue.steps[0][1] === stop.path).map((issue) => issue.events)),
+}));
+
+/** The stop of the broken page. */
+export const broken = stops.findIndex(({ errors }) => errors);
 
 /** A line through the values, scaled to the box. */
 export function line(values: number[], width: number, height: number, max: number): string {
