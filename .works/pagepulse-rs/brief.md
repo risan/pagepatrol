@@ -31,6 +31,7 @@ The two old apps stay as they are and keep running. They are the specification:
 - Left out: everything about Cloudflare quotas (`DAILY_WRITE_BUDGET`, `rows_written`, budget emails, D1 limits), R2,
   Workers, Access. Kept: the caps of each project, the storage limit, retention.
 - Emails go over SMTP.
+- Light theme only, as PagePulse has no dark one.
 - Out of scope: more than one user, moving the live data, retiring the old apps.
 
 ## How it fits together
@@ -77,6 +78,7 @@ The two old apps stay as they are and keep running. They are the specification:
   - `me` does not exist (use the one above).
   - Upload tokens change with `PATCH projects/:id` and `{create_upload_token|rotate_upload_token|revoke_upload_token:
     true}`, as in the old code; the answer has `upload_token` once.
+  - `POST projects` accepts an optional `site_id`: 404 for an unknown or removed site, 409 when it has a project.
 - `POST /dashboard/api/sites` also creates the linked project. `traffic` calls
   `crate::errors::project_for_site(tx: &rusqlite::Transaction, site_id: &str, name: &str, now: i64) -> rusqlite::Result<()>`
   in the same transaction as the site. It does nothing when the site has a project. A taken name gets the domain, then
