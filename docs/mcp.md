@@ -9,7 +9,8 @@ assistant.
 The server needs to know its own public address. Set `PAGEPATROL_PUBLIC_URL`, such as `https://stats.example.com`,
 and restart. Without it, `/mcp` is off. See [Server setup](setup.md).
 
-The assistant signs in with your dashboard password, so there is no key to copy.
+There is no key to copy. When you connect, your PagePatrol opens a page in the browser. Type your dashboard password
+only on that page, and allow the connection. Never give the password to the assistant itself.
 
 ## Connect an assistant
 
@@ -53,22 +54,23 @@ Then ask, for example:
 | `search_pages` | Finds pages by a part of their address |
 | `get_live_visitors` | Counts the visitors of the last 5 minutes |
 | `add_site` | Adds a website, and gives its script tag |
-| `list_projects` | Lists the projects that report errors |
+| `list_projects` | Lists the projects that report errors, with their keys |
 | `create_project` | Makes a project for an app without a website |
 | `list_issues` | Finds issues by project, status, level, or text |
 | `get_issue` | Reads an issue with its stored events |
 | `get_mapped_stack` | Shows a stack trace with your own files |
 | `get_breadcrumbs` | Shows what happened before an error |
-| `get_issue_trend` | Counts the events of an issue per day |
-| `get_regressions` | Finds issues that came back |
-| `get_release` | Finds the issues of a release |
+| `get_issue_trend` | Counts the events of an issue per UTC day |
+| `get_regressions` | Finds open issues that came back |
+| `get_release` | Finds issues whose first or latest release matches |
 | `list_jobs` | Lists scheduled jobs, and which are late |
 | `link_fix` | Links a commit or pull request to an issue |
 | `resolve_issue` | Resolves an issue |
 | `ignore_issue` | Ignores an issue |
 
 An assistant cannot rename or remove a website, delete data, or make numbers public. Do that in the dashboard. It never
-gets an upload token.
+gets an upload token. It can read the public key of every app, also of apps that run only on a server. With that key, a
+program can send errors and job reports.
 
 ## Good to know
 
@@ -76,7 +78,8 @@ gets an upload token.
   and the errors that it reads.
 - Anyone can put text into a page address, a campaign tag, or an error message. Connect only assistants that you trust,
   and let your assistant ask you before it changes something.
-- Days start at midnight in `PAGEPATROL_TZ`, unless you name another time zone.
+- In traffic reports, days start at midnight in `PAGEPATROL_TZ`, unless you name another time zone. The days of an
+  issue are UTC days.
 
 ## Disconnect
 

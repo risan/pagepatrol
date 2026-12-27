@@ -79,17 +79,21 @@ are the same. Choose a website or app in the list to see only its issues.
   lines.
 - **What happened before:** the last steps, such as pages, clicks, and failed requests.
 - **Event details:** browser, system, device, address, and the tags that your app sent.
-- **Copy for AI:** copies the issue as text for an AI assistant.
+- **Copy for AI:** copies a short prompt that names the issue. Paste it into an
+  [assistant that is connected](mcp.md) to PagePatrol, which then reads the issue.
 - **Linked fix:** paste the GitHub address of the pull request, issue, or commit that fixes it.
 
 ### Resolve and ignore
 
-- **Resolve** an issue after its fix is live. It opens again, with an email, when it happens again. A tab that was open
-  before you resolved the issue runs old code, so it does not open the issue again.
+- **Resolve** an issue after its fix is live. It opens again when it happens again. A tab that was open before you
+  resolved the issue runs old code, so it does not open the issue again.
 - **Resolve in next release** is for a fix that is not live yet. Errors of the releases that PagePatrol knows now do
   not open it again. It needs a `release` in your [error client](client.md).
-- **Ignore** an issue for good, for some days, or for a number of events. With a limit, it opens again by itself, and
-  you get an email.
+- **Ignore** an issue for good, for some days, or for a number of events. With a limit, it opens again with the first
+  event after the days are over, or with the event that reaches the number.
+
+You get an email when an issue opens again, but not for the level `info`, or for an
+[environment without emails](#emails).
 
 PagePatrol deletes an issue without events for 90 days. An ignored issue stays while its days run.
 
@@ -101,9 +105,8 @@ PagePatrol deletes an issue without events for 90 days. An ignored issue stays w
 
 With a [mail server](setup.md#5-emails), PagePatrol writes to you:
 
-- **New errors:** a new issue, an issue that came back, an ignored issue whose limit is reached, or an open issue that
-  grows quickly. It checks every 5 minutes, and sends at most one such email in 30 minutes. Errors of the level `info`
-  send none.
+- **New errors:** a new issue, an issue that opens again, or an open issue that grows quickly. It checks every 5 minutes,
+  and sends at most one such email in 30 minutes. Errors of the level `info` send none.
 - **Late jobs:** see [Scheduled jobs](jobs.md).
 - **Weekly report:** views, visitors, likes, top pages, and top sources of each website. It comes on Monday, after
   08:00.
@@ -111,7 +114,8 @@ With a [mail server](setup.md#5-emails), PagePatrol writes to you:
 - **PagePatrol itself needs you:** when the database is over its size limit, or an app is near or over its daily limit.
 
 To get no error emails from a staging server, open the settings of the app and name your environments under **Send
-emails for these environments**, such as `production`.
+emails for these environments**, such as `production`. The staging server must send its own `environment`: events
+without one always send emails.
 
 ## Public statistics page
 
@@ -120,7 +124,8 @@ You can switch on a page that anyone can read. The settings of the website show 
 
 - visitors, views, likes, pages, traffic sources, countries, and devices;
 - up to 10 rows in each list, and only rows with at least 5 views. The rest is one row, "Other";
-- a source has a name only if PagePatrol knows the website, such as Google. Other websites count as "Other websites".
+- a source has a name only if PagePatrol knows the website, such as Google. Other websites count as "Other websites",
+  and some visits from [tagged links](tracking.md#campaigns) as "Campaigns".
 
-Cities, campaigns, clicks, missing pages, reading time, and live visitors are never on it. Days are in UTC. The page is
-made again at most once an hour. Switching it off works at once. It asks search engines not to list it.
+Cities, campaign names and tags, clicks, missing pages, reading time, and live visitors are never on it. Days are in
+UTC. The page is made again at most once an hour. Switching it off works at once. It asks search engines not to list it.

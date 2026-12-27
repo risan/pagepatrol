@@ -14,12 +14,14 @@ For a click on a button that you named, it stores the name with the same details
 It does not store the IP address or the full browser name (user agent) of a visitor, and it sets no cookies. Views stay
 until you delete the database.
 
-**The visitor hash** is made from a random daily value, the website, the IP address, and the browser name. The random
-value changes at midnight UTC, and the old one is deleted. From then on, nobody can make the same hash again. So the
-same person has another hash each day.
+**The visitor hash** is made from a random daily value, the website, the IP address, and the browser name. Each UTC day
+has a new random value, and the server then deletes the old one from its database. So the same person has another hash
+each day. A [backup](setup.md#backups) can hold the value of the day it was made.
 
 **Keep personal data out of your addresses.** PagePatrol removes the part after `?`, but stores the path, the campaign
 tags, and the website that a visitor came from. A page such as `/invite/jane@example.com` would be in your reports.
+[Imported data](setup.md#bring-over-the-data-of-pagepulse-or-ooops) stays as the old app stored it, so very old
+addresses there can still have the part after `?`.
 
 This page explains the technology. Whether you need consent or a privacy notice depends on your country, so check your
 own rules.
@@ -29,13 +31,20 @@ own rules.
 The [error client](client.md) sends errors, and no page views. For each issue, PagePatrol keeps the type, the message,
 the level, how often it happened, and when. It also keeps up to 3 examples of an issue, with:
 
-- the stack trace, and the address of the page without the part after `?` or `#`;
+- the stack trace, and the address of the page;
 - the full browser name, and the size of the window and screen;
 - the last steps, such as pages, clicks on a kind of element, and failed requests;
 - the `tags` and `extra` that your app adds.
 
-An error message can hold what a visitor typed. Turn on [`redact`](client.md#private-text) to hide private text before
-it leaves the browser. PagePatrol does not store the IP address of an error.
+The error client removes the part after `?` or `#` from the address of the page. Messages, stack traces, steps, `tags`
+and `extra` can still hold personal data, such as what a visitor typed. [`redact`](client.md#private-text) hides private
+text in messages, stack traces and paths, but not in `tags` and `extra`. What another program sends to the
+[API](api.md#send-errors) is stored as it is. PagePatrol does not add the IP address of the sender to an error.
+
+## What leaves your server
+
+Your data leaves the server in emails, in what a connected [AI assistant](mcp.md) reads, and in what you make public:
+the view and like counters, the popular list, and the [public statistics page](dashboard.md#public-statistics-page).
 
 ## Main numbers
 
@@ -43,7 +52,7 @@ it leaves the browser. PagePatrol does not store the IP address of an error.
 | :--- | :--- |
 | **Visitors** | Different people per day. Someone who visits on 3 days of a week counts as 3 visitors. |
 | **Page views** | Pages opened, also inside single-page apps. Prefetched links and known bots do not count. A bot that looks like a normal browser still counts. |
-| **Views per visitor** | Page views divided by visitors. |
+| **Views per visitor** | The average number of page views of one visitor. |
 | **Bounce rate** | The share of visitors with exactly one page view on the website, within the period. |
 | **Time on page** | How long the page was open and visible, on average. At most 30 minutes per view. |
 | **Likes** | All likes given. One visitor can add up to 10 likes per page and day. |
@@ -64,7 +73,8 @@ twice on one of your days.
 - **Page transitions:** two different pages that the same visitor opened one after the other, within 30 minutes and on
   the same UTC day.
 - **Entry pages:** views that came directly or from another website.
-- **Exit pages:** the last page of a visit, after 30 minutes without another view.
+- **Exit pages:** pages after which the visitor opened no other page for 30 minutes. The newest views, and those just
+  before midnight UTC, are left out.
 - **Outbound links:** clicks on links to other websites.
 - **Button clicks:** clicks on the buttons that you [gave a name](tracking.md#button-clicks). **Visitors** counts each
   person once a day for each button.
@@ -82,8 +92,8 @@ Several open tabs or a shared network can mix up these estimates.
 
 - **Events:** how often an error happened. One tab with a loop can add many.
 - **Page visits:** in how many opened pages it happened. It counts pages, not people.
-- An issue **grows** when it has at least 100 events on one day, and at least 5 times as many as on its busiest day of
-  the 7 days before.
+- An issue can **grow** when it has at least 100 events on one day, and at least 5 times as many as on its busiest day
+  of the 7 days before. An issue that is new, or opened again less than a day ago, does not count.
 
 ## Limits
 
@@ -91,7 +101,7 @@ Several open tabs or a shared network can mix up these estimates.
   **Sites**, in the settings of the app. A report is one issue in a batch, with all its events there.
 - When the database is larger than `PAGEPATROL_MAX_DB_MB`, errors are only counted: no new issues and no details. Page
   views are always kept.
-- An issue without events for 90 days is deleted.
-- Time on page is lost when a visit goes past midnight UTC, or when the IP address of the visitor changes.
+- An issue without events for 90 days is deleted. An ignored issue stays while its days run.
+- A view gets no more time or scroll depth after midnight UTC, or after the IP address of the visitor changes.
 - The traffic report uses one time-zone offset for a whole period. Where clocks change for summer time, older views can
   be one hour off.

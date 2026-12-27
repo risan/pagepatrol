@@ -57,6 +57,8 @@ The script counts nothing on `localhost`, so open your real website to test it. 
 The same **Sites** page has the setup for errors. You copy a small client into your app, and start it with your key:
 
 ```js
+import { init } from "./vendor/pagepatrol/index.js";
+
 init({ endpoint: "https://stats.example.com/api/ingest", key: "<project public key>" });
 ```
 

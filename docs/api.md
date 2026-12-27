@@ -19,9 +19,12 @@ curl "https://stats.example.com/api/v1/stats?site=example.com&slug=blog/hello"
 { "site": "example.com", "slug": "blog/hello", "views": 1204, "likes": 38 }
 ```
 
+A page without counts answers with `0`.
+
 ### Several pages
 
-Up to 50 [page IDs](tracking.md#page-ids), separated by commas:
+Up to 50 [page IDs](tracking.md#page-ids), separated by commas. The answer has only the pages with counts, from the first
+50 IDs.
 
 ```bash
 curl "https://stats.example.com/api/v1/stats/batch?site=example.com&slugs=blog/hello,about"
@@ -92,23 +95,32 @@ website.
 ```text
 POST /api/ingest?key=<public key>     Content-Type: text/plain
 
-{ "release": "1.2.3", "environment": "production", "sdk": "my-client/1.0",
+{ "release": "1.2.3", "environment": "production", "sdk": "my-client/1.0", "age": 5000,
   "items": [{ "fp": "9f2c4a1e0b7d3c55", "level": "error", "type": "TypeError",
-              "message": "x is undefined", "count": 1,
+              "message": "x is undefined", "count": 1, "visits": 1,
               "first_ts": 1766224800000, "last_ts": 1766224800000,
               "sample": { "stack": "...", "url": "..." } }] }
 ```
 
 The answer is `202` with `{ "accepted": 1 }`. It also has `dropped` when a limit of new issues dropped some.
 
-| Field | Meaning |
+| Body field | Meaning |
 | :--- | :--- |
-| `items` | 1 to 50 issues |
-| `fp` | 8 to 64 hex characters. Events with the same value belong to one issue |
-| `level` | `error`, `warning`, or `info` |
-| `count` | 1 to 1,000,000 events |
-| `visits` | Optional: how many page visits had their first event of this kind here |
+| `items` | Required: 1 to 50 items |
+| `release`, `environment` | Optional: up to 200 characters |
+| `sdk` | Optional: the name and version of your client |
 | `age` | Optional: milliseconds since the page or program started |
+
+| Item field | Meaning |
+| :--- | :--- |
+| `fp` | Required: 8 to 64 lowercase hex characters. Events with the same value belong to one issue |
+| `level` | Required: `error`, `warning`, or `info` |
+| `message` | Required: a string. The first 1,000 characters stay |
+| `count` | Required: a whole number of events, 1 to 1,000,000 |
+| `type` | Optional: a string, such as `TypeError` |
+| `visits` | Optional: 0 to `count`, the page visits that had their first event of this kind here |
+| `first_ts`, `last_ts` | Optional: milliseconds since 1970. The server keeps them within the last 24 hours |
+| `sample` | Optional: an object with `stack`, `url`, and more, up to 8 KB. It is stored as you send it |
 
 A run of a [scheduled job](jobs.md) goes to the same address, with `job` in place of `items`:
 
@@ -142,7 +154,8 @@ The answer is `{ "ok": true }`. `401` means a wrong token, `409` that another ma
 | `popular` | 120 a minute |
 | The [public statistics page](dashboard.md#public-statistics-page) | 120 a minute |
 
-`stats` and `stats/batch` have no limit. A body for views and likes has at most 8 KB.
+IPv6 addresses with the same first four groups count as one. During a flood from very many addresses, new ones can be
+refused too. `stats` and `stats/batch` have no limit. A body for views and likes has at most 8 KB.
 
 ## Errors in answers
 
@@ -153,7 +166,7 @@ An error has a status code and a body such as `{ "error": "Unknown site" }`.
 | `400` | Something in the request is missing or wrong |
 | `403` | The request comes from another website, or the popular list is off |
 | `413` | The body is too large |
-| `429` | Too many requests from this IP address in one minute |
+| `429` | Too many requests in one minute, or a daily limit of an app is reached |
 
 ## Health check
 
