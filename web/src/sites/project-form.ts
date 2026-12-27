@@ -1,5 +1,8 @@
 import type { Project } from '../errors/types';
 
+/** What the daily limit counts. */
+export const REPORT_HINT = 'A report is one issue in a batch from an app, with all its events there, or one job run.';
+
 /** The names in a text field, separated by commas. */
 export function environmentNames(text: string): string[] {
   const names = text.split(',').map((name) => name.trim());

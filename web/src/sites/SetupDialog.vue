@@ -6,9 +6,9 @@ import CopyButton from '../components/CopyButton.vue';
 import CopyExample from '../components/CopyExample.vue';
 import ReportDialog from '../components/ReportDialog.vue';
 import TabList from '../components/TabList.vue';
-import type { ChangedProject, Project } from '../errors/types';
-import { addProject, latestClient, patchProject, type Entry } from '../workspace';
-import { errorClientCode, exportClientCode, pageViewsCode, trackingTag, uploadMapsCode } from './setup-code';
+import type { ChangedProject } from '../errors/types';
+import { latestClient, patchProject, reloadWorkspace, type Entry } from '../workspace';
+import { buildCode, errorClientCode, exportClientCode, pageViewsCode, trackingTag, uploadMapsCode } from './setup-code';
 
 const props = defineProps<{ entry: Entry }>();
 const emit = defineEmits<{ close: [] }>();
@@ -105,15 +105,17 @@ function createToken(): Promise<void> {
 }
 
 function trackErrors(): Promise<void> {
-  const site = props.entry.site!;
-
   return run(async () => {
-    addProject(
-      await api<Project>('/dashboard/api/errors/projects', {
-        method: 'POST',
-        json: { name: site.name || site.domain, address: site.domain, site_id: site.id },
-      }),
-    );
+    try {
+      await api('/dashboard/api/errors/projects', { method: 'POST', json: { site_id: props.entry.site!.id } });
+    } catch (cause) {
+      // The website got its project since this list was read. Then it only has to be shown.
+      if (!(cause instanceof ApiError && cause.status === 409)) {
+        throw cause;
+      }
+    }
+
+    await reloadWorkspace();
   });
 }
 </script>
@@ -161,8 +163,8 @@ function trackErrors(): Promise<void> {
 
       <template v-else-if="project">
         <p class="muted">
-          With source maps, a stack trace shows your own files and lines, not the built ones. Upload them in your
-          production build, and do not publish the .map files.
+          With source maps, a stack trace shows your own files and lines, not the built ones. Your production build
+          uploads them and then deletes them, so they never become public.
         </p>
         <div v-if="newToken" class="new-token">
           <p role="status"><strong>Copy the token now.</strong> Pagepulse cannot show it again.</p>
@@ -200,7 +202,12 @@ function trackErrors(): Promise<void> {
             Create token
           </button>
         </div>
-        <CopyExample title="Upload after the build" language="javascript" :code="uploadMapsCode" />
+        <CopyExample title="Build, upload, delete" :code="buildCode" />
+        <CopyExample title="upload-maps.mjs" language="javascript" :code="uploadMapsCode" />
+        <p class="muted">
+          In Cloudflare Workers Builds, call <code>await publishMaps('dist')</code> in upload-maps.mjs instead. It
+          uploads only in a build of <code>main</code>, and deletes the maps in every build.
+        </p>
       </template>
       <p v-if="error" role="alert">{{ error }}</p>
     </div>
