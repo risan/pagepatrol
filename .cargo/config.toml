@@ -1,0 +1,6 @@
+[env]
+# Leaves out parts of SQLite that nothing here uses, and the bookkeeping of memory statistics.
+LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1"
+# Zig is only the C compiler of the static build. Rust links its own musl.
+CC_x86_64_unknown_linux_musl = { value = "tools/zig-cc", relative = true }
+AR_x86_64_unknown_linux_musl = { value = "tools/zig-ar", relative = true }

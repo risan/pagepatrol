@@ -1,0 +1,68 @@
+[package]
+name = "pagepulse"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Web analytics and error tracking in one small binary"
+license = "MIT"
+publish = false
+
+[lib]
+name = "pagepulse"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pagepulse"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "form", "tokio"] }
+bcrypt = { version = "0.19.3", default-features = false, features = ["std"] }
+getrandom = "0.4.3"
+jiff = { version = "0.2.38", default-features = false, features = ["std", "serde", "tzdb-bundle-always"] }
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "rustls", "ring", "webpki-roots"] }
+libc = "0.2.192"
+mcp-starter = "0.1.5"
+mimalloc = { version = "0.1.52", features = ["no_thp"] }
+rmcp = { version = "3.7.0", default-features = false, features = ["server", "macros", "schemars", "transport-streamable-http-server"] }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
+schemars = "1.2.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.1"
+hmac = "0.13"
+tokio = { version = "1.55.0", default-features = false, features = ["rt", "net", "time", "signal", "sync", "macros"] }
+tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+url = "2.5"
+
+[build-dependencies]
+flate2 = "1.1.11"
+
+[dev-dependencies]
+flate2 = "1.1.11"
+http-body-util = "0.1.5"
+tempfile = "3.27.0"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+# Tests hash passwords and run many reports; both are far too slow without optimization.
+[profile.dev.package.bcrypt]
+opt-level = 3
+[profile.dev.package.blowfish]
+opt-level = 3
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+
+# Full debug information and incremental builds take gigabytes of disk.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.dev.package."*"]
+debug = false
