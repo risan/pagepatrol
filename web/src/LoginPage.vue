@@ -29,7 +29,7 @@ async function logIn(): Promise<void> {
 <template>
   <main>
     <div class="login">
-      <p class="login-brand"><img src="/pulse.svg" width="34" height="34" alt="" />PagePatrol</p>
+      <p class="login-brand"><img src="/patrol.svg" width="34" height="34" alt="" />PagePatrol</p>
       <form class="panel" @submit.prevent="logIn">
         <h1>Log in</h1>
         <label for="password">Password</label>
