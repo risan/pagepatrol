@@ -28,7 +28,8 @@ rmcp = { version = "3.7.0", default-features = false, features = ["server", "mac
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 schemars = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+# Samples keep the order of their fields, and are stored as they came, without a tree of values in between.
+serde_json = { version = "1.0.157", features = ["preserve_order", "raw_value"] }
 sha2 = "0.11.1"
 hmac = "0.13"
 tokio = { version = "1.55.0", default-features = false, features = ["rt", "net", "time", "signal", "sync", "macros"] }
