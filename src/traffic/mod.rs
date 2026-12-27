@@ -1,5 +1,10 @@
 //! Web analytics: a port of the PagePulse worker (../pagepulse/src).
 
+mod agent;
+mod sources;
+mod text;
+mod time;
+
 use axum::Router;
 
 use crate::app::Shared;
