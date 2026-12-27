@@ -25,6 +25,9 @@ export PAGEPULSE_MAX_DB_MB="400"
 #export PAGEPULSE_MAIL_FROM="stats@example.com"
 #export PAGEPULSE_MAIL_TO="you@example.com"
 
+# The website of calls to the older addresses such as /api/views, which do not say it. Without this: risanb.com.
+#export PAGEPULSE_DEFAULT_SITE="example.com"
+
 # Memory cap of this service (cgroup v2), so a fault here cannot squeeze the other services.
 # It counts the database pages that the kernel caches too, and drops those first.
 rc_cgroup_settings="

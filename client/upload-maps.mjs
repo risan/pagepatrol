@@ -147,6 +147,13 @@ async function findMaps(directory) {
   return maps;
 }
 
+/** They hold the source code, so they must not become public with the rest of the build. */
+export async function deleteMaps(directory) {
+  for (const path of await findMaps(directory)) {
+    await rm(path);
+  }
+}
+
 /**
  * For Cloudflare Workers Builds: uploads the maps in a build of `main`, and deletes them in every build. They hold the
  * source code, so a failed deletion throws and must stop the build. A failed upload only warns.
@@ -163,7 +170,5 @@ export async function publishMaps(directory, { prefix = "/", env = process.env, 
     }
   }
 
-  for (const path of await findMaps(directory)) {
-    await rm(path);
-  }
+  await deleteMaps(directory);
 }

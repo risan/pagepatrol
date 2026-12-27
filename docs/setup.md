@@ -89,12 +89,26 @@ place as `pagepulse.db` with the owner `pagepulse`, and start.
 
 ## Bring over the data of PagePulse or Ooops!
 
-Export the D1 database as SQL, make a SQLite file of it, and import that into a new, empty Pagepulse. Import both files,
-in any order. The import changes nothing that is there already.
+Export the D1 database as SQL and make a SQLite file of it. Do this for each app, and import both files, in any order.
+An import takes all of a file or nothing. It refuses when there is data of that app already, so start with a new, empty
+Pagepulse and add no sites before.
 
 ```sh
-sqlite3 old.db < export.sql
+cd /var/lib/pagepulse
+sqlite3 old-pagepulse.db < /root/pagepulse.sql
+sqlite3 old-ooops.db < /root/ooops.sql
+chown pagepulse:pagepulse old-*.db
+chmod 0600 old-*.db
+
 rc-service pagepulse stop
-su -s /bin/sh pagepulse -c '. /etc/conf.d/pagepulse; pagepulse import /var/lib/pagepulse/old.db'
+
+for file in old-pagepulse.db old-ooops.db; do
+  su -s /bin/sh pagepulse -c ". /etc/conf.d/pagepulse; pagepulse import /var/lib/pagepulse/$file"
+done
+
 rc-service pagepulse start
 ```
+
+Each import prints how many rows it added. Compare that with the old app, and then delete the `old-*.db` and `.sql`
+files: they hold the same data. To start again, stop the service, move `pagepulse.db`, `pagepulse.db-wal` and
+`pagepulse.db-shm` away, and repeat the imports.

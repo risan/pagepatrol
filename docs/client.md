@@ -277,7 +277,7 @@ With source maps, a stack trace shows your own files and lines. Let the build wr
 `PAGEPULSE_UPLOAD_TOKEN` of the production build only: preview builds run code from any branch.
 
 In Cloudflare Workers Builds, call this after the build. It uploads the maps in a build of `main`, and deletes them in
-every build, so they never become public. Give `buildRelease()` to `init` as the `release`.
+every build, so they never become public. The release is `buildRelease()`, the commit.
 
 ```js
 import { publishMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
@@ -285,13 +285,21 @@ import { publishMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
 await publishMaps("dist");
 ```
 
-In any other build, upload them yourself with the same release as in `init`, and then delete them:
+In any other build, choose the release yourself, for example the commit. Each build needs another one, because a stored
+map never changes. Upload the maps, and then delete them:
 
 ```js
-import { uploadMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
+import { execSync } from "node:child_process";
+import { deleteMaps, uploadMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
 
-await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, "1.4.0", "dist");
+const release = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+
+await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, release, "dist");
+await deleteMaps("dist");
 ```
+
+`init` runs in the browser and needs the same text. Let the build write it into the code, in Vite for example with
+`define: { __RELEASE__: JSON.stringify(release) }`, and call `init({ …, release: __RELEASE__ })`.
 
 When the folder is not the root of the site, add its path: `publishMaps("dist", { prefix: "/shop/" })` or a fourth argument
 `"/shop/"` for `uploadMaps`.

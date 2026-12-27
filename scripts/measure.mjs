@@ -11,6 +11,9 @@ const HOST = `127.0.0.1:${PORT}`;
 const BASE = `http://${HOST}`;
 const PASSWORD = 'measure-measure';
 const SITE = 'example.com';
+// AC4 in .works/pagepulse-rs/brief.md.
+const REST_LIMIT = 6;
+const REPORT_LIMIT = 16;
 const events = Number(process.argv[2]);
 const data = mkdtempSync(join(tmpdir(), 'pagepulse-measure-'));
 const env = { PAGEPULSE_DATA_DIR: data, PAGEPULSE_LISTEN: HOST, PAGEPULSE_PUBLIC_URL: 'https://stats.example.com' };
@@ -23,8 +26,14 @@ function memory(pid) {
   return { own: kb('RssAnon'), all: kb('VmRSS'), peak: kb('VmHWM') };
 }
 
-function show(label, { own, all }) {
+/** `limit` is the most of its own memory, in MB, that the program may have then. */
+function show(label, { own, all }, limit = Infinity) {
   console.log(`${label.padEnd(46)} own ${(own / 1024).toFixed(1).padStart(5)} MB   with file pages ${(all / 1024).toFixed(1).padStart(5)} MB`);
+
+  if (own / 1024 > limit) {
+    console.log(`  over the limit of ${limit} MB`);
+    process.exitCode = 1;
+  }
 }
 
 /** 400 days of events of about 600 pages, written straight into the database. */
@@ -53,7 +62,7 @@ function start() {
 }
 
 async function ready() {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 100 && server.exitCode === null; i++) {
     try {
       await fetch(`${BASE}/healthz`);
 
@@ -134,13 +143,24 @@ try {
     const watch = setInterval(() => (top = Math.max(top, memory(server.pid).own)), 5);
     const took = await timed(() => load(1, 1, () => fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=${period}&tz=0`, { headers })));
     clearInterval(watch);
-    show(`during the ${period} report (${took} ms)`, { ...memory(server.pid), own: Math.max(top, memory(server.pid).own) });
+    show(`during the ${period} report (${took} ms)`, { ...memory(server.pid), own: Math.max(top, memory(server.pid).own) }, REPORT_LIMIT);
   }
 
   await load(24, 8, () => fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=30d&tz=0`, { headers }));
-  show('right after 24 reports, 8 at a time', memory(server.pid));
+  show('right after 24 reports, 8 at a time', memory(server.pid), REPORT_LIMIT);
+  // The work of a request that is gone goes on, and must not run next to the next one.
+  let top = 0;
+  const watch = setInterval(() => (top = Math.max(top, memory(server.pid).own)), 5);
+  await Promise.all(
+    Array.from({ length: 8 }, () =>
+      fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=30d&tz=0`, { headers, signal: AbortSignal.timeout(300) }).catch(() => null),
+    ),
+  );
+  await load(1, 1, () => fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=30d&tz=0`, { headers }));
+  clearInterval(watch);
+  show('during a report after 8 that were given up', { ...memory(server.pid), own: top }, REPORT_LIMIT);
   await sleep(12_000);
-  show('at rest, 12 seconds later', memory(server.pid));
+  show('at rest, 12 seconds later', memory(server.pid), REST_LIMIT);
   console.log(`highest ever, with file pages: ${(memory(server.pid).peak / 1024).toFixed(1)} MB`);
 } finally {
   server?.kill();

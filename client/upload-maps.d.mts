@@ -8,7 +8,7 @@ interface UploadOptions {
 
 /**
  * Uploads the source maps in `directory` with an upload token, and returns how many. Throws when any is missing at the
- * end. `prefix` is the path of the directory on the site. Delete the maps afterwards, so they never become public.
+ * end. `prefix` is the path of the directory on the site. Call `deleteMaps` afterwards, so they never become public.
  */
 export function uploadMaps(
   token: string,
@@ -17,6 +17,9 @@ export function uploadMaps(
   prefix?: string,
   options?: UploadOptions,
 ): Promise<number>;
+
+/** Deletes the source maps in `directory`, and their compressed copies. */
+export function deleteMaps(directory: string): Promise<void>;
 
 /** The release to give to `init` in Cloudflare Workers Builds: the first 7 characters of the commit. */
 export function buildRelease(env?: Record<string, string | undefined>): string | undefined;
