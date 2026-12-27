@@ -8,7 +8,7 @@ import ReportDialog from '../components/ReportDialog.vue';
 import TabList from '../components/TabList.vue';
 import type { ChangedProject, Project } from '../errors/types';
 import { addProject, latestClient, patchProject, type Entry } from '../workspace';
-import { errorClientCode, pageViewsCode, trackingTag, uploadMapsCode } from './setup-code';
+import { errorClientCode, exportClientCode, pageViewsCode, trackingTag, uploadMapsCode } from './setup-code';
 
 const props = defineProps<{ entry: Entry }>();
 const emit = defineEmits<{ close: [] }>();
@@ -140,9 +140,10 @@ function trackErrors(): Promise<void> {
           This app uses version {{ project.client }} of the error client. Version {{ latestClient }} is out.
         </p>
         <p class="muted">
-          Copy the error client into your app, for example to <code>src/vendor/pagepulse</code>. Then start it with this
-          code, before your own code.
+          Write the error client into your app from the source folder of Pagepulse. Then start it with the code below,
+          before your own code.
         </p>
+        <CopyExample title="Add the error client" :code="exportClientCode()" />
         <CopyExample title="Start the error client" language="javascript" :code="errorClientCode(project.public_key)" />
         <div class="key">
           <label>

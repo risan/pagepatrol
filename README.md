@@ -28,6 +28,7 @@ the setup for the errors of your app.
 
 ## More
 
+- [Send the errors of an app](docs/client.md), with source maps and scheduled jobs
 - [Install it on a server](docs/setup.md), with a Cloudflare Tunnel or a reverse proxy
 - [How it is built, and how the memory stays small](docs/architecture.md)
 
@@ -37,5 +38,6 @@ the setup for the errors of your app.
 cargo test                                      # all tests; none of them uses the network
 cargo clippy --all-targets -- -D warnings
 (cd web && npm test)
+(cd client && npm ci && npm test)
 scripts/measure.sh                              # the memory of the release binary, with made-up data
 ```
