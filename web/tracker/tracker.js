@@ -19,12 +19,14 @@
       return Promise.resolve(null);
     };
 
-    // Websites made for PagePulse call it by its old name. While its own script runs on the page too, that name
-    // stays with it, so that its numbers stay right.
+    // Websites made for PagePulse call it by its old name. While its own script is on the page too, that name is
+    // never taken, not even before that script has loaded: the website would show the wrong numbers.
     var api = null;
     var publish = function (functions) {
       api = window.pagePatrol = functions;
-      window.cfAnalytics = window.cfAnalytics || api;
+      if (!window.cfAnalytics && document.querySelectorAll('script[data-site]').length < 2) {
+        window.cfAnalytics = api;
+      }
     };
 
     if (/^(localhost|127\.0\.0\.1|\[::1])$|\.local$/.test(host) || navigator.webdriver) {
@@ -216,8 +218,7 @@
 
         var detail = data ? { slug: slug, views: data.views, likes: data.likes } : null;
         document.dispatchEvent(new CustomEvent('pagepatrol:pageview', { detail: detail }));
-        // The script of PagePulse can be on this page and not have started yet.
-        if (window.cfAnalytics === api && document.querySelectorAll('script[data-site]').length < 2) {
+        if (window.cfAnalytics === api) {
           document.dispatchEvent(new CustomEvent('cf-analytics:pageview', { detail: detail }));
         }
 

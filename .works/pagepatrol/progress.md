@@ -11,5 +11,8 @@
 - Test with real visits since 2026-12-27: `reksadana.risanb.com` sends to PagePulse, Ooops! and PagePatrol. Compare the
   numbers only from the first whole day on. PagePatrol has no cities yet (the managed transform of the zone is off), no
   emails and no source maps of that site.
-- Next: the website (`.works/website/brief.md`), and after a yes of the owner the live data and the other websites. The
-  import needs empty tables, so it replaces what the test collected.
+- The website is online since 2026-12-27 at `https://pagepatrol.risanb.com` (Worker `pagepatrol-website`). It is published
+  by hand: `npm run build`, then `npx cf --profile risan deploy ./dist` in `website/`, with `CLOUDFLARE_ACCOUNT_ID` set.
+- `risanb.com` takes part in the test too. Its PagePulse script tag must stand before the one of PagePatrol: the second
+  script sees the first tag, and leaves the name `cfAnalytics` to it.
+- Next, after a yes of the owner: move the live data and the other websites. The import needs empty tables, so it replaces what the test collected.

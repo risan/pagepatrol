@@ -799,9 +799,10 @@ describe('websites made for PagePulse', () => {
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id, name: 'Share' });
   });
 
-  it('sends no old event while the script of PagePulse is still loading', async () => {
+  it('leaves the old name and the old event alone while the script of PagePulse is still loading', async () => {
     const tracker = runTracker({ trackers: 2 });
     await tracker.api.last;
+    expect(tracker.window.cfAnalytics).toBeUndefined();
     expect(tracker.dispatched.map((event) => event.type)).toEqual(['pagepatrol:pageview']);
   });
 
