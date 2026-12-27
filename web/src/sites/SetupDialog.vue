@@ -142,7 +142,7 @@ function trackErrors(): Promise<void> {
           This app uses version {{ project.client }} of the error client. Version {{ latestClient }} is out.
         </p>
         <p class="muted">
-          Write the error client into your app from the source folder of Pagepulse. Then start it with the code below,
+          Write the error client into your app from the source folder of PagePatrol. Then start it with the code below,
           before your own code.
         </p>
         <CopyExample title="Add the error client" :code="exportClientCode()" />
@@ -167,7 +167,7 @@ function trackErrors(): Promise<void> {
           uploads them and then deletes them, so they never become public.
         </p>
         <div v-if="newToken" class="new-token">
-          <p role="status"><strong>Copy the token now.</strong> Pagepulse cannot show it again.</p>
+          <p role="status"><strong>Copy the token now.</strong> PagePatrol cannot show it again.</p>
           <div class="key">
             <label>
               Upload token
@@ -176,7 +176,7 @@ function trackErrors(): Promise<void> {
             <CopyButton :text="newToken" what="upload token" />
           </div>
           <p class="muted">
-            Save it as the secret <code>PAGEPULSE_UPLOAD_TOKEN</code> of your production build only. Keep it out of the
+            Save it as the secret <code>PAGEPATROL_UPLOAD_TOKEN</code> of your production build only. Keep it out of the
             repository.
           </p>
           <div class="actions">

@@ -1,4 +1,4 @@
-# Pagepulse in Rust
+# PagePatrol in Rust
 
 Goal: one small binary that does web analytics (PagePulse) and error tracking (Ooops!), with one dashboard, on the
 owner's own server instead of Cloudflare's free plan. It shares a tiny container with other programs, so memory is the

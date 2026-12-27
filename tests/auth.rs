@@ -50,10 +50,10 @@ async fn a_changed_cookie_is_refused() {
     let far = common::START + 90 * DAY;
 
     for cookie in [
-        "pagepulse_session=".to_string(),
-        format!("pagepulse_session={far}"),
-        format!("pagepulse_session={far}.{}", "0".repeat(64)),
-        format!("pagepulse_session={far}.{}", "z".repeat(64)),
+        "pagepatrol_session=".to_string(),
+        format!("pagepatrol_session={far}"),
+        format!("pagepatrol_session={far}.{}", "0".repeat(64)),
+        format!("pagepatrol_session={far}.{}", "z".repeat(64)),
     ] {
         assert_eq!(ask(cookie).await.status, StatusCode::UNAUTHORIZED);
     }

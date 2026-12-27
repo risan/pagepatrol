@@ -449,7 +449,7 @@ fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) 
 </head>
 <body style="margin:0;padding:10px;background:#f3f5f8;color:{INK};font:14px/20px -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <div style="max-width:590px;margin:0 auto">
-<div style="margin:0 2px 8px"><b>Pagepulse</b> <span style="color:{MUTED}">{}</span></div>
+<div style="margin:0 2px 8px"><b>PagePatrol</b> <span style="color:{MUTED}">{}</span></div>
 {}
 <div style="margin:0 2px;color:{MUTED};font-size:12px;line-height:16px">{}</div>
 </div>
@@ -516,7 +516,7 @@ pub fn weekly_email(week: &Week, sites: &[SiteWeek], config: &Config) -> Email {
         &format!("Weekly report: {}, {range}", count(total, "view")),
         &format!("Weekly report, {range}"),
         sites.iter().map(|site| week_section(site, sites, week, config)).collect(),
-        &format!("{range} ({} time), compared with the week before. Sent by Pagepulse.", config.time_zone_name),
+        &format!("{range} ({} time), compared with the week before. Sent by PagePatrol.", config.time_zone_name),
     )
 }
 
@@ -548,7 +548,7 @@ pub fn spike_email(spike: &Spike, end: i64, config: &Config) -> Email {
         "Much more traffic than usual",
         vec![section],
         &format!(
-            "Counted until {} ({} time). You get at most one such email per site in 48 hours. Sent by Pagepulse.",
+            "Counted until {} ({} time). You get at most one such email per site in 48 hours. Sent by PagePatrol.",
             time_label(end, &config.time_zone),
             config.time_zone_name
         ),

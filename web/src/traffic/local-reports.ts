@@ -30,7 +30,7 @@ export function validNote(value: unknown): value is Note {
 export type SaveList<T> = (change: (current: T[]) => T[] | null) => Promise<boolean>;
 
 export function useLocalList<T>(kind: 'notes' | 'recent', site: string, valid: (value: unknown) => value is T) {
-  const key = 'pagepulse:' + kind + ':v1:' + JSON.stringify([site]);
+  const key = 'pagepatrol:' + kind + ':v1:' + JSON.stringify([site]);
   const items = shallowRef<T[]>([]);
   const error = ref('');
   let snapshot: string | null | undefined;

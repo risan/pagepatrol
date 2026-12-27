@@ -44,7 +44,7 @@ const publicPageUrl = `${publicOrigin()}/public/${encodeURIComponent(props.site.
 
 /** The tracker on the site reads the parameter and remembers the choice in this browser. */
 function ownVisitsUrl(host: string, choice: 'ignore' | 'count'): string {
-  return `https://${host}/?pagepulse=${choice}`;
+  return `https://${host}/?pagepatrol=${choice}`;
 }
 
 /** Shows only settings that the server just confirmed. */
@@ -175,7 +175,7 @@ async function remove() {
     </div>
     <form v-else class="form danger" @submit.prevent="remove">
       <p>
-        Pagepulse stops counting <strong>{{ site.domain }}</strong> and hides its reports. The data stays: adding the
+        PagePatrol stops counting <strong>{{ site.domain }}</strong> and hides its reports. The data stays: adding the
         domain again brings everything back. Its errors stay in the list as an app.
       </p>
       <label>

@@ -115,9 +115,9 @@ fn storage_problem(app: &App, bytes: u64, today: i64) -> Option<Problem> {
 
     (bytes > max).then(|| Problem {
         key: format!("{today}:storage"),
-        title: "Pagepulse saves no new errors: its storage is full".to_string(),
+        title: "PagePatrol saves no new errors: its storage is full".to_string(),
         detail: format!(
-            "The database holds {} MB, over its limit of {} MB. Known issues are still counted, without details. Delete projects or issues, or raise PAGEPULSE_MAX_DB_MB.",
+            "The database holds {} MB, over its limit of {} MB. Known issues are still counted, without details. Delete projects or issues, or raise PAGEPATROL_MAX_DB_MB.",
             megabytes(bytes),
             megabytes(max)
         ),
@@ -136,7 +136,7 @@ fn project_problems(config: &Config, usage: &Usage, today: i64) -> Vec<Problem> 
             key: format!("{day}:items-{id}"),
             title: format!("{name} has used {}% of its daily items", (used * 100.0) as i64),
             detail: format!(
-                "At its limit of {}, Pagepulse refuses its errors until {reset}.",
+                "At its limit of {}, PagePatrol refuses its errors until {reset}.",
                 quantity(usage.daily_item_cap, "item")
             ),
         });

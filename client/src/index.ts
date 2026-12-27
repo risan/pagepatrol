@@ -517,7 +517,7 @@ export class Client {
   }
 
   /**
-   * Reports that a scheduled job ended well. When the next report is late, Pagepulse sends an email.
+   * Reports that a scheduled job ended well. When the next report is late, PagePatrol sends an email.
    * `every` is the number of minutes between two runs. Never rejects.
    */
   async checkIn(name: string, every: number): Promise<void> {
@@ -530,7 +530,7 @@ export class Client {
 
         if (status >= 400 && status < 500) {
           // Not a warning, which captureConsole would send as an event.
-          console.info(`Pagepulse refused the report of the job "${name}" (${status}).`);
+          console.info(`PagePatrol refused the report of the job "${name}" (${status}).`);
         }
 
         if (status !== 0 && status < 500) {
@@ -795,7 +795,7 @@ export function isOff(options: Options): boolean {
   }
 
   if (options.environment !== undefined && (options.skipEnvironments ?? SKIP_ENVIRONMENTS).includes(options.environment)) {
-    console.info(`Pagepulse sends nothing, because the environment is "${options.environment}".`);
+    console.info(`PagePatrol sends nothing, because the environment is "${options.environment}".`);
 
     return true;
   }

@@ -9,4 +9,4 @@ export CC_x86_64_unknown_linux_musl="$PWD/tools/zig-cc"
 export AR_x86_64_unknown_linux_musl="$PWD/tools/zig-ar"
 
 cargo build --release --target x86_64-unknown-linux-musl
-ls -l target/x86_64-unknown-linux-musl/release/pagepulse
+ls -l target/x86_64-unknown-linux-musl/release/pagepatrol

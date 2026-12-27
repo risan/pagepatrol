@@ -1,4 +1,4 @@
-# Pagepulse
+# PagePatrol
 
 Web analytics and error tracking in one small program, for your own websites and apps, on your own server.
 
@@ -18,9 +18,9 @@ formats still work, so a website or an app only changes the host name.
 scripts/build-web.sh        # the dashboard, needs Node
 scripts/build-release.sh    # the static binary, needs Rust and Zig
 
-export PAGEPULSE_DATA_DIR=./dev-data
-target/x86_64-unknown-linux-musl/release/pagepulse set-password
-target/x86_64-unknown-linux-musl/release/pagepulse serve
+export PAGEPATROL_DATA_DIR=./dev-data
+target/x86_64-unknown-linux-musl/release/pagepatrol set-password
+target/x86_64-unknown-linux-musl/release/pagepatrol serve
 ```
 
 Open <http://127.0.0.1:8090/dashboard>, log in, and add a website under **Sites**. It shows the script for your pages and

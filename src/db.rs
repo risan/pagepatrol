@@ -13,7 +13,7 @@ const SCHEMA: &[&str] = &[include_str!("../schema/001.sql")];
 /// Page caches in KiB. SQLite also spills a sort to a temporary file above the cache size.
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;
-pub const FILE_NAME: &str = "pagepulse.db";
+pub const FILE_NAME: &str = "pagepatrol.db";
 /// The end of the name of a copy that is not whole yet.
 pub const PART: &str = ".part";
 

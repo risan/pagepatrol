@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const [address, directory] = process.argv.slice(2);
 
 if (!URL.canParse(address) || new URL(address).origin !== address || !directory) {
-  console.error("Usage: npm run export -- https://stats.example.com /path/to/app/src/vendor/pagepulse");
+  console.error("Usage: npm run export -- https://stats.example.com /path/to/app/src/vendor/pagepatrol");
   process.exit(1);
 }
 

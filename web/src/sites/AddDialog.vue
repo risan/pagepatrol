@@ -63,7 +63,7 @@ async function add(): Promise<void> {
     <TabList id="add" v-model="kind" panel="add-panel" label="What to add" :tabs="kinds" />
     <form id="add-panel" role="tabpanel" :aria-labelledby="`add-${kind}`" @submit.prevent="add">
       <template v-if="kind === 'website'">
-        <p class="muted">Pagepulse counts its page views and catches its errors.</p>
+        <p class="muted">PagePatrol counts its page views and catches its errors.</p>
         <label>
           Domain
           <input

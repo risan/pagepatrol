@@ -3,7 +3,7 @@
 
 use axum::body::Body;
 use axum::http::{HeaderValue, Request};
-use pagepulse::app::App;
+use pagepatrol::app::App;
 use serde_json::{Value, json};
 
 use crate::common::{PASSWORD, Reply, TestApp};

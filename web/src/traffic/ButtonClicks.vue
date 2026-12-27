@@ -52,7 +52,7 @@ function share(row: Button): number | null {
       </div>
     </template>
     <template #empty>
-      No button clicks in this period. Pagepulse counts only buttons that you gave a name.
+      No button clicks in this period. PagePatrol counts only buttons that you gave a name.
       <a href="https://pagepulse.risanb.com/docs/tracking/#button-clicks" target="_blank" rel="noopener noreferrer"
         >How to name a button</a
       >

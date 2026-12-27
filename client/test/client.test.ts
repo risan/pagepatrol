@@ -796,7 +796,7 @@ describe("safety", () => {
 
     expect(sent).toHaveLength(0);
     expect(hooks()).toEqual(before);
-    expect(info.mock.calls).toEqual([[`Pagepulse sends nothing, because the environment is "${environment}".`]]);
+    expect(info.mock.calls).toEqual([[`PagePatrol sends nothing, because the environment is "${environment}".`]]);
     info.mockRestore();
   });
 
@@ -1206,7 +1206,7 @@ describe("reports of a job", () => {
     await c.flush();
     c.close();
     expect(sent).toHaveLength(1);
-    expect(info).toHaveBeenCalledWith('Pagepulse refused the report of the job "digest" (400).');
+    expect(info).toHaveBeenCalledWith('PagePatrol refused the report of the job "digest" (400).');
     info.mockRestore();
   });
 

@@ -10,7 +10,7 @@ const route = useRoute();
 watch(
   () => (route.name === 'traffic' && entryOfQuery(trafficQuery(route.query))?.site?.domain) || route.meta.title,
   (title) => {
-    document.title = [title, 'Pagepulse'].filter(Boolean).join(' · ');
+    document.title = [title, 'PagePatrol'].filter(Boolean).join(' · ');
   },
 );
 </script>

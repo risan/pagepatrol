@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export const NEW = 'http://127.0.0.1:8899';
-const BINARY = process.env.PAGEPULSE_BINARY ?? 'target/debug/pagepulse';
+const BINARY = process.env.PAGEPATROL_BINARY ?? 'target/debug/pagepatrol';
 const TIME = /^\d{4}-\d\d-\d\d[T ][\d:.]+Z?$/;
 
 /** A new database with a copy of the old one in it. */
@@ -15,8 +15,8 @@ export function prepare(old, file) {
     throw new Error('the old app must run on this machine');
   }
 
-  const data = mkdtempSync(join(tmpdir(), 'pagepulse-parity-'));
-  const env = { PAGEPULSE_DATA_DIR: data, PAGEPULSE_LISTEN: NEW.slice(7) };
+  const data = mkdtempSync(join(tmpdir(), 'pagepatrol-parity-'));
+  const env = { PAGEPATROL_DATA_DIR: data, PAGEPATROL_LISTEN: NEW.slice(7) };
   const run = (args, input) => {
     const result = spawnSync(BINARY, args, { env, input, encoding: 'utf8' });
 

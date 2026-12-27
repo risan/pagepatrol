@@ -13,7 +13,7 @@ const STORE = 'maps';
 
 function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = factory.open('pagepulse-source-maps', 1);
+    const request = factory.open('pagepatrol-source-maps', 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore(STORE, { keyPath: ['projectId', 'release', 'asset'] });
     };

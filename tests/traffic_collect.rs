@@ -94,7 +94,7 @@ async fn a_visitor_adds_one_view_a_day_to_the_counter_of_a_page() {
     assert_eq!(rows(&test.app, "SELECT json_array(day) FROM salts"), json!([["2026-12-21"]]));
 
     test.set_now(millis("2026-12-22T03:00:00Z"));
-    assert!(pagepulse::traffic::daily(&test.app));
+    assert!(pagepatrol::traffic::daily(&test.app));
 
     assert_eq!(test.sql("SELECT COUNT(*) FROM salts"), 0);
 }

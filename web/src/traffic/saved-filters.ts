@@ -8,7 +8,7 @@ export interface SavedFilter {
 }
 
 export function storageKey(site: string): string {
-  return 'pagepulse:filters:v1:' + JSON.stringify([site]);
+  return 'pagepatrol:filters:v1:' + JSON.stringify([site]);
 }
 
 export function pickFilters(query: LocationQuery): Filters {

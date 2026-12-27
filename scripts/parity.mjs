@@ -113,7 +113,7 @@ const reads = [
 let server;
 
 try {
-  const imported = new DatabaseSync(join(data, 'pagepulse.db'), { readOnly: true });
+  const imported = new DatabaseSync(join(data, 'pagepatrol.db'), { readOnly: true });
   const last = imported.prepare('SELECT MAX(id) AS id FROM events').get().id;
   imported.close();
   run(['set-password'], `${PASSWORD}\n${PASSWORD}\n`);
@@ -158,7 +158,7 @@ try {
   /** The local Cloudflare simulation gives each new event the place of this computer. Here no header names one. */
   const copyPlaces = () => {
     const from = new DatabaseSync(FILE, { readOnly: true });
-    const to = new DatabaseSync(join(data, 'pagepulse.db'));
+    const to = new DatabaseSync(join(data, 'pagepatrol.db'));
     const place = from.prepare("SELECT country, city FROM events WHERE type = 'view' ORDER BY id DESC LIMIT 1").get();
     to.prepare("UPDATE events SET country = ?, city = ? WHERE id > ? AND type != 'missing'").run(place.country, place.city, last);
     from.close();

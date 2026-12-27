@@ -5,18 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const BINARY = 'target/x86_64-unknown-linux-musl/release/pagepulse';
+const BINARY = 'target/x86_64-unknown-linux-musl/release/pagepatrol';
 const PORT = 8898;
 const HOST = `127.0.0.1:${PORT}`;
 const BASE = `http://${HOST}`;
 const PASSWORD = 'measure-measure';
 const SITE = 'example.com';
-// AC4 in .works/pagepulse-rs/brief.md.
+// AC4 in .works/pagepatrol/brief.md.
 const REST_LIMIT = 6;
 const REPORT_LIMIT = 16;
 const events = Number(process.argv[2]);
-const data = mkdtempSync(join(tmpdir(), 'pagepulse-measure-'));
-const env = { PAGEPULSE_DATA_DIR: data, PAGEPULSE_LISTEN: HOST, PAGEPULSE_PUBLIC_URL: 'https://stats.example.com' };
+const data = mkdtempSync(join(tmpdir(), 'pagepatrol-measure-'));
+const env = { PAGEPATROL_DATA_DIR: data, PAGEPATROL_LISTEN: HOST, PAGEPATROL_PUBLIC_URL: 'https://stats.example.com' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function memory(pid) {
@@ -38,7 +38,7 @@ function show(label, { own, all }, limit = Infinity) {
 
 /** 400 days of events of about 600 pages, written straight into the database. */
 function seed() {
-  const db = new DatabaseSync(join(data, 'pagepulse.db'));
+  const db = new DatabaseSync(join(data, 'pagepatrol.db'));
   db.exec(`
     INSERT INTO sites (id, name, domain, created_at) VALUES ('${SITE}', 'Example', '${SITE}', '2025-01-01 00:00:00');
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${events}),

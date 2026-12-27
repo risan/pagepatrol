@@ -71,10 +71,10 @@ impl Mailer {
 
 fn message(smtp: &Smtp, email: Email) -> Result<Message, String> {
     let address = |name: &str, text: &str| {
-        text.parse::<Mailbox>().map_err(|_| format!("PAGEPULSE_{name} is not an email address"))
+        text.parse::<Mailbox>().map_err(|_| format!("PAGEPATROL_{name} is not an email address"))
     };
     let from = address("MAIL_FROM", &smtp.from)?;
-    let name = from.name.unwrap_or_else(|| "Pagepulse".to_string());
+    let name = from.name.unwrap_or_else(|| "PagePatrol".to_string());
 
     Message::builder()
         .from(Mailbox::new(Some(name), from.email))
@@ -128,6 +128,6 @@ mod tests {
 
         assert_eq!(sent.envelope().to().len(), 1);
         assert!(!text.lines().any(|line| line.starts_with("Bcc:")), "{text}");
-        assert!(text.contains("From: Pagepulse <stats@example.com>"), "{text}");
+        assert!(text.contains("From: PagePatrol <stats@example.com>"), "{text}");
     }
 }

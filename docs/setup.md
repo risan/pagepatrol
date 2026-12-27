@@ -8,15 +8,15 @@ Run the commands as root in the container.
 Build on your computer (see the README), then copy the binary and the two files of `deploy/alpine` to `/root`.
 
 ```sh
-addgroup -S pagepulse
-adduser -S -D -H -G pagepulse -h /var/lib/pagepulse -s /sbin/nologin pagepulse
-install -d -o pagepulse -g pagepulse -m 0700 /var/lib/pagepulse
-install -m 0755 /root/pagepulse /usr/local/bin/pagepulse
-install -m 0755 /root/pagepulse.initd /etc/init.d/pagepulse
-install -m 0644 /root/pagepulse.confd /etc/conf.d/pagepulse
+addgroup -S pagepatrol
+adduser -S -D -H -G pagepatrol -h /var/lib/pagepatrol -s /sbin/nologin pagepatrol
+install -d -o pagepatrol -g pagepatrol -m 0700 /var/lib/pagepatrol
+install -m 0755 /root/pagepatrol /usr/local/bin/pagepatrol
+install -m 0755 /root/pagepatrol.initd /etc/init.d/pagepatrol
+install -m 0644 /root/pagepatrol.confd /etc/conf.d/pagepatrol
 ```
 
-Read `/etc/conf.d/pagepulse`: it explains every setting. The memory cap in it needs cgroup controllers in the container;
+Read `/etc/conf.d/pagepatrol`: it explains every setting. The memory cap in it needs cgroup controllers in the container;
 delete those lines if there are none.
 
 ## 2. Set the password
@@ -24,8 +24,8 @@ delete those lines if there are none.
 One password opens the dashboard and approves AI assistants.
 
 ```sh
-. /etc/conf.d/pagepulse
-/usr/local/bin/pagepulse set-password
+. /etc/conf.d/pagepatrol
+/usr/local/bin/pagepatrol set-password
 ```
 
 A new password ends every session and disconnects every assistant.
@@ -33,8 +33,8 @@ A new password ends every session and disconnects every assistant.
 ## 3. Start
 
 ```sh
-rc-update add pagepulse
-rc-service pagepulse start
+rc-update add pagepatrol
+rc-service pagepatrol start
 curl -s http://127.0.0.1:8083/api/health
 ```
 
@@ -50,7 +50,7 @@ The server speaks plain HTTP on the loopback address. Put one of these in front 
 
 Do not put Cloudflare Access in front of the whole hostname: websites and apps must reach `/script.js` and `/api/`.
 
-Then set `PAGEPULSE_PUBLIC_URL` and restart.
+Then set `PAGEPATROL_PUBLIC_URL` and restart.
 
 ## 5. Emails
 
@@ -58,8 +58,8 @@ Alerts about new errors and late jobs, and the weekly report, go out over any ma
 password in a file:
 
 ```sh
-install -o pagepulse -g pagepulse -m 0600 /dev/null /var/lib/pagepulse/smtp-password
-vi /var/lib/pagepulse/smtp-password
+install -o pagepatrol -g pagepatrol -m 0600 /dev/null /var/lib/pagepatrol/smtp-password
+vi /var/lib/pagepatrol/smtp-password
 ```
 
 For Cloudflare Email Service the host is `smtp.mx.cloudflare.net`, the user is `api_token`, and the password is an API
@@ -68,47 +68,47 @@ token that may send emails.
 ## Update
 
 ```sh
-cp /usr/local/bin/pagepulse /usr/local/bin/pagepulse.prev
-install -m 0755 /root/pagepulse /usr/local/bin/pagepulse
-rc-service pagepulse restart
+cp /usr/local/bin/pagepatrol /usr/local/bin/pagepatrol.prev
+install -m 0755 /root/pagepatrol /usr/local/bin/pagepatrol
+rc-service pagepatrol restart
 ```
 
-To go back, install `pagepulse.prev`. A new version may change the database, so take a backup first.
+To go back, install `pagepatrol.prev`. A new version may change the database, so take a backup first.
 
 ## Backups
 
-Every day at 03:00 UTC a copy of the database goes to `/var/lib/pagepulse/backups`. The two newest stay. Copy them to
+Every day at 03:00 UTC a copy of the database goes to `/var/lib/pagepatrol/backups`. The two newest stay. Copy them to
 another machine, or back up the whole container. For a copy right now:
 
 ```sh
-su -s /bin/sh pagepulse -c '. /etc/conf.d/pagepulse; /usr/local/bin/pagepulse backup /var/lib/pagepulse/now.db'
+su -s /bin/sh pagepatrol -c '. /etc/conf.d/pagepatrol; /usr/local/bin/pagepatrol backup /var/lib/pagepatrol/now.db'
 ```
 
-To restore: stop the service, move `pagepulse.db`, `pagepulse.db-wal` and `pagepulse.db-shm` away, put the copy in
-place as `pagepulse.db` with the owner `pagepulse`, and start.
+To restore: stop the service, move `pagepatrol.db`, `pagepatrol.db-wal` and `pagepatrol.db-shm` away, put the copy in
+place as `pagepatrol.db` with the owner `pagepatrol`, and start.
 
 ## Bring over the data of PagePulse or Ooops!
 
 Export the D1 database as SQL and make a SQLite file of it. Do this for each app, and import both files, in any order.
 An import takes all of a file or nothing. It refuses when there is data of that app already, so start with a new, empty
-Pagepulse and add no sites before.
+PagePatrol and add no sites before.
 
 ```sh
-cd /var/lib/pagepulse
+cd /var/lib/pagepatrol
 sqlite3 old-pagepulse.db < /root/pagepulse.sql
 sqlite3 old-ooops.db < /root/ooops.sql
-chown pagepulse:pagepulse old-*.db
+chown pagepatrol:pagepatrol old-*.db
 chmod 0600 old-*.db
 
-rc-service pagepulse stop
+rc-service pagepatrol stop
 
 for file in old-pagepulse.db old-ooops.db; do
-  su -s /bin/sh pagepulse -c ". /etc/conf.d/pagepulse; /usr/local/bin/pagepulse import /var/lib/pagepulse/$file"
+  su -s /bin/sh pagepatrol -c ". /etc/conf.d/pagepatrol; /usr/local/bin/pagepatrol import /var/lib/pagepatrol/$file"
 done
 
-rc-service pagepulse start
+rc-service pagepatrol start
 ```
 
 Each import prints how many rows it added. Compare that with the old app, and then delete the `old-*.db` and `.sql`
-files: they hold the same data. To start again, stop the service, move `pagepulse.db`, `pagepulse.db-wal` and
-`pagepulse.db-shm` away, and repeat the imports.
+files: they hold the same data. To start again, stop the service, move `pagepatrol.db`, `pagepatrol.db-wal` and
+`pagepatrol.db-shm` away, and repeat the imports.

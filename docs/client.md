@@ -1,18 +1,18 @@
 # Error client
 
-The client sends the errors of a website, a Node.js program or a Cloudflare Worker to Pagepulse. It is not on npm. Write it
+The client sends the errors of a website, a Node.js program or a Cloudflare Worker to PagePatrol. It is not on npm. Write it
 into your app from the folder of this repository, and commit it with the app:
 
 ```sh
 cd client && npm ci
-npm run export -- https://stats.example.com /path/to/app/src/vendor/pagepulse
+npm run export -- https://stats.example.com /path/to/app/src/vendor/pagepatrol
 ```
 
 Run the same command again to update it. **Sites** marks apps with an old client. The key is under **Sites**, in the setup
 of each app. It can only send errors, so it is safe in the code of a website.
 
 ```js
-import { init, addBreadcrumb, captureException, captureMessage, flush } from "./vendor/pagepulse/index.js";
+import { init, addBreadcrumb, captureException, captureMessage, flush } from "./vendor/pagepatrol/index.js";
 
 init({
   endpoint: "https://stats.example.com/api/ingest",
@@ -82,7 +82,7 @@ A Worker cannot share timers and requests between its events, so do not call `in
 there. Use `worker.js` from the same folder:
 
 ```js
-import { workerClient } from "./vendor/pagepulse/worker.js";
+import { workerClient } from "./vendor/pagepatrol/worker.js";
 
 const errors = workerClient({
   endpoint: "https://stats.example.com/api/ingest",
@@ -136,7 +136,7 @@ expression must match it. For `captureMessage` it is the message alone. Both see
 before `redact` changes it. The causes are not checked:
 
 ```js
-import { STALE_FILES, init } from "./vendor/pagepulse/index.js";
+import { STALE_FILES, init } from "./vendor/pagepatrol/index.js";
 
 init({
   // ...
@@ -274,13 +274,13 @@ try {
 
 With source maps, a stack trace shows your own files and lines. Let the build write hidden maps, for example with
 `build.sourcemap: "hidden"` in Vite. Create an upload token under **Sites**, and save it as the secret
-`PAGEPULSE_UPLOAD_TOKEN` of the production build only: preview builds run code from any branch.
+`PAGEPATROL_UPLOAD_TOKEN` of the production build only: preview builds run code from any branch.
 
 In Cloudflare Workers Builds, call this after the build. It uploads the maps in a build of `main`, and deletes them in
 every build, so they never become public. The release is `buildRelease()`, the commit.
 
 ```js
-import { publishMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
+import { publishMaps } from "./src/vendor/pagepatrol/upload-maps.mjs";
 
 await publishMaps("dist");
 ```
@@ -296,10 +296,10 @@ npm run build && node upload-maps.mjs
 
 ```js
 // upload-maps.mjs
-import { deleteMaps, uploadMaps } from "./src/vendor/pagepulse/upload-maps.mjs";
+import { deleteMaps, uploadMaps } from "./src/vendor/pagepatrol/upload-maps.mjs";
 
 try {
-  await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, process.env.VITE_RELEASE, "dist");
+  await uploadMaps(process.env.PAGEPATROL_UPLOAD_TOKEN, process.env.VITE_RELEASE, "dist");
 } finally {
   await deleteMaps("dist");
 }
@@ -314,11 +314,11 @@ When the folder is not the root of the site, add its path: `publishMaps("dist", 
 
 ## Scheduled jobs
 
-A job that never starts causes no error. So let it report each run that ended well, and Pagepulse sends an email when the
+A job that never starts causes no error. So let it report each run that ended well, and PagePatrol sends an email when the
 next report is late:
 
 ```js
-import { checkIn } from "./vendor/pagepulse/index.js";
+import { checkIn } from "./vendor/pagepatrol/index.js";
 
 await checkIn("nightly import", 24 * 60);
 ```

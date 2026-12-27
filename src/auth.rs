@@ -1,4 +1,4 @@
-//! The owner's login. One password, set with `pagepulse set-password`, opens the dashboard and approves AI assistants.
+//! The owner's login. One password, set with `pagepatrol set-password`, opens the dashboard and approves AI assistants.
 //! Its bcrypt hash is in `state.json`, which the OAuth server of mcp-starter owns.
 
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ use tokio::sync::Semaphore;
 use crate::app::Shared;
 use crate::http::{Answer, client_ip, error, header as header_text, json, json_object, ok, read_body, same_origin};
 
-const COOKIE: &str = "pagepulse_session";
+const COOKIE: &str = "pagepatrol_session";
 const SESSION_MS: i64 = 30 * 86_400_000;
 const BODY_LIMIT: usize = 1024;
 const TRIES_PER_ADDRESS: u32 = 5;
@@ -31,7 +31,7 @@ const TRIES_IN_ALL: u32 = 30;
 pub struct NoState {}
 
 impl Section for NoState {
-    const KEY: &'static str = "pagepulse";
+    const KEY: &'static str = "pagepatrol";
 }
 
 pub type StateStore = Store<NoState>;
@@ -167,7 +167,7 @@ pub async fn login(State(app): State<Shared>, request: Request<Body>) -> Answer 
     let Some(hash) = app.auth.password_hash().await else {
         return Ok(error(
             StatusCode::SERVICE_UNAVAILABLE,
-            "No password is set. Run `pagepulse set-password` on the server.",
+            "No password is set. Run `pagepatrol set-password` on the server.",
         ));
     };
     let turn = app.auth.checks.clone().acquire_owned().await?;

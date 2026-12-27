@@ -6,8 +6,8 @@ mod traffic_seed;
 use std::sync::atomic::Ordering;
 
 use common::TestApp;
-use pagepulse::config::Config;
-use pagepulse::mail::{Email, Mailer};
+use pagepatrol::config::Config;
+use pagepatrol::mail::{Email, Mailer};
 use serde_json::{Value, json};
 use traffic_seed::*;
 
@@ -30,7 +30,7 @@ async fn berlin(change: impl FnOnce(&mut Config)) -> TestApp {
 }
 
 async fn hourly(test: &TestApp) -> Vec<Email> {
-    pagepulse::traffic::hourly(&test.app).await;
+    pagepatrol::traffic::hourly(&test.app).await;
 
     test.emails()
 }
@@ -116,7 +116,7 @@ No page views or likes, as in the week before.
 
 Dashboard: https://stats.example.com/dashboard?site=quiet.com&period=custom&from=2026-06-08&to=2026-06-14
 
-Jun 8 – Jun 14 (Europe/Berlin time), compared with the week before. Sent by Pagepulse."
+Jun 8 – Jun 14 (Europe/Berlin time), compared with the week before. Sent by PagePatrol."
     );
     assert!(html.contains(r#"<a href="https://example.com/a&amp;b/" "#));
     assert!(html.contains("<b>No views or likes, as in the week before:</b>") && html.contains("Quiet &lt;1&gt;</a>"));
@@ -266,7 +266,7 @@ Top sources:
 
 Dashboard: https://stats.example.com/dashboard?site=example.com&period=24h
 
-Counted until Jun 15, 08:00 (Europe/Berlin time). You get at most one such email per site in 48 hours. Sent by Pagepulse."
+Counted until Jun 15, 08:00 (Europe/Berlin time). You get at most one such email per site in 48 hours. Sent by PagePatrol."
     );
     assert!(html.contains(r#"title="06:00: 59""#));
 

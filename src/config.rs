@@ -1,11 +1,11 @@
-//! Settings from the environment, all under `PAGEPULSE_`.
+//! Settings from the environment, all under `PAGEPATROL_`.
 
 use std::path::PathBuf;
 
 use jiff::tz::TimeZone;
 
 pub const DEFAULT_LISTEN: &str = "127.0.0.1:8090";
-pub const DEFAULT_DATA_DIR: &str = "/var/lib/pagepulse";
+pub const DEFAULT_DATA_DIR: &str = "/var/lib/pagepatrol";
 const DEFAULT_MAX_DB_MB: u64 = 1024;
 /// As in the old PagePulse: this website calls the older routes without its name.
 const DEFAULT_SITE: &str = "risanb.com";
@@ -40,7 +40,7 @@ pub struct Config {
 
 impl Config {
     pub fn load(getenv: &dyn Fn(&str) -> String) -> Result<Config, String> {
-        let get = |name: &str| getenv(&format!("PAGEPULSE_{name}"));
+        let get = |name: &str| getenv(&format!("PAGEPATROL_{name}"));
         let or = |value: String, fallback: &str| {
             if value.is_empty() { fallback.to_string() } else { value }
         };
@@ -52,15 +52,15 @@ impl Config {
 
         if !public_url.is_empty() && !is_origin(&public_url) {
             return Err(format!(
-                "PAGEPULSE_PUBLIC_URL {public_url:?} must be an https address without a path, such as https://stats.example.com"
+                "PAGEPATROL_PUBLIC_URL {public_url:?} must be an https address without a path, such as https://stats.example.com"
             ));
         }
 
         let time_zone_name = or(get("TZ"), "UTC");
-        let time_zone = TimeZone::get(&time_zone_name).map_err(|error| format!("PAGEPULSE_TZ: {error}"))?;
+        let time_zone = TimeZone::get(&time_zone_name).map_err(|error| format!("PAGEPATROL_TZ: {error}"))?;
         let max_db_mb = match get("MAX_DB_MB").as_str() {
             "" => DEFAULT_MAX_DB_MB,
-            text => text.parse().map_err(|_| "PAGEPULSE_MAX_DB_MB must be a whole number".to_string())?,
+            text => text.parse().map_err(|_| "PAGEPATROL_MAX_DB_MB must be a whole number".to_string())?,
         };
 
         Ok(Config {
@@ -85,16 +85,16 @@ fn smtp(get: &dyn Fn(&str) -> String) -> Result<Option<Smtp>, String> {
     }
 
     let need = |name: &str| match get(name) {
-        value if value.is_empty() => Err(format!("PAGEPULSE_{name} is required with PAGEPULSE_SMTP_HOST")),
+        value if value.is_empty() => Err(format!("PAGEPATROL_{name} is required with PAGEPATROL_SMTP_HOST")),
         value => Ok(value),
     };
     // In a file, because an environment is easy to print by accident.
     let file = need("SMTP_PASSWORD_FILE")?;
     let password =
-        std::fs::read_to_string(&file).map_err(|error| format!("PAGEPULSE_SMTP_PASSWORD_FILE {file}: {error}"))?;
+        std::fs::read_to_string(&file).map_err(|error| format!("PAGEPATROL_SMTP_PASSWORD_FILE {file}: {error}"))?;
     let port = match get("SMTP_PORT").as_str() {
         "" => 465,
-        text => text.parse().map_err(|_| "PAGEPULSE_SMTP_PORT must be a port number".to_string())?,
+        text => text.parse().map_err(|_| "PAGEPATROL_SMTP_PORT must be a port number".to_string())?,
     };
 
     Ok(Some(Smtp {
@@ -120,16 +120,16 @@ mod tests {
     #[test]
     fn a_public_url_must_be_a_bare_https_origin() {
         for bad in ["http://a.com", "https://a.com/", "https://a.com/x", "a.com", "https://u@a.com", "https://"] {
-            assert!(load(&[("PAGEPULSE_PUBLIC_URL", bad)]).is_err(), "{bad}");
+            assert!(load(&[("PAGEPATROL_PUBLIC_URL", bad)]).is_err(), "{bad}");
         }
 
-        assert!(load(&[("PAGEPULSE_PUBLIC_URL", "https://a.com:8443")]).is_ok());
+        assert!(load(&[("PAGEPATROL_PUBLIC_URL", "https://a.com:8443")]).is_ok());
         assert!(load(&[]).is_ok());
     }
 
     #[test]
     fn a_half_filled_mail_setup_is_an_error() {
-        let error = load(&[("PAGEPULSE_SMTP_HOST", "smtp.example.com")]).err().unwrap();
+        let error = load(&[("PAGEPATROL_SMTP_HOST", "smtp.example.com")]).err().unwrap();
 
         assert!(error.contains("SMTP_PASSWORD_FILE"), "{error}");
     }

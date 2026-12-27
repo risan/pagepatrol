@@ -1,4 +1,4 @@
-//! `pagepulse import <file>`: brings over the data of the old PagePulse or Ooops! worker, from a SQLite file made of
+//! `pagepatrol import <file>`: brings over the data of the old PagePulse or Ooops! worker, from a SQLite file made of
 //! its D1 export. All of it or nothing, and only when there is no data of that app yet: the IDs of both sides are numbers
 //! from 1, so they cannot be mixed.
 

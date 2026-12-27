@@ -3,7 +3,7 @@
 mod common;
 
 use common::{START, TestApp};
-use pagepulse::server::run_due;
+use pagepatrol::server::run_due;
 
 const HOUR: i64 = 3_600_000;
 
@@ -25,10 +25,10 @@ async fn daily_work_is_done_once_a_day_and_never_skipped() {
 
     // Started at noon, after the time of the daily work.
     run_due(&test.app, &mut last_hour).await;
-    assert_eq!(backups(&test), ["pagepulse-2026-06-10.db"]);
+    assert_eq!(backups(&test), ["pagepatrol-2026-06-10.db"]);
 
     // Not again on that day, also after a restart.
-    std::fs::remove_file(test.app.config.data_dir.join("backups/pagepulse-2026-06-10.db")).unwrap();
+    std::fs::remove_file(test.app.config.data_dir.join("backups/pagepatrol-2026-06-10.db")).unwrap();
     test.advance(HOUR);
     run_due(&test.app, &mut last_hour).await;
     run_due(&test.app, &mut 0).await;
@@ -39,7 +39,7 @@ async fn daily_work_is_done_once_a_day_and_never_skipped() {
     // Seven minutes late.
     test.advance(7 * 60_000);
     run_due(&test.app, &mut last_hour).await;
-    assert_eq!(backups(&test), ["pagepulse-2026-06-11.db"]);
+    assert_eq!(backups(&test), ["pagepatrol-2026-06-11.db"]);
 }
 
 #[tokio::test]

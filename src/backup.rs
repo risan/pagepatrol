@@ -28,13 +28,13 @@ pub async fn daily(app: &Shared) -> bool {
 /// What follows the day in the name of a daily copy: `.db`, or `.db.0123.part` when it is not whole. None for any other
 /// file.
 fn after_day(name: &str) -> Option<&str> {
-    let (day, rest) = name.strip_prefix("pagepulse-")?.split_at_checked(10)?;
+    let (day, rest) = name.strip_prefix("pagepatrol-")?.split_at_checked(10)?;
 
     day.parse::<jiff::civil::Date>().is_ok_and(|date| date.to_string() == day).then_some(rest)
 }
 
 fn run(database: &Path, folder: &Path, day: &str) -> Result<(), String> {
-    let file = folder.join(format!("pagepulse-{day}.db"));
+    let file = folder.join(format!("pagepatrol-{day}.db"));
 
     std::fs::create_dir_all(folder).map_err(|error| format!("backup: {error}"))?;
 
@@ -83,9 +83,9 @@ mod tests {
 
         std::fs::create_dir(&folder).unwrap();
 
-        let others = ["mine.db", "pagepulse-000.db", "pagepulse-2026-06-01-old.db", "pagepulse-manual.db", "x.part"];
+        let others = ["mine.db", "pagepatrol-000.db", "pagepatrol-2026-06-01-old.db", "pagepatrol-manual.db", "x.part"];
 
-        for name in others.into_iter().chain(["pagepulse-2026-06-01.db.0011223344556677.part"]) {
+        for name in others.into_iter().chain(["pagepatrol-2026-06-01.db.0011223344556677.part"]) {
             std::fs::write(folder.join(name), "").unwrap();
         }
 
@@ -103,11 +103,11 @@ mod tests {
             names,
             [
                 "mine.db",
-                "pagepulse-000.db",
-                "pagepulse-2026-06-01-old.db",
-                "pagepulse-2026-06-02.db",
-                "pagepulse-2026-06-03.db",
-                "pagepulse-manual.db",
+                "pagepatrol-000.db",
+                "pagepatrol-2026-06-01-old.db",
+                "pagepatrol-2026-06-02.db",
+                "pagepatrol-2026-06-03.db",
+                "pagepatrol-manual.db",
                 "x.part"
             ]
         );

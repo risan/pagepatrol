@@ -8,7 +8,7 @@ import { build } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
-const TRACKER_LIMIT = 2200;
+const TRACKER_LIMIT = 2300;
 
 function gzipSize(content) {
   return gzipSync(content, { level: 9 }).byteLength;
@@ -20,7 +20,7 @@ const [{ output }] = await build({
   build: {
     target: 'es2017',
     write: false,
-    lib: { entry: join(root, 'tracker/tracker.js'), formats: ['iife'], name: 'Pagepulse' },
+    lib: { entry: join(root, 'tracker/tracker.js'), formats: ['iife'], name: 'PagePatrol' },
   },
 });
 const tracker = output[0].code;

@@ -11,7 +11,7 @@ describe('highlightCode', () => {
   });
 
   it('recognizes JavaScript keywords and preserves the source', () => {
-    const code = 'const likes = cfAnalytics.like(1);';
+    const code = 'const likes = pagePatrol.like(1);';
     const tokens = highlightCode(code, 'javascript');
 
     expect(tokens.map((token) => token.text).join('')).toBe(code);

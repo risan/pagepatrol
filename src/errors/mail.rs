@@ -364,7 +364,7 @@ fn html_row(title: &str, facts: &str) -> String {
 fn html_page(preview: &str, heading: &str, rows: &str) -> String {
     format!(
         r#"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagepulse</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PagePatrol</title></head>
 <body style="margin:0;padding:0;background:#ffffff">
 <div style="display:none;max-height:0;overflow:hidden">{preview}</div>
 <table {TABLE} style="max-width:680px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#19191c"><tr><td style="padding:12px 16px">
@@ -468,6 +468,6 @@ pub fn compose_trouble(config: &Config, problems: &[Problem]) -> Email {
     Email {
         subject: format!("{}{more}", one_line(&problems[0].title)),
         text: format!("{}\n", text.join("\n\n")),
-        html: html_page(&problems[0].detail, "<strong>Pagepulse needs your attention</strong>", &rows.join("\n")),
+        html: html_page(&problems[0].detail, "<strong>PagePatrol needs your attention</strong>", &rows.join("\n")),
     }
 }

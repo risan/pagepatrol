@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 
 use axum::body::Body;
 use axum::http::Request;
-use pagepulse::mail::Mailer;
+use pagepatrol::mail::Mailer;
 use serde_json::{Map, Value, json};
 
 use crate::common::{Reply, TestApp};
@@ -121,7 +121,7 @@ pub async fn patch_issue(test: &TestApp, fingerprint: &str, change: Value) -> Re
 }
 
 pub async fn tick(test: &TestApp) {
-    pagepulse::errors::every_five_minutes(&test.app).await;
+    pagepatrol::errors::every_five_minutes(&test.app).await;
 }
 
 pub fn break_mail(test: &TestApp, is_broken: bool) {

@@ -23,8 +23,8 @@ const setup = computed(() => assistantSetup(assistant.value, `${publicUrl.value}
     <SparklesIcon class="section-title-icon icon-22" aria-hidden="true" />
     <h1 class="message-title">AI assistants cannot connect yet</h1>
     <p class="message-copy">
-      Set <code>PAGEPULSE_PUBLIC_URL</code> to the public address of this server, such as https://stats.example.com, and
-      restart Pagepulse.
+      Set <code>PAGEPATROL_PUBLIC_URL</code> to the public address of this server, such as https://stats.example.com,
+      and restart PagePatrol.
     </p>
   </div>
   <div v-else class="assistants">
@@ -44,7 +44,7 @@ const setup = computed(() => assistantSetup(assistant.value, `${publicUrl.value}
           <ol>
             <li v-for="step in setup.steps" :key="step">{{ step }}</li>
             <li>Log in with the password of this dashboard when the browser opens, and allow the connection.</li>
-            <li>Start a new chat and ask: “Which sites are in Pagepulse?”</li>
+            <li>Start a new chat and ask: “Which sites are in PagePatrol?”</li>
           </ol>
         </div>
       </section>

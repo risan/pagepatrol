@@ -122,7 +122,7 @@ try {
     jobs: 'SELECT name, environment, every, quiet_until FROM jobs WHERE project_id = ?',
     source_maps: 'SELECT release, asset, bytes, payload FROM source_maps WHERE project_id = ? ORDER BY asset',
   };
-  const fresh = new DatabaseSync(join(data, 'pagepulse.db'), { readOnly: true });
+  const fresh = new DatabaseSync(join(data, 'pagepatrol.db'), { readOnly: true });
 
   for (const [table, sql] of Object.entries(tables)) {
     const [before, after] = [old, fresh].map((database) => database.prepare(sql).all(project).map((row) => ({ ...row })));

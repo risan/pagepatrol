@@ -350,7 +350,7 @@ async fn shows_one_issue_with_its_samples_and_days() {
     // The dashboard shows the fields of a sample in the order of the app.
     assert!(reply.text().contains(r#"{"zebra":1,"ant":2}"#));
 
-    let trend = pagepulse::errors::issues::trend(&answer, 2);
+    let trend = pagepatrol::errors::issues::trend(&answer, 2);
 
     assert_eq!(trend, [json!({ "date": "2026-06-09", "count": 0 }), json!({ "date": "2026-06-10", "count": 1 })]);
     assert_eq!(get(&test, "/issues/999").await, (404, error("not found")));
@@ -560,9 +560,9 @@ async fn a_new_website_gets_its_project_or_the_one_that_is_there() {
             .db
             .write(|tx| {
                 tx.execute("INSERT INTO sites (id, name, domain, created_at) VALUES (?1, ?2, ?1, '')", [id, name])?;
-                pagepulse::errors::project_for_site(tx, id, name, START)?;
+                pagepatrol::errors::project_for_site(tx, id, name, START)?;
                 // Again, as when a removed site comes back.
-                pagepulse::errors::project_for_site(tx, id, name, START)
+                pagepatrol::errors::project_for_site(tx, id, name, START)
             })
             .unwrap();
 

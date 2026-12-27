@@ -4,7 +4,7 @@ One process, one SQLite file, one thread for almost everything.
 
 ```
 website  --/script.js, /api/v1/*-->  traffic  \
-app      --/api/ingest----------->   errors    >  pagepulse.db
+app      --/api/ingest----------->   errors    >  pagepatrol.db
 owner    --/dashboard, /mcp------>   both     /
 ```
 

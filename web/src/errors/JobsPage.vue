@@ -45,7 +45,7 @@ const columns: GridColumn<Job>[] = [
 ];
 const late = computed(() => data.value?.jobs.filter((job) => job.late).length ?? 0);
 
-const example = `import { checkIn } from './vendor/pagepulse/index.js';
+const example = `import { checkIn } from './vendor/pagepatrol/index.js';
 
 // After each good run, with the number of minutes between two runs.
 await checkIn('nightly backup', 24 * 60);`;
@@ -81,7 +81,7 @@ function ago(time: number): string {
     <p v-if="error" class="jobs-error" role="alert">{{ error }}</p>
     <template v-if="data.jobs.length">
       <p class="muted">
-        A job tells Pagepulse after each good run. You get an email when it is late.
+        A job tells PagePatrol after each good run. You get an email when it is late.
         <strong v-if="late" class="count">{{ late }} late now.</strong>
       </p>
       <AnalyticsGrid
@@ -120,7 +120,7 @@ function ago(time: number): string {
     <div v-else class="empty">
       <h2 class="message-title">No jobs yet</h2>
       <p class="message-copy">
-        Pagepulse can email you when a backup, a cron job or another task does not run. Report each good run with the
+        PagePatrol can email you when a backup, a cron job or another task does not run. Report each good run with the
         error client, and the job appears here.
       </p>
       <CodeExample :code="example" language="javascript" label="Example of a job that reports its run" />

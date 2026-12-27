@@ -19,7 +19,7 @@ use crate::import;
 use crate::mail::Mailer;
 use crate::mcp::SERVICE;
 
-const USAGE: &str = "usage: pagepulse <command>
+const USAGE: &str = "usage: pagepatrol <command>
 
   serve               run the server
   set-password        set the owner password; ends every session and disconnects AI assistants
@@ -35,7 +35,7 @@ pub async fn run(args: Vec<String>, mut io: Io, getenv: Getenv) -> Outcome {
     match dispatch(&args, &mut io, &getenv).await {
         Ok(lease) => Outcome { code: 0, lease },
         Err(message) => {
-            let _ = writeln!(io.stderr, "pagepulse: {message}");
+            let _ = writeln!(io.stderr, "pagepatrol: {message}");
 
             Outcome::code(1)
         }
@@ -108,7 +108,7 @@ async fn serve_until_stopped(config: Config, io: &mut Io) -> Result<Lease, Strin
     let shutdown = shutdown_on_signals()?;
     let work = Work::new(TaskTracker::new());
     let router = crate::server::router(app.clone(), &work);
-    let _ = writeln!(io.stderr, "pagepulse listening on {}", app.config.listen);
+    let _ = writeln!(io.stderr, "pagepatrol listening on {}", app.config.listen);
 
     work.tracker().spawn(crate::server::schedule(app, shutdown.clone()));
     serve(work, listener, router, ServerOptions::default(), shutdown).await;

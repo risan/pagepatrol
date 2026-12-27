@@ -28,18 +28,18 @@ export function assistantSetup(assistant: Assistant, endpoint: string): Assistan
     },
     'claude-code': {
       title: 'Command',
-      code: `claude mcp add --transport http --scope user pagepulse ${endpoint}`,
-      steps: ['Run this command in your terminal.', 'In Claude Code, run /mcp and choose pagepulse.'],
+      code: `claude mcp add --transport http --scope user pagepatrol ${endpoint}`,
+      steps: ['Run this command in your terminal.', 'In Claude Code, run /mcp and choose pagepatrol.'],
     },
     codex: {
       title: 'Command',
-      code: `codex mcp add pagepulse --url ${endpoint}`,
-      steps: ['Run this command in your terminal. If Codex does not open the browser, run codex mcp login pagepulse.'],
+      code: `codex mcp add pagepatrol --url ${endpoint}`,
+      steps: ['Run this command in your terminal. If Codex does not open the browser, run codex mcp login pagepatrol.'],
     },
     cursor: {
       title: 'Configuration',
-      code: JSON.stringify({ mcpServers: { pagepulse: { url: endpoint } } }, null, 2),
-      steps: ['Add this to ~/.cursor/mcp.json.', 'In the settings of Cursor, open MCP and connect pagepulse.'],
+      code: JSON.stringify({ mcpServers: { pagepatrol: { url: endpoint } } }, null, 2),
+      steps: ['Add this to ~/.cursor/mcp.json.', 'In the settings of Cursor, open MCP and connect pagepatrol.'],
     },
   };
 

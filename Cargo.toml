@@ -1,5 +1,5 @@
 [package]
-name = "pagepulse"
+name = "pagepatrol"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -8,11 +8,11 @@ license = "MIT"
 publish = false
 
 [lib]
-name = "pagepulse"
+name = "pagepatrol"
 path = "src/lib.rs"
 
 [[bin]]
-name = "pagepulse"
+name = "pagepatrol"
 path = "src/main.rs"
 
 [dependencies]

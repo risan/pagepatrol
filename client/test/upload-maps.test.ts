@@ -26,7 +26,7 @@ function server(...statuses: number[]) {
 const sent = (request: ReturnType<typeof server>) => request.mock.calls.map(([, init]) => JSON.parse(init!.body as string));
 
 beforeEach(() => {
-  dist = mkdtempSync(join(tmpdir(), "pagepulse-maps-"));
+  dist = mkdtempSync(join(tmpdir(), "pagepatrol-maps-"));
 });
 
 afterEach(() => {
@@ -100,7 +100,7 @@ it("refuses a wrong token without showing it, and a build without maps", async (
 });
 
 it("uploads only from a build of main, and deletes the maps in every build", async () => {
-  const main = { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main", WORKERS_CI_COMMIT_SHA: "0123456789", PAGEPULSE_UPLOAD_TOKEN: TOKEN };
+  const main = { WORKERS_CI: "1", WORKERS_CI_BRANCH: "main", WORKERS_CI_COMMIT_SHA: "0123456789", PAGEPATROL_UPLOAD_TOKEN: TOKEN };
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
   vi.spyOn(console, "log").mockImplementation(() => {});

@@ -9,23 +9,33 @@
 
     var site = script.getAttribute('data-site');
     if (!site) {
-      console.warn('cf-analytics: the script tag needs data-site');
+      console.warn('PagePatrol: the script tag needs data-site');
       return;
     }
 
-    var api = new URL(script.src).origin;
+    var origin = new URL(script.src).origin;
     var host = location.hostname;
     var none = function () {
       return Promise.resolve(null);
     };
 
+    // Websites made for PagePulse call it by its old name. While its own script runs on the page too, that name
+    // stays with it, so that its numbers stay right.
+    var api = null;
+    var publish = function (functions) {
+      api = window.pagePatrol = functions;
+      window.cfAnalytics = window.cfAnalytics || api;
+    };
+
     if (/^(localhost|127\.0\.0\.1|\[::1])$|\.local$/.test(host) || navigator.webdriver) {
-      window.cfAnalytics = { pageview: none, like: none, click: none, stats: none, last: none() };
+      publish({ pageview: none, like: none, click: none, stats: none, last: none() });
       return;
     }
 
-    // The site owner can turn counting off in their own browser. Nothing is stored for other readers.
-    var choice = new URLSearchParams(location.search).get('pagepulse');
+    // The site owner can turn counting off in their own browser. Nothing is stored for other readers. The choice is
+    // stored under the name of PagePulse, so one that was made there still counts.
+    var query = new URLSearchParams(location.search);
+    var choice = query.get('pagepatrol') || query.get('pagepulse');
     if (choice !== 'ignore' && choice !== 'count') {
       choice = null;
     }
@@ -39,7 +49,7 @@
     };
 
     var json = function (path, init) {
-      return fetch(api + path, init)
+      return fetch(origin + path, init)
         .then(function (response) {
           return response.ok ? response.json() : null;
         })
@@ -65,7 +75,7 @@
     };
 
     var metaSlug = function () {
-      var meta = document.querySelector('meta[name="cf-analytics:slug"]');
+      var meta = document.querySelector('meta[name="pagepatrol:slug"], meta[name="cf-analytics:slug"]');
       return (meta && meta.getAttribute('content')) || undefined;
     };
 
@@ -119,7 +129,7 @@
 
       try {
         if (navigator.sendBeacon) {
-          return navigator.sendBeacon(api + path, JSON.stringify(payload));
+          return navigator.sendBeacon(origin + path, JSON.stringify(payload));
         }
 
         write(path, payload, true);
@@ -201,10 +211,14 @@
         }
 
         var detail = data ? { slug: slug, views: data.views, likes: data.likes } : null;
-        document.dispatchEvent(new CustomEvent('cf-analytics:pageview', { detail: detail }));
+        document.dispatchEvent(new CustomEvent('pagepatrol:pageview', { detail: detail }));
+        if (window.cfAnalytics === api) {
+          document.dispatchEvent(new CustomEvent('cf-analytics:pageview', { detail: detail }));
+        }
+
         return data;
       });
-      window.cfAnalytics.last = promise;
+      api.last = promise;
       return promise;
     };
 
@@ -223,7 +237,7 @@
 
     // Only after a counted view, so clicks are not sent when the owner ignores their own visits.
     var sendWithView = function (path, body) {
-      return window.cfAnalytics.last.then(function (data) {
+      return api.last.then(function (data) {
         if (data && data.id) {
           body.site = site;
           body.id = data.id;
@@ -236,7 +250,7 @@
       return sendWithView('/api/v1/clicks', { name: name });
     };
 
-    window.cfAnalytics = { pageview: pageview, like: like, click: click, stats: stats, last: none() };
+    publish({ pageview: pageview, like: like, click: click, stats: stats, last: none() });
 
     // Resolves at once, or when a prerendered page is opened.
     var opened = new Promise(function (resolve) {
@@ -258,6 +272,7 @@
         .catch(none)
         .then(function () {
           var url = new URL(location.href);
+          url.searchParams.delete('pagepatrol');
           url.searchParams.delete('pagepulse');
           history.replaceState(history.state, '', url);
         })
@@ -265,7 +280,7 @@
     }
 
     if (script.hasAttribute('data-missing')) {
-      window.cfAnalytics.pageview = window.cfAnalytics.like = window.cfAnalytics.click = none;
+      api.pageview = api.like = api.click = none;
       opened.then(function () {
         if (!ignored()) {
           write('/api/v1/missing', { site: site, path: location.pathname, referrer: referrer || undefined }, true);
@@ -338,10 +353,10 @@
 
     var named = function (event) {
       try {
-        var button = event.target.closest('[data-pagepulse-click]');
+        var button = event.target.closest('[data-pagepatrol-click], [data-pagepulse-click]');
         // The middle mouse button opens links, but does not press buttons.
         if (button && (event.type === 'click' || (event.button === 1 && event.target.closest('a[href]')))) {
-          click(button.getAttribute('data-pagepulse-click'));
+          click(button.getAttribute('data-pagepatrol-click') || button.getAttribute('data-pagepulse-click'));
         }
       } catch {}
     };
@@ -374,6 +389,6 @@
     };
     window.addEventListener('popstate', onNavigate);
 
-    window.cfAnalytics.last = opened.then(pageview).catch(none);
+    api.last = opened.then(pageview).catch(none);
   } catch {}
 })();

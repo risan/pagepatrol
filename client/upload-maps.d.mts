@@ -25,7 +25,7 @@ export function deleteMaps(directory: string): Promise<void>;
 export function buildRelease(env?: Record<string, string | undefined>): string | undefined;
 
 /**
- * For Cloudflare Workers Builds: uploads the source maps in a build of `main` with the secret PAGEPULSE_UPLOAD_TOKEN, and
+ * For Cloudflare Workers Builds: uploads the source maps in a build of `main` with the secret PAGEPATROL_UPLOAD_TOKEN, and
  * deletes them from `directory` in every build.
  */
 export function publishMaps(

@@ -75,9 +75,9 @@ void load();
 <template>
   <header class="topbar">
     <div class="topbar-inner">
-      <RouterLink class="brand" :to="{ name: 'traffic', query: route.query }" aria-label="Pagepulse, traffic">
+      <RouterLink class="brand" :to="{ name: 'traffic', query: route.query }" aria-label="PagePatrol, traffic">
         <img class="brand-mark" src="/pulse.svg" alt="" />
-        <span class="brand-label">Pagepulse</span>
+        <span class="brand-label">PagePatrol</span>
       </RouterLink>
 
       <div v-if="hasPicker" class="site-select-wrap">

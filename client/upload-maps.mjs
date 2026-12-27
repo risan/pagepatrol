@@ -1,4 +1,4 @@
-// Sends source maps from a build to Pagepulse. It needs no packages. The server checks each map.
+// Sends source maps from a build to PagePatrol. It needs no packages. The server checks each map.
 import { readdir, readFile, rm } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -162,7 +162,7 @@ export async function publishMaps(directory, { prefix = "/", env = process.env, 
   if (env.WORKERS_CI === "1" && env.WORKERS_CI_BRANCH === "main") {
     try {
       const release = buildRelease(env);
-      const stored = await uploadMaps(env.PAGEPULSE_UPLOAD_TOKEN ?? "", release, directory, prefix, options);
+      const stored = await uploadMaps(env.PAGEPATROL_UPLOAD_TOKEN ?? "", release, directory, prefix, options);
 
       console.log(`Uploaded ${stored} source maps for release ${release}.`);
     } catch (error) {

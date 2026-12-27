@@ -407,10 +407,10 @@ async fn the_cleanup_finishes_a_project_delete_that_stopped() {
 
 /// The samples as an assistant gets them.
 async fn details(test: &TestApp, project: &Project) -> Vec<Value> {
-    let answer = pagepulse::errors::issues::get(&test.app, issue(test, FP)["id"].as_i64().unwrap()).unwrap();
+    let answer = pagepatrol::errors::issues::get(&test.app, issue(test, FP)["id"].as_i64().unwrap()).unwrap();
     let samples = answer["samples"].as_array().unwrap();
 
-    pagepulse::errors::trace::sample_details(&test.app, project.id, samples).await.unwrap()
+    pagepatrol::errors::trace::sample_details(&test.app, project.id, samples).await.unwrap()
 }
 
 async fn sample(test: &TestApp, project: &Project, release: Value, data: Value) {

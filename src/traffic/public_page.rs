@@ -33,7 +33,7 @@ const PERIODS: [(Period, &str); 3] =
 const COUNTRIES: &str = include_str!("countries.txt");
 const STYLE: &str = include_str!("public_page.css");
 
-/// Only names that Pagepulse knows: any other host can be private, such as a company's own wiki, or spam.
+/// Only names that PagePatrol knows: any other host can be private, such as a company's own wiki, or spam.
 static SOURCE_SQL: LazyLock<String> = LazyLock::new(|| {
     format!(
         "CASE {} WHEN 'internal' THEN NULL WHEN 'direct' THEN '{}' WHEN 'campaign' THEN '{}' ELSE {} END",
@@ -470,7 +470,7 @@ fn page(site: &Site, period: Period, report: &Report) -> Response {
 {body}
 <footer>
 <p>A person counts as one visitor each day. Days are in UTC. Updated {} UTC.</p>
-<p>Each list names up to {MAX_ROWS} rows with at least {MIN_VIEWS} views. The rest is “Other”. Counted without cookies by <a href="https://pagepulse.risanb.com">Pagepulse</a>.</p>
+<p>Each list names up to {MAX_ROWS} rows with at least {MIN_VIEWS} views. The rest is “Other”. Counted without cookies by <a href="https://pagepulse.risanb.com">PagePatrol</a>.</p>
 </footer>"#,
             visitor_stat(&report.totals),
             number(report.totals.views),

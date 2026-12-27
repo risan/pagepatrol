@@ -1,4 +1,4 @@
-use pagepulse::cli;
+use pagepatrol::cli;
 
 // The static musl build links Zig's libc malloc. It keeps freed small blocks on free lists that
 // belong to one slot per CPU it sees, never merges or unmaps them, and a single thread drifts
@@ -36,7 +36,7 @@ fn configure_allocator() {
     };
 
     if thp_disabled != 0 {
-        eprintln!("pagepulse: could not turn off transparent huge pages: {}", std::io::Error::last_os_error());
+        eprintln!("pagepatrol: could not turn off transparent huge pages: {}", std::io::Error::last_os_error());
     }
 }
 

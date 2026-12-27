@@ -40,6 +40,8 @@ beforeEach(() => {
 });
 
 interface FakeOptions {
+  /** What another script put on the page before. */
+  window?: Record<string, unknown>;
   hostname?: string;
   search?: string;
   site?: string | null;
@@ -133,6 +135,7 @@ function runTracker(options: FakeOptions = {}) {
   };
 
   const window: Record<string, unknown> = {
+    ...options.window,
     innerHeight: options.scroll ? options.scroll.view : 0,
     scrollY: options.scroll ? options.scroll.top : 0,
     addEventListener: (type: string, fn: () => void) => {
@@ -202,7 +205,7 @@ function runTracker(options: FakeOptions = {}) {
   };
   new Function(...Object.keys(globals), source)(...Object.values(globals));
 
-  const api = window.cfAnalytics as {
+  const api = window.pagePatrol as {
     pageview: () => Promise<unknown>;
     like: (count?: number, opts?: { slug?: string; keepalive?: boolean }) => Promise<unknown>;
     click: (name: string) => Promise<unknown>;
@@ -252,6 +255,7 @@ describe('tracker behavior', () => {
       },
     });
     expect(tracker.dispatched.map((e) => [e.type, e.detail])).toEqual([
+      ['pagepatrol:pageview', { slug: 'blog/first', views: 1, likes: 0 }],
       ['cf-analytics:pageview', { slug: 'blog/first', views: 1, likes: 0 }],
     ]);
   });
@@ -575,7 +579,7 @@ describe('tracker behavior', () => {
     button,
     stopped: true,
     defaultPrevented: true,
-    target: { closest: (selector: string) => (selector === '[data-pagepulse-click]' ? match : link || null) },
+    target: { closest: (selector: string) => (selector.includes('[data-pagepatrol-click]') ? match : link || null) },
   });
   const signUp = { getAttribute: () => 'Sign up' };
 
@@ -684,7 +688,7 @@ describe('ignoring own visits', () => {
     await runTracker({ stored: { pagepulse: 'ignore' } }).api.last;
     expect(server.events.length).toBe(0);
 
-    const tracker = runTracker({ stored: { pagepulse: 'ignore' }, search: '?pagepulse=count' });
+    const tracker = runTracker({ stored: { pagepulse: 'ignore' }, search: '?pagepatrol=count' });
     expect(await tracker.api.last).toMatchObject({ views: 13 });
     expect(tracker.stored).toEqual({ pagepulse: 'count' });
     expect(tracker.replaced).toEqual(['https://example.com/blog/first/']);
@@ -703,11 +707,11 @@ describe('ignoring own visits', () => {
 
   it('follows a choice made in another tab, also for a page that was opened earlier', async () => {
     const stored: Record<string, string> = {};
-    for (const search of ['', '?pagepulse=count']) {
+    for (const search of ['', '?pagepatrol=count']) {
       delete stored.pagepulse;
       const tab = runTracker({ stored, search });
       expect(await tab.api.last).toMatchObject({ id: expect.any(Number) });
-      runTracker({ stored, search: '?pagepulse=ignore' });
+      runTracker({ stored, search: '?pagepatrol=ignore' });
       await nextTick();
       expect(stored).toEqual({ pagepulse: 'ignore' });
 
@@ -725,7 +729,7 @@ describe('ignoring own visits', () => {
   });
 
   it('leaves any other value of the parameter alone', async () => {
-    for (const search of ['?pagepulse=other', '?pagepulse=IGNORE', '?pagepulse=', '?xpagepulse=ignore']) {
+    for (const search of ['?pagepatrol=other', '?pagepatrol=IGNORE', '?pagepatrol=', '?xpagepatrol=ignore']) {
       const reader = runTracker({ search });
       expect(await reader.api.last, search).toMatchObject({ id: expect.any(Number) });
       expect([reader.stored, reader.replaced], search).toEqual([{}, []]);
@@ -737,7 +741,7 @@ describe('ignoring own visits', () => {
   });
 
   it('does not count this page when the choice cannot be stored or the address cannot change', async () => {
-    const search = '?pagepulse=ignore';
+    const search = '?pagepatrol=ignore';
     const blocked = runTracker({ search, stored: null });
     expect(await blocked.api.last).toMatchObject({ id: null });
     expect(blocked.replaced).toHaveLength(1);
@@ -750,7 +754,7 @@ describe('ignoring own visits', () => {
 
   it('uses the choice from the moment a prerendered page is opened, and stores none before', async () => {
     const stored: Record<string, string> = { pagepulse: 'ignore' };
-    const counting = runTracker({ search: '?pagepulse=count', prerendering: true, stored });
+    const counting = runTracker({ search: '?pagepatrol=count', prerendering: true, stored });
     await nextTick();
     expect(stored).toEqual({ pagepulse: 'ignore' });
     expect(counting.requests).toEqual([]);
@@ -768,6 +772,47 @@ describe('ignoring own visits', () => {
     }
 
     expect(server.events.length).toBe(1);
+  });
+});
+
+describe('websites made for PagePulse', () => {
+  it('answers to the old name', () => {
+    const tracker = runTracker();
+    expect(tracker.window.cfAnalytics).toBe(tracker.api);
+  });
+
+  it('leaves the old name and the old event to the script of PagePulse on the same page', async () => {
+    const pagePulse = { last: Promise.resolve({ id: 999 }) };
+    const tracker = runTracker({ window: { cfAnalytics: pagePulse } });
+    const { id } = (await tracker.api.last) as { id: number };
+    tracker.api.click('Share');
+    await nextTick();
+    expect(tracker.window.cfAnalytics).toBe(pagePulse);
+    expect(tracker.dispatched.map((event) => event.type)).toEqual(['pagepatrol:pageview']);
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id, name: 'Share' });
+  });
+
+  it('keeps its own view when the script of PagePulse starts later', async () => {
+    const tracker = runTracker();
+    const { id } = (await tracker.api.last) as { id: number };
+    tracker.window.cfAnalytics = { last: Promise.resolve({ id: 999 }) };
+    tracker.api.click('Share');
+    await nextTick();
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id, name: 'Share' });
+  });
+
+  it('understands the old attribute and the old address parameter', async () => {
+    const tracker = runTracker();
+    await tracker.api.last;
+    const button = { getAttribute: (name: string) => (name === 'data-pagepulse-click' ? 'Buy' : null) };
+    const closest = (selector: string) => (selector.includes('[data-pagepulse-click]') ? button : null);
+    tracker.fire('document:click', { type: 'click', button: 0, target: { closest } });
+    await nextTick();
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ name: 'Buy' });
+
+    const owner = runTracker({ search: '?pagepulse=ignore' });
+    expect(await owner.api.last).toMatchObject({ id: null });
+    expect([owner.stored, owner.location.search]).toEqual([{ pagepulse: 'ignore' }, '']);
   });
 });
 

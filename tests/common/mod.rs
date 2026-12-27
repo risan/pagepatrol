@@ -10,11 +10,11 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
 use mcp_starter::work::Work;
-use pagepulse::app::{App, Shared};
-use pagepulse::auth::{Auth, open_store};
-use pagepulse::config::Config;
-use pagepulse::db::Db;
-use pagepulse::mail::{Email, Mailer};
+use pagepatrol::app::{App, Shared};
+use pagepatrol::auth::{Auth, open_store};
+use pagepatrol::config::Config;
+use pagepatrol::db::Db;
+use pagepatrol::mail::{Email, Mailer};
 use serde_json::Value;
 use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
@@ -69,7 +69,7 @@ impl TestApp {
         // The login store refuses a folder that others may write to.
         let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
         let mut config = Config::load(&|name| match name {
-            "PAGEPULSE_PUBLIC_URL" => format!("https://{HOST}"),
+            "PAGEPATROL_PUBLIC_URL" => format!("https://{HOST}"),
             _ => String::new(),
         })
         .unwrap();
@@ -96,7 +96,7 @@ impl TestApp {
         });
 
         TestApp {
-            router: pagepulse::server::router(app.clone(), &Work::new(TaskTracker::new())),
+            router: pagepatrol::server::router(app.clone(), &Work::new(TaskTracker::new())),
             app,
             clock,
             session: None,

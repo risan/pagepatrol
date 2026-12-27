@@ -427,7 +427,7 @@ async fn a_full_project_sends_one_email_a_day() {
     assert_eq!(email.subject, "web has used 90% of its daily items (and 1 more problem)");
     assert_eq!(
         email.text,
-        "web has used 90% of its daily items\n  At its limit of 100 items, Pagepulse refuses its errors until 11 Jun, 00:00.\n  https://stats.example.com/dashboard/sites\n\n\
+        "web has used 90% of its daily items\n  At its limit of 100 items, PagePatrol refuses its errors until 11 Jun, 00:00.\n  https://stats.example.com/dashboard/sites\n\n\
          web lost 10 new errors\n  It reached its limit of 1 new issue for one day. This was before 11 Jun, 00:00.\n  https://stats.example.com/dashboard/sites\n"
     );
     test.advance(5 * MINUTE);
@@ -466,5 +466,5 @@ async fn a_full_storage_sends_one_email_also_after_a_failed_one() {
     test.advance(5 * MINUTE);
     tick(&test).await;
     tick(&test).await;
-    assert_eq!(subjects(&test), ["Pagepulse saves no new errors: its storage is full"]);
+    assert_eq!(subjects(&test), ["PagePatrol saves no new errors: its storage is full"]);
 }
