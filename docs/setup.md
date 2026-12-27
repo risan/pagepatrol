@@ -81,7 +81,7 @@ Every day at 03:00 UTC a copy of the database goes to `/var/lib/pagepulse/backup
 another machine, or back up the whole container. For a copy right now:
 
 ```sh
-su -s /bin/sh pagepulse -c '. /etc/conf.d/pagepulse; pagepulse backup /var/lib/pagepulse/now.db'
+su -s /bin/sh pagepulse -c '. /etc/conf.d/pagepulse; /usr/local/bin/pagepulse backup /var/lib/pagepulse/now.db'
 ```
 
 To restore: stop the service, move `pagepulse.db`, `pagepulse.db-wal` and `pagepulse.db-shm` away, put the copy in
@@ -103,7 +103,7 @@ chmod 0600 old-*.db
 rc-service pagepulse stop
 
 for file in old-pagepulse.db old-ooops.db; do
-  su -s /bin/sh pagepulse -c ". /etc/conf.d/pagepulse; pagepulse import /var/lib/pagepulse/$file"
+  su -s /bin/sh pagepulse -c ". /etc/conf.d/pagepulse; /usr/local/bin/pagepulse import /var/lib/pagepulse/$file"
 done
 
 rc-service pagepulse start
