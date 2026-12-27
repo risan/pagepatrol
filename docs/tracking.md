@@ -35,6 +35,9 @@ and the repository.
 The old names still work: `cfAnalytics`, the event `cf-analytics:pageview`, `data-pagepulse-click`,
 `?pagepulse=ignore`, and `<meta name="cf-analytics:slug">`. You only change the host name in your script tag.
 
+To run both scripts on one page for a while, add `data-legacy="false"` to the tag of PagePatrol. Then `cfAnalytics` and
+the old event stay with PagePulse, and your page keeps showing its counts.
+
 ## Button clicks
 
 Give a name to each button or link that matters to you. Add the attribute `data-pagepatrol-click`:
