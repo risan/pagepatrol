@@ -32,9 +32,9 @@ init({
 }
 
 export const buildCode = `export VITE_RELEASE=$(git rev-parse --short=7 HEAD)
-npm run build && node upload-maps.mjs
-find dist -name '*.map' -delete -o -name '*.map.*' -delete`;
+npm run build && node upload-maps.mjs`;
 
-export const uploadMapsCode = `import { uploadMaps } from './src/vendor/pagepulse/upload-maps.mjs';
+export const uploadMapsCode = `import { deleteMaps, uploadMaps } from './src/vendor/pagepulse/upload-maps.mjs';
 
-await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, process.env.VITE_RELEASE, 'dist');`;
+await uploadMaps(process.env.PAGEPULSE_UPLOAD_TOKEN, process.env.VITE_RELEASE, 'dist');
+await deleteMaps('dist');`;

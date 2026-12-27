@@ -202,7 +202,7 @@ function trackErrors(): Promise<void> {
             Create token
           </button>
         </div>
-        <CopyExample title="Build, upload, delete" :code="buildCode" />
+        <CopyExample title="Production build" :code="buildCode" />
         <CopyExample title="upload-maps.mjs" language="javascript" :code="uploadMapsCode" />
         <p class="muted">
           In Cloudflare Workers Builds, call <code>await publishMaps('dist')</code> in upload-maps.mjs instead. It
