@@ -49,7 +49,7 @@ pub fn router(app: Shared, work: &Arc<Work>) -> Router {
         // Checks its upload token before it reads the body.
         .merge(errors::upload_routes(app.clone(), MAP_BODY))
         .nest("/dashboard/api", api)
-        .route("/dashboard", get(|| async { assets::dashboard("/dashboard/index.html") }))
+        .route("/dashboard", get(|| async { assets::dashboard("/dashboard") }))
         .route("/dashboard/{*path}", any(|request: Request| async move { assets::dashboard(request.uri().path()) }))
         .layer(from_fn(private_api))
         .with_state(app.clone());

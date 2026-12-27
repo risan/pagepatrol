@@ -12,6 +12,11 @@ function onLike() {
   return cfAnalytics.like(1);
 }`;
 
+export function exportClientCode(): string {
+  return `cd client && npm ci
+npm run export -- ${window.location.origin} /path/to/app/src/vendor/pagepulse`;
+}
+
 export function errorClientCode(publicKey: string): string {
   return `import { init } from './vendor/pagepulse/index.js';
 

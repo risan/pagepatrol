@@ -412,6 +412,12 @@ async fn the_owner_adds_changes_and_removes_sites() {
     assert_eq!(added.json(), json!({ "site": site }));
     assert_eq!(test.get(path).await.json()["sites"][1], site);
 
+    // The website can send its errors at once.
+    let projects = test.get("/dashboard/api/errors/projects").await.json();
+    let project = projects["projects"].as_array().unwrap().iter().find(|project| project["site_id"] == "new.com");
+
+    assert_has(project.unwrap(), json!({ "name": "new.com", "address": "new.com" }));
+
     for (body, status, error) in [
         (json!({ "domain": "new.com" }), 409, "new.com is already added"),
         (json!({ "domain": "not a domain" }), 400, "Enter a domain like example.com"),
