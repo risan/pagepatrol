@@ -11,5 +11,6 @@ pub mod errors;
 pub mod http;
 pub mod limits;
 pub mod mail;
+pub mod mcp;
 pub mod server;
 pub mod traffic;

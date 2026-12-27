@@ -9,12 +9,14 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
 use http_body_util::BodyExt;
+use mcp_starter::work::Work;
 use pagepulse::app::{App, Shared};
 use pagepulse::auth::{Auth, open_store};
 use pagepulse::config::Config;
 use pagepulse::db::Db;
 use pagepulse::mail::{Email, Mailer};
 use serde_json::Value;
+use tokio_util::task::TaskTracker;
 use tower::ServiceExt;
 
 pub const PASSWORD: &str = "correct horse battery";
@@ -94,7 +96,13 @@ impl TestApp {
             config,
         });
 
-        TestApp { router: pagepulse::server::router(app.clone()), app, clock, session: None, _dir: dir }
+        TestApp {
+            router: pagepulse::server::router(app.clone(), &Work::new(TaskTracker::new())),
+            app,
+            clock,
+            session: None,
+            _dir: dir,
+        }
     }
 
     pub fn advance(&self, ms: i64) {

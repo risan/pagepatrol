@@ -42,6 +42,7 @@ flate2 = "1.1.11"
 [dev-dependencies]
 flate2 = "1.1.11"
 http-body-util = "0.1.5"
+mcp-starter = { version = "0.1.5", features = ["test-support"] }
 tempfile = "3.27.0"
 
 [profile.release]

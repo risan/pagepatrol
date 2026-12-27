@@ -13,9 +13,10 @@ use tokio_util::task::TaskTracker;
 
 use crate::app::{App, system_clock};
 use crate::auth::{Auth, open_store};
-use crate::config::{Config, DEFAULT_DATA_DIR, DEFAULT_LISTEN};
+use crate::config::Config;
 use crate::db::Db;
 use crate::mail::Mailer;
+use crate::mcp::SERVICE;
 
 const USAGE: &str = "usage: pagepulse <command>
 
@@ -27,18 +28,6 @@ const USAGE: &str = "usage: pagepulse <command>
 
 Settings are environment variables: see docs/setup.md.
 ";
-
-pub static SERVICE: mcp_starter::ServiceInfo = mcp_starter::ServiceInfo {
-    command: "pagepulse",
-    display_name: "Pagepulse",
-    env_prefix: "PAGEPULSE_",
-    default_listen: DEFAULT_LISTEN,
-    default_data_dir: DEFAULT_DATA_DIR,
-    default_tz: "UTC",
-    scope: "pagepulse",
-    favicon: &[],
-    home_page: "",
-};
 
 pub async fn run(args: Vec<String>, mut io: Io, getenv: Getenv) -> Outcome {
     match dispatch(&args, &mut io, &getenv).await {
@@ -116,7 +105,7 @@ async fn serve_until_stopped(config: Config, io: &mut Io) -> Result<Lease, Strin
         .map_err(|error| format!("listen on {}: {error}", app.config.listen))?;
     let shutdown = shutdown_on_signals()?;
     let work = Work::new(TaskTracker::new());
-    let router = crate::server::router(app.clone());
+    let router = crate::server::router(app.clone(), &work);
     let _ = writeln!(io.stderr, "pagepulse listening on {}", app.config.listen);
 
     work.tracker().spawn(crate::server::schedule(app, shutdown.clone()));
