@@ -2,6 +2,9 @@
 
 mod agent;
 mod collect;
+mod email_content;
+mod email_dates;
+mod emails;
 mod filters;
 mod insights;
 mod public_page;
@@ -139,7 +142,9 @@ pub fn admin_routes() -> Router<Shared> {
 }
 
 /// The weekly email and the emails about much more traffic than usual, when they are due.
-pub async fn hourly(_app: &Shared) {}
+pub async fn hourly(app: &Shared) {
+    emails::send_due(app).await;
+}
 
 /// Deletes the salts of earlier days, so nobody can link their visitor hashes to a person any more. The first view of
 /// a day does that too, but a day can be without views.
