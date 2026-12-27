@@ -15,8 +15,7 @@ const NEW = 'http://127.0.0.1:8899';
 const BINARY = process.env.PAGEPULSE_BINARY ?? 'target/debug/pagepulse';
 const PASSWORD = 'parity-parity';
 const SITE = 'example.com';
-/** Different by nature: the moment of the answer, and how old and new spell a second within it. */
-const IGNORED = new Set(['generated_at']);
+const TIME = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
 
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(OLD)) {
   throw new Error('the old app must run on this machine');
@@ -45,11 +44,14 @@ function differences(a, b, path = '', found = []) {
     if (Math.abs(a - b) > 1e-9 * Math.max(1, Math.abs(a))) {
       found.push(`${path}: ${a} became ${b}`);
     }
+  } else if (TIME.test(a) && TIME.test(b)) {
+    // Both answer at almost the same moment.
+    if (Math.abs(Date.parse(a) - Date.parse(b)) > 5000) {
+      found.push(`${path}: ${a} became ${b}`);
+    }
   } else if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
     for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      if (!IGNORED.has(key)) {
-        differences(a[key], b[key], `${path}.${key}`, found);
-      }
+      differences(a[key], b[key], `${path}.${key}`, found);
     }
   } else if (a !== b) {
     found.push(`${path}: ${JSON.stringify(a)?.slice(0, 120)} became ${JSON.stringify(b)?.slice(0, 120)}`);
@@ -59,7 +61,9 @@ function differences(a, b, path = '', found = []) {
 }
 
 const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-const report = (query) => ({ path: `/dashboard/api/breakdown?${query}` });
+/** Another time zone in each run, because the old app keeps its answers for up to ten minutes. */
+const ZONE = Math.floor(Math.random() * 1400) - 700;
+const report = (query) => ({ path: `/dashboard/api/breakdown?${query}&tz=${ZONE}` });
 const post = (path, body, headers = {}) => ({ path, method: 'POST', body, headers });
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const PHONE =
@@ -103,24 +107,24 @@ const reads = [
   { path: '/dashboard/api/pages?site=example.com&q=' },
   { path: '/dashboard/api/unknown' },
   ...['24h', '7d', '30d', '90d', '12mo', 'all'].flatMap((period) => [
-    report(`site=example.com&period=${period}&tz=0`),
-    report(`site=all&period=${period}&tz=420`),
+    report(`site=example.com&period=${period}`),
+    report(`site=all&period=${period}`),
   ]),
-  report('site=example.com&period=7d&tz=-480&back=2'),
-  report(`site=example.com&period=custom&from=${day(40)}&to=${day(12)}&tz=330`),
-  report(`site=example.com&period=custom&from=${day(3)}&to=${day(3)}&tz=0`),
-  report('site=example.com&period=30d&tz=0&page=how-dns-works'),
-  report('site=example.com&period=30d&tz=0&page=/posts/how-dns-works/'),
-  report('site=example.com&period=90d&tz=0&channel=search'),
-  report('site=example.com&period=90d&tz=0&referrer=Google&device=mobile'),
-  report('site=example.com&period=90d&tz=0&country=DE&excludeBrowser=Chrome'),
-  report('site=example.com&period=90d&tz=0&city=DE:Berlin'),
-  report('site=example.com&period=90d&tz=0&utm_source=newsletter&utm_medium=email'),
-  report('site=example.com&period=90d&tz=0&excludeChannel=direct&excludeReferrer=search:Google'),
-  report('site=example.com&period=90d&tz=0&excludePage=how-dns-works&os=iOS'),
-  report('site=example.com&period=30d&tz=0&quality=channels'),
-  report('site=example.com&period=30d&tz=0&quality=referrers'),
-  report('site=example.com&period=90d&tz=0&quality=campaigns'),
+  report('site=example.com&period=7d&back=2'),
+  report(`site=example.com&period=custom&from=${day(40)}&to=${day(12)}`),
+  report(`site=example.com&period=custom&from=${day(3)}&to=${day(3)}`),
+  report('site=example.com&period=30d&page=how-dns-works'),
+  report('site=example.com&period=30d&page=/posts/how-dns-works/'),
+  report('site=example.com&period=90d&channel=search'),
+  report('site=example.com&period=90d&referrer=Google&device=mobile'),
+  report('site=example.com&period=90d&country=DE&excludeBrowser=Chrome'),
+  report('site=example.com&period=90d&city=DE:Berlin'),
+  report('site=example.com&period=90d&utm_source=newsletter&utm_medium=email'),
+  report('site=example.com&period=90d&excludeChannel=direct&excludeReferrer=search:Google'),
+  report('site=example.com&period=90d&excludePage=how-dns-works&os=iOS'),
+  report('site=example.com&period=30d&quality=channels'),
+  report('site=example.com&period=30d&quality=referrers'),
+  report('site=example.com&period=90d&quality=campaigns'),
   report('site=example.com&period=nope'),
   report('site=nobody&period=7d'),
   report('site=example.com&period=custom&from=2026-02-31&to=2026-03-01'),
@@ -189,9 +193,22 @@ try {
     };
   };
 
+  /** The local Cloudflare simulation gives each new event the place of this computer. Here no header names one. */
+  const copyPlaces = () => {
+    const from = new DatabaseSync(FILE, { readOnly: true });
+    const to = new DatabaseSync(join(data, 'pagepulse.db'));
+    const place = from.prepare("SELECT country, city FROM events WHERE type = 'view' ORDER BY id DESC LIMIT 1").get();
+    to.prepare("UPDATE events SET country = ?, city = ? WHERE country IS NULL AND type != 'missing'").run(place.country, place.city);
+    from.close();
+    to.close();
+  };
   let wrong = 0;
 
-  for (const request of [...writes, ...reads]) {
+  for (const [index, request] of [...writes, ...reads].entries()) {
+    if (index === writes.length) {
+      copyPlaces();
+    }
+
     const [before, after] = await Promise.all([ask(OLD, request), ask(NEW, request)]);
     const found = differences(before, after);
 

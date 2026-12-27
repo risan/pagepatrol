@@ -37,11 +37,18 @@ pub fn run(database: &Path, file: &Path) -> Result<Vec<(&'static str, usize)>, S
     let mut connection = Connection::open(database).map_err(|error| error.to_string())?;
 
     connection.execute("ATTACH ?1 AS old", [file.to_string_lossy()]).map_err(|error| error.to_string())?;
-    copy(&mut connection).map_err(|error| match error {
+
+    let added = copy(&mut connection).map_err(|error| match error {
         // The IDs of both sides are numbers from 1, so they cannot be mixed.
         Error::Taken(table) => format!("{table} has other data already: import into an empty database"),
         Error::Sql(error) => format!("nothing was imported: {error}"),
-    })
+    })?;
+
+    if added.is_empty() {
+        return Err(format!("{} has no data of PagePulse or Ooops!", file.display()));
+    }
+
+    Ok(added)
 }
 
 enum Error {
@@ -150,6 +157,16 @@ mod tests {
             .unwrap();
 
         assert_eq!(linked, "1=blog.example,2=-");
+    }
+
+    #[test]
+    fn a_file_of_another_program_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let file = dir.path().join("other.db");
+
+        Connection::open(&file).unwrap().execute_batch("CREATE TABLE things (id INTEGER)").unwrap();
+        assert!(run(db.path(), &file).is_err());
     }
 
     #[test]
