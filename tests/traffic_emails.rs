@@ -1,0 +1,302 @@
+//! The weekly email and the emails about much more traffic than usual.
+
+mod common;
+mod traffic_seed;
+
+use std::sync::atomic::Ordering;
+
+use common::TestApp;
+use pagepulse::config::Config;
+use pagepulse::mail::{Email, Mailer};
+use serde_json::{Value, json};
+use traffic_seed::*;
+
+/// Monday, 08:00 in Berlin.
+const MONDAY: &str = "2026-06-15T06:00:00Z";
+
+/// A server in Berlin with the site `example.com`.
+async fn berlin(change: impl FnOnce(&mut Config)) -> TestApp {
+    let test = TestApp::with(|config| {
+        config.time_zone = jiff::tz::TimeZone::get("Europe/Berlin").unwrap();
+        config.time_zone_name = "Europe/Berlin".to_string();
+        change(config);
+    })
+    .await;
+
+    add_site(&test.app, "example.com", "Example");
+    test.set_now(millis(MONDAY));
+
+    test
+}
+
+async fn hourly(test: &TestApp) -> Vec<Email> {
+    pagepulse::traffic::hourly(&test.app).await;
+
+    test.emails()
+}
+
+fn fail(test: &TestApp, value: bool) {
+    match &test.app.mailer {
+        Mailer::Fake { fail, .. } => fail.store(value, Ordering::SeqCst),
+        _ => unreachable!("the test mailer is a fake"),
+    }
+}
+
+fn views(count: usize, change: Value) -> Vec<Value> {
+    (0..count)
+        .map(|index| {
+            let mut row = change.clone();
+
+            row["hash"] = json!(format!("v{index}"));
+
+            row
+        })
+        .collect()
+}
+
+/// The weekly email of this week is done, so a test gets only the spikes.
+fn skip_weekly(test: &TestApp) {
+    run(&test.app, "INSERT INTO notifications (site, kind, sent_period) VALUES ('', 'weekly', '2999-01-01')");
+}
+
+#[tokio::test]
+async fn the_weekly_email_compares_two_local_weeks() {
+    let test = berlin(|_| {}).await;
+
+    add_site(&test.app, "quiet.com", "Quiet <1>");
+    seed(
+        &test.app,
+        &[
+            // The week starts on Sunday at 22:00 UTC.
+            views(
+                1200,
+                json!({ "at": "2026-06-07 22:00:00", "slug": "index", "path": "/", "referrer": "t.co", "group": "social" }),
+            ),
+            views(34, json!({ "at": "2026-06-14 21:59:59", "slug": "a", "path": "/a&b/" })),
+            views(1000, json!({ "at": "2026-06-07 21:59:59" })),
+            views(5, json!({ "at": "2026-06-14 22:00:00" })),
+            vec![json!({ "at": "2026-06-10 10:00:00", "type": "like", "value": 3 })],
+        ]
+        .concat(),
+    );
+
+    // Until 08:00, only the week before is due.
+    test.advance(-1000);
+    assert_eq!(hourly(&test).await[0].subject, "Weekly report: 1,000 views, Jun 1 – Jun 7");
+    test.advance(1000);
+
+    let emails = hourly(&test).await;
+
+    assert_eq!(emails.len(), 1);
+
+    let Email { subject, text, html } = &emails[0];
+
+    assert_eq!(subject, "Weekly report: 1,234 views, Jun 8 – Jun 14");
+    assert_eq!(
+        text,
+        "Example
+1,234 page views (+23%)
+1,200 visitors (+20%)
+3 likes (0 the week before)
+
+Page views per day: Mon 1,200, Tue 0, Wed 0, Thu 0, Fri 0, Sat 0, Sun 34
+
+Top pages:
+- Home page: 1,200
+- /a&b/: 34
+
+Top sources:
+- X: 1,200
+- Direct: 34
+
+Dashboard: https://stats.example.com/dashboard?site=example.com&period=custom&from=2026-06-08&to=2026-06-14
+
+Quiet <1>
+No page views or likes, as in the week before.
+
+Dashboard: https://stats.example.com/dashboard?site=quiet.com&period=custom&from=2026-06-08&to=2026-06-14
+
+Jun 8 – Jun 14 (Europe/Berlin time), compared with the week before. Sent by Pagepulse."
+    );
+    assert!(html.contains(r#"<a href="https://example.com/a&amp;b/" "#));
+    assert!(html.contains("<b>No views or likes, as in the week before:</b>") && html.contains("Quiet &lt;1&gt;</a>"));
+
+    // Once a week.
+    test.advance(HOUR);
+    assert_eq!(hourly(&test).await, []);
+    test.advance(7 * DAY - HOUR);
+    assert_eq!(hourly(&test).await[0].subject, "Weekly report: 5 views, Jun 15 – Jun 21");
+}
+
+#[tokio::test]
+async fn a_failed_email_is_tried_again_an_hour_later() {
+    let test = berlin(|_| {}).await;
+
+    fail(&test, true);
+    assert_eq!(hourly(&test).await, []);
+    test.advance(HOUR);
+    fail(&test, false);
+    assert_eq!(hourly(&test).await.len(), 1);
+    assert_eq!(hourly(&test).await, []);
+}
+
+#[tokio::test]
+async fn nothing_is_sent_or_saved_without_a_site_or_a_mail_server() {
+    let test = berlin(|_| {}).await;
+
+    run(&test.app, "UPDATE sites SET removed_at = '2026-01-01 00:00:00'");
+    assert_eq!(hourly(&test).await, []);
+    assert_eq!(test.sql("SELECT COUNT(*) FROM notifications"), 0);
+
+    // The week is still open when the first site comes.
+    run(&test.app, "UPDATE sites SET removed_at = NULL");
+    assert_eq!(hourly(&test).await.len(), 1);
+}
+
+#[tokio::test]
+async fn without_a_public_address_the_emails_have_no_dashboard_links() {
+    let test = berlin(|config| config.public_url = String::new()).await;
+    let email = &hourly(&test).await[0];
+
+    assert!(!email.text.contains("dashboard") && !email.html.contains("Open dashboard"));
+}
+
+#[tokio::test]
+async fn names_from_visitors_cannot_change_the_email() {
+    let test = berlin(|_| {}).await;
+    let long = format!("/{}/the-end/", "x".repeat(200));
+    let campaign =
+        |referrer: &str, group: &str| json!({ "at": "2026-06-10 10:00:00", "referrer": referrer, "group": group });
+
+    seed(
+        &test.app,
+        &[
+            json!({ "at": "2026-06-10 10:00:00", "slug": "a", "path": "@evil.example/a.b", "hash": null }),
+            json!({ "at": "2026-06-10 10:00:00", "slug": "b", "path": long, "hash": null }),
+            campaign("reddit.com", "social"),
+            campaign("Reddit", "campaign"),
+            campaign("news\r\n\r\nletter", "campaign"),
+        ],
+    );
+
+    let Email { text, html, .. } = &hourly(&test).await[0];
+
+    for line in [
+        "- @evil.example/a.b: 1".to_string(),
+        format!("- /{}…{}/the-end/: 1", "x".repeat(49), "x".repeat(40)),
+        "- Reddit (Social): 1".to_string(),
+        "- Reddit (Campaigns): 1".to_string(),
+        "- news letter: 1".to_string(),
+        "At least 1 visitor".to_string(),
+    ] {
+        assert!(text.lines().any(|own| own == line), "{line}\n{text}");
+    }
+
+    assert!(
+        html.contains("@evil&zwnj;.&zwnj;example/a&zwnj;.&zwnj;b") && !html.contains(r#"href="https://example.com@"#)
+    );
+}
+
+#[tokio::test]
+async fn an_email_with_many_sites_stays_small_enough_for_gmail() {
+    let test = berlin(|_| {}).await;
+
+    for index in 0..60 {
+        add_site(&test.app, &format!("site-{index}.com"), &format!("Site {index}"));
+
+        for page in 0..5 {
+            let path = format!("/{page}{}", "&".repeat(90));
+
+            seed(
+                &test.app,
+                &[
+                    json!({ "site": format!("site-{index}.com"), "at": "2026-06-10 10:00:00", "slug": page.to_string(), "path": path }),
+                ],
+            );
+        }
+    }
+
+    let html = &hourly(&test).await[0].html;
+
+    assert!(html.len() < 100_000, "{}", html.len());
+    assert!(html.contains("<b>More sites</b>"));
+
+    for index in 0..60 {
+        assert!(html.contains(&format!("Site {index}</")), "{index}");
+    }
+}
+
+#[tokio::test]
+async fn a_spike_is_three_times_the_usual_day() {
+    let test = berlin(|_| {}).await;
+
+    skip_weekly(&test);
+
+    // A usual day has 20 views since the first view 20 days ago.
+    for day in 1..=20 {
+        seed(&test.app, &views(20, json!({ "ago": day * DAY + HOUR })));
+    }
+
+    seed(
+        &test.app,
+        &views(59, json!({ "ago": 90 * MINUTE, "slug": "hit", "referrer": "news.ycombinator.com", "group": "social" })),
+    );
+    assert_eq!(hourly(&test).await, []);
+    seed(&test.app, &views(1, json!({ "ago": 30 * MINUTE, "slug": "hit" })));
+
+    let emails = hourly(&test).await;
+
+    assert_eq!(emails.len(), 1);
+
+    let Email { subject, text, html } = &emails[0];
+
+    assert_eq!(subject, "example.com: 60 views in 24 hours");
+    assert_eq!(
+        text,
+        "Example
+60 page views in 24 hours. A usual day has 20.
+The busiest hour started at 06:00, with 59 page views.
+
+Top pages:
+- /hit/: 60
+
+Top sources:
+- Hacker News: 59
+- Direct: 1
+
+Dashboard: https://stats.example.com/dashboard?site=example.com&period=24h
+
+Counted until Jun 15, 08:00 (Europe/Berlin time). You get at most one such email per site in 48 hours. Sent by Pagepulse."
+    );
+    assert!(html.contains(r#"title="06:00: 59""#));
+
+    // Not again for 48 hours, also when it goes on.
+    test.advance(48 * HOUR - 1000);
+    seed(&test.app, &views(200, json!({})));
+    test.advance(999);
+    assert_eq!(hourly(&test).await, []);
+    test.advance(1);
+    assert_eq!(hourly(&test).await[0].subject, "example.com: 200 views in 24 hours");
+}
+
+#[tokio::test]
+async fn a_spike_needs_50_views_and_a_site_of_14_days() {
+    let test = berlin(|_| {}).await;
+
+    skip_weekly(&test);
+    seed(&test.app, &views(60, json!({ "ago": HOUR })));
+    seed(&test.app, &[json!({ "ago": 14 * DAY - 1000 })]);
+    assert_eq!(hourly(&test).await, []);
+
+    // Days without views count as 0.
+    seed(&test.app, &[json!({ "ago": 14 * DAY })]);
+    fail(&test, true);
+    assert_eq!(hourly(&test).await, []);
+    fail(&test, false);
+    assert_eq!(hourly(&test).await.len(), 1);
+
+    add_site(&test.app, "small.com", "Small");
+    seed(&test.app, &views(49, json!({ "site": "small.com", "ago": HOUR })));
+    seed(&test.app, &[json!({ "site": "small.com", "ago": 20 * DAY })]);
+    assert_eq!(hourly(&test).await, []);
+}

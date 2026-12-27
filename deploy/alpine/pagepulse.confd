@@ -1,0 +1,33 @@
+# /etc/conf.d/pagepulse
+# OpenRC sources this file before starting the service; the exports reach pagepulse.
+
+# The public https origin: no path, no trailing slash. Emails link to it, and AI assistants need it.
+# Without it the server works, but /mcp is off.
+#export PAGEPULSE_PUBLIC_URL="https://stats.example.com"
+
+# cloudflared or a reverse proxy connects to this address, so keep it on loopback: the server trusts
+# the visitor address in their headers.
+export PAGEPULSE_LISTEN="127.0.0.1:8083"
+
+# Holds the database, the password hash and the backups. Owned by pagepulse, mode 0700.
+export PAGEPULSE_DATA_DIR="/var/lib/pagepulse"
+
+# The days in emails.
+export PAGEPULSE_TZ="Asia/Jakarta"
+
+# Above this size, errors are only counted. Page views are always kept. Two backups need the same space again.
+export PAGEPULSE_MAX_DB_MB="400"
+
+# Emails, off without a host. The password is in a file of its own (owner pagepulse, mode 0600).
+#export PAGEPULSE_SMTP_HOST="smtp.example.com"
+#export PAGEPULSE_SMTP_USER="user"
+#export PAGEPULSE_SMTP_PASSWORD_FILE="/var/lib/pagepulse/smtp-password"
+#export PAGEPULSE_MAIL_FROM="stats@example.com"
+#export PAGEPULSE_MAIL_TO="you@example.com"
+
+# Memory cap of this service (cgroup v2), so a fault here cannot squeeze the other services.
+# It counts the database pages that the kernel caches too, and drops those first.
+rc_cgroup_settings="
+memory.high 24M
+memory.max 32M
+"

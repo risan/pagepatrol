@@ -1,5 +1,6 @@
 //! The router, and the loop of the scheduled work.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
@@ -9,44 +10,58 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Redirect, Response};
 use axum::routing::{any, get, post};
 use mcp_starter::server::buffer_body;
+use mcp_starter::work::Work;
 use tokio_util::sync::CancellationToken;
 
 use crate::app::Shared;
-use crate::{assets, auth, errors, http, traffic};
+use crate::{assets, auth, backup, errors, http, mcp, traffic};
 
 /// Hard caps on what is read into memory. The handlers check their own, lower limits and answer those politely.
 const PUBLIC_BODY: usize = 128 << 10;
 const MAP_BODY: usize = 2 << 20;
 
-/// Everything but the MCP server.
-pub fn router(app: Shared) -> Router {
-    let api = Router::new()
+/// Below `/dashboard/api`, without the login check.
+fn owner_api() -> Router<Shared> {
+    Router::new()
         .route("/me", get(auth::me))
         .merge(traffic::admin_routes())
         .nest("/errors", errors::admin_routes())
         // A route and not a fallback: the page's own `/dashboard/{*path}` would win from a fallback.
         .route("/{*path}", any(|| async { http::error(StatusCode::NOT_FOUND, "Not found") }))
+}
+
+pub fn router(app: Shared, work: &Arc<Work>) -> Router {
+    let api = owner_api()
         // Inside the login check, so nobody without a session makes the server read a large body.
         .layer(from_fn_with_state(MAP_BODY, buffer_body))
         .layer(from_fn_with_state(app.clone(), auth::require_owner));
-    let login = Router::new()
+    let public = Router::new()
         .route("/dashboard/api/login", post(auth::login))
         .route("/dashboard/api/logout", post(auth::logout))
         .merge(traffic::public_routes())
         .merge(errors::public_routes())
         .layer(from_fn_with_state(PUBLIC_BODY, buffer_body));
 
-    Router::new()
+    let routes = Router::new()
         .route("/", get(|| async { Redirect::temporary("/dashboard") }))
         .route("/script.js", get(|| async { assets::public_script("script.js") }))
-        .merge(login)
+        .merge(public)
         // Checks its upload token before it reads the body.
         .merge(errors::upload_routes(app.clone(), MAP_BODY))
         .nest("/dashboard/api", api)
         .route("/dashboard", get(|| async { assets::dashboard("/dashboard/index.html") }))
         .route("/dashboard/{*path}", any(|request: Request| async move { assets::dashboard(request.uri().path()) }))
         .layer(from_fn(private_api))
-        .with_state(app)
+        .with_state(app.clone());
+
+    // OAuth needs the public address: assistants compare it.
+    if app.config.public_url.is_empty() {
+        return routes;
+    }
+
+    let tools_api = owner_api().with_state(app.clone());
+
+    routes.merge(mcp::router(app, tools_api, work.clone()))
 }
 
 /// Answers of the dashboard API hold the owner's data, so no cache may keep them.
@@ -88,8 +103,8 @@ pub async fn schedule(app: Shared, shutdown: CancellationToken) {
 
         // 03:00 UTC, when little happens.
         if slot % 288 == 36 {
-            errors::daily(&app).await;
             traffic::daily(&app).await;
+            backup::daily(&app).await;
         }
     }
 }

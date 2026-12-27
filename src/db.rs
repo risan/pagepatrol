@@ -13,7 +13,7 @@ const SCHEMA: &[&str] = &[include_str!("../schema/001.sql")];
 /// Page caches in KiB. SQLite also spills a sort to a temporary file above the cache size.
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;
-const FILE_NAME: &str = "pagepulse.db";
+pub const FILE_NAME: &str = "pagepulse.db";
 
 pub type Result<T> = rusqlite::Result<T>;
 
@@ -99,6 +99,33 @@ impl Db {
     }
 }
 
+/// Writes a complete copy of the database to a new file, also while the server runs. The copy gets its name only when
+/// it is whole and on the disk.
+pub fn copy_to(database: &Path, file: &Path) -> std::result::Result<(), String> {
+    if file.exists() {
+        return Err(format!("{} exists already", file.display()));
+    }
+
+    let part = file.with_extension("part");
+    let _ = std::fs::remove_file(&part);
+    let copy = || -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let connection = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+
+        configure(&connection, MAIN_CACHE_KB)?;
+        connection.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
+        std::fs::File::open(&part)?.sync_all()?;
+        std::fs::rename(&part, file)?;
+
+        Ok(())
+    };
+
+    copy().map_err(|error| {
+        let _ = std::fs::remove_file(&part);
+
+        format!("backup to {}: {error}", file.display())
+    })
+}
+
 fn migrate(connection: &mut Connection) -> Result<()> {
     let done: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
 
@@ -148,6 +175,23 @@ mod tests {
                 .unwrap(),
             0
         );
+    }
+
+    #[test]
+    fn a_copy_is_complete_and_never_replaces_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let file = dir.path().join("copy.db");
+
+        db.write(|tx| tx.execute("INSERT INTO state VALUES ('a', '1')", [])).unwrap();
+        copy_to(db.path(), &file).unwrap();
+
+        let value: String =
+            Connection::open(&file).unwrap().query_row("SELECT value FROM state", [], |row| row.get(0)).unwrap();
+
+        assert_eq!(value, "1");
+        assert!(copy_to(db.path(), &file).is_err());
+        assert!(!dir.path().join("copy.part").exists());
     }
 
     #[tokio::test]
