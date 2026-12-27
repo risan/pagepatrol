@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { api, errorText } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import type { IssueList, ListedProject, Project } from '../errors/types';
-import { patchProject, reloadWorkspace } from '../workspace';
+import { patchProject, projects } from '../workspace';
 import { environmentNames, projectChanges, projectForm } from './project-form';
 
 const props = defineProps<{ project: ListedProject; isApp: boolean }>();
@@ -63,7 +63,7 @@ async function save(): Promise<void> {
 async function deleteProject(): Promise<void> {
   await api(`/dashboard/api/errors/projects/${saved.id}`, { method: 'DELETE' });
   emit('saved');
-  await reloadWorkspace();
+  projects.value = projects.value.filter(({ id }) => id !== saved.id);
 }
 
 void loadEnvironments();
