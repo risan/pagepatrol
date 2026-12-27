@@ -1,0 +1,20 @@
+---
+/** The top bar of the dashboard, as it looks in the real one. */
+import { ChevronDownIcon } from '@lucide/astro';
+import { site } from '../lib/demo';
+
+interface Props {
+  current: 'Traffic' | 'Errors';
+}
+
+const { current } = Astro.props;
+---
+
+<div class="dash-bar">
+  <span class="dash-brand" aria-hidden="true"><img src="/favicon.svg" alt="" width="24" height="24" /> <b>PagePatrol</b></span>
+  <span class="dash-site"><b>{site.name}</b> <span>{site.domain}</span> <ChevronDownIcon size={14} aria-hidden="true" /></span>
+  <span class="dash-nav" aria-hidden="true">
+    {['Traffic', 'Errors', 'Jobs', 'Sites'].map((name) => <span class:list={{ on: name === current }}>{name}</span>)}
+  </span>
+  <slot />
+</div>

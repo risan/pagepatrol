@@ -1,0 +1,27 @@
+<script>
+  document.querySelectorAll<HTMLPreElement>('.prose pre, .codes pre').forEach((pre) => {
+    const box = document.createElement('div');
+    const button = document.createElement('button');
+    box.className = 'copyable';
+    button.type = 'button';
+    button.textContent = 'Copy';
+    if (/<script[^>]*data-site/.test(pre.innerText)) {
+      button.dataset.pagepatrolClick = 'Copy script tag';
+    }
+
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.innerText);
+        button.textContent = 'Copied';
+      } catch {
+        button.textContent = 'Not allowed';
+      }
+
+      setTimeout(() => {
+        button.textContent = 'Copy';
+      }, 1500);
+    });
+    pre.replaceWith(box);
+    box.append(pre, button);
+  });
+</script>

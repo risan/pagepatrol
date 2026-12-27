@@ -52,7 +52,7 @@ function linkedFrom(row: MissingPage): string {
       <template v-if="total === null">Filters do not work on missing pages. Clear all filters to see them.</template>
       <template v-else>
         No missing pages in this period. To count them, your 404 page needs its own script tag.
-        <a href="https://pagepulse.risanb.com/docs/tracking/#missing-pages" target="_blank" rel="noopener noreferrer"
+        <a href="https://pagepatrol.risanb.com/docs/tracking/#missing-pages" target="_blank" rel="noopener noreferrer"
           >How to find missing pages</a
         >
       </template>

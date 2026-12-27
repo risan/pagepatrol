@@ -158,7 +158,9 @@ function trackErrors(): Promise<void> {
           <CopyButton :text="project.public_key" what="key" />
           <button class="btn" type="button" @click="confirming = 'key'">Replace…</button>
         </div>
-        <p class="muted">The key can only send errors. It is safe in the code of a website.</p>
+        <p class="muted">
+          The key reads nothing, so it can be in the code of a website. Whoever has it can send errors and job reports.
+        </p>
       </template>
 
       <template v-else-if="project">

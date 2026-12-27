@@ -1,0 +1,134 @@
+---
+import {
+  ChartLineIcon,
+  EyeIcon,
+  FileQuestionMarkIcon,
+  FilesIcon,
+  HeartIcon,
+  LayersIcon,
+  MousePointerClickIcon,
+  TimerIcon,
+  UndoIcon,
+  UsersIcon,
+  WaypointsIcon,
+} from '@lucide/astro';
+import DashBar from './DashBar.astro';
+import { line, number, periods, site } from '../lib/demo';
+
+const icons = [UsersIcon, EyeIcon, LayersIcon, UndoIcon, TimerIcon, HeartIcon];
+---
+
+<div class="window" id="traffic-demo" data-nosnippet>
+  <DashBar current="Traffic">
+    <span class="periods" role="group" aria-label="Period of the demo">
+      <span aria-hidden="true">24h</span>
+      <button type="button" data-period="7d" aria-pressed="true">7d</button>
+      <button type="button" data-period="30d" aria-pressed="false">30d</button>
+      <span aria-hidden="true">90d</span><span aria-hidden="true">12mo</span><span aria-hidden="true">All</span>
+    </span>
+    <span class="live"><i></i> 7 live</span>
+  </DashBar>
+
+  {
+    periods.map(({ id, range, days, before, dates, peak, stats, sources, pages, buttons, missing }, index) => {
+      const max = id === '7d' ? 800 : 700;
+      const busiest = Math.max(...days);
+      const top = days.indexOf(busiest);
+
+      return (
+        <div class="dash-body" data-period={id} hidden={index > 0}>
+          <p class="dash-range">
+            <span>{range}</span>
+          </p>
+          <ul class="stats">
+            {stats.map(([name, value, change, good], at) => {
+              const Icon = icons[at];
+              return (
+                <li class="card">
+                  <span><Icon size={13} aria-hidden="true" /> {name}</span>
+                  <p><b>{value}</b> <small class={good ? 'good' : 'bad'}>{change}</small></p>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div class="card chart">
+            <h3><ChartLineIcon size={14} aria-hidden="true" /> Visitors over time</h3>
+            <div class="plot">
+              <div class="scale" aria-hidden="true">
+                <span>{number(max)}</span>
+                <span>{number(max / 2)}</span>
+                <span>0</span>
+              </div>
+              <div class="area">
+                <svg viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label={`Visitors of ${site.name} per day. The busiest day had ${peak.split(' ')[0]}.`}>
+                  <path class="fill" d={`${line(days, 1000, 200, max)}V200H0Z`} />
+                  <path class="before" d={line(before, 1000, 200, max)} vector-effect="non-scaling-stroke" />
+                  <path class="now" d={line(days, 1000, 200, max)} vector-effect="non-scaling-stroke" />
+                </svg>
+                <p class="peak" style={`left:${(top / (days.length - 1)) * 100}%;top:${100 - (busiest / max) * 100}%`} aria-hidden="true">
+                  <span>{peak}</span>
+                </p>
+              </div>
+            </div>
+            <p class="dates" aria-hidden="true">{dates.map((date) => <span>{date}</span>)}</p>
+          </div>
+
+          <div class="card sources">
+            <h3><WaypointsIcon size={14} aria-hidden="true" /> Traffic sources</h3>
+            <ul class="rows">
+              {sources.map(([name, views]) => (
+                <li style={`--part:${views / sources[0][1]}`}><span>{name}</span> <b>{number(views)}</b></li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3><FilesIcon size={14} aria-hidden="true" /> Pages</h3>
+            <ul class="rows">
+              {pages.map(([path, views]) => (
+                <li style={`--part:${views / pages[0][1]}`}><span>{path}</span> <b>{number(views)}</b></li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3><MousePointerClickIcon size={14} aria-hidden="true" /> Button clicks</h3>
+            <table>
+              <thead><tr><th>Button</th><th>Clicks</th><th>Visitors</th></tr></thead>
+              <tbody>
+                {buttons.map(([name, clicks, visitors]) => (
+                  <tr><th scope="row">{name}</th><td>{number(clicks)}</td><td>{number(visitors)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3><FileQuestionMarkIcon size={14} aria-hidden="true" /> Missing pages</h3>
+            <table>
+              <thead><tr><th>Missing page</th><th>Hits</th></tr></thead>
+              <tbody>
+                {missing.map(([path, from, hits]) => (
+                  <tr><th scope="row">{path} <small>from {from}</small></th><td>{number(hits)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    })
+  }
+</div>
+
+<script>
+  const demo = document.querySelector('#traffic-demo')!;
+  const buttons = demo.querySelectorAll<HTMLButtonElement>('button[data-period]');
+
+  buttons.forEach((button) =>
+    button.addEventListener('click', () => {
+      buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+      demo.querySelectorAll<HTMLElement>('.dash-body').forEach((body) => (body.hidden = body.dataset.period !== button.dataset.period));
+    }),
+  );
+</script>

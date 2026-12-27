@@ -1,6 +1,6 @@
-# Error client
+# Errors in apps
 
-The client sends the errors of a website, a Node.js program or a Cloudflare Worker to PagePatrol. It is not on npm. Write it
+The error client sends the errors of a website, a Node.js program or a Cloudflare Worker to PagePatrol. It is not on npm. Write it
 into your app from the folder of this repository, and commit it with the app:
 
 ```sh
@@ -9,7 +9,9 @@ npm run export -- https://stats.example.com /path/to/app/src/vendor/pagepatrol
 ```
 
 Run the same command again to update it. **Sites** marks apps with an old client. The key is under **Sites**, in the setup
-of each app. It can only send errors, so it is safe in the code of a website.
+of each app. It reads nothing, so it can be in the code of a website. But whoever has it can send errors and
+[job reports](jobs.md) for the app, and use up its daily limit. Connected [AI assistants](mcp.md) can read it. The upload
+token for [source maps](#source-maps) is different: keep that one secret.
 
 ```js
 import { init, addBreadcrumb, captureException, captureMessage, flush } from "./vendor/pagepatrol/index.js";
@@ -308,26 +310,23 @@ try {
 When the folder is not the root of the site, add its path: `publishMaps("dist", { prefix: "/shop/" })` or a fourth argument
 `"/shop/"` for `uploadMaps`.
 
-- The source code inside the maps is never sent. File paths and names of functions are, and only the owner can read them.
-- One map can have 1.5 MB. One release can have 300 files and 6 MB. The newest 3 releases of each app are kept.
+- The source code inside the maps is never sent. File paths and names of functions are. The dashboard and connected
+  [AI assistants](mcp.md) show them in stack traces.
+- One map can have 1.5 MB. One release can have 300 files and 6 MB. Up to 3 releases of each app are kept, and fewer when
+  all maps together get too large. The newest one always stays.
 - A map never changes: another one for the same release and file is refused.
 
 ## Scheduled jobs
 
 A job that never starts causes no error. So let it report each run that ended well, and PagePatrol sends an email when the
-next report is late:
+next report is late. Call `init` first, in the same process as the job: without it, `checkIn` does nothing.
 
 ```js
-import { checkIn } from "./vendor/pagepatrol/index.js";
+import { checkIn, init } from "./vendor/pagepatrol/index.js";
 
+init({ endpoint: "https://stats.example.com/api/ingest", key: "<project public key>", environment: "production" });
+await runImport(); // your job
 await checkIn("nightly import", 24 * 60);
 ```
 
-In a Worker it is `errors.checkIn("nightly import", 24 * 60, context)`. The number is the longest time between two runs in
-minutes, from 5 to 44,640 (31 days).
-
-- The first report starts the watch, so a job that never ran once is not known.
-- A report is late after a tenth of that time, but after 10 minutes at least and an hour at most.
-- You get one email for each job, and no other until it has reported again.
-- An app can have 20 jobs. **Jobs** in the dashboard lists them. Delete a job there that you removed or renamed.
-- Only environments that send emails are watched. Choose them in the settings of the app under **Sites**.
+See [Scheduled jobs](jobs.md) for the rules.

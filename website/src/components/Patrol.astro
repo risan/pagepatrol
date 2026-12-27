@@ -1,0 +1,80 @@
+---
+/** A patrol walks past the pages of a website. It counts who comes, and reports what is broken. */
+import { CheckIcon, PauseIcon, PlayIcon, TriangleAlertIcon } from '@lucide/astro';
+import { broken, site, stops } from '../lib/demo';
+---
+
+<div class="round" id="round" style={`--at:${broken}`} data-nosnippet>
+  <p class="lane who-lane"><b>Who came</b> <span>visitors</span></p>
+  <p class="lane what-lane"><b>What broke</b> <span>errors</span></p>
+  <ol class="stops" aria-label={`Pages of ${site.name}, a made-up website, in the last 7 days`}>
+    {
+      stops.map(({ path, kind, visitors, trend, errors }, at) => (
+        <li class:list={['stop', { broken: errors, now: at === broken }]} style={`--row:${at}`}>
+          <div class="sheet" data-kind={kind} aria-hidden="true">
+            <span class="chrome"><i /><i /><i /></span>
+            <span class="body"><i /><i /><i /><i /></span>
+            {errors > 0 && <span class="flag"><TriangleAlertIcon size={18} stroke-width={2.5} /></span>}
+          </div>
+          <p class="path">{path}</p>
+          <p class="who">
+            <b>{visitors.toLocaleString('en-US')}</b> <span class="unseen">visitors</span>
+            <span class="spark" aria-hidden="true">
+              {trend.map((part) => <i style={`height:${part}%`} />)}
+            </span>
+          </p>
+          <p class="what">
+            {errors ? (
+              <>
+                <b>{errors} errors</b> <span><code>TypeError</code></span>
+              </>
+            ) : (
+              <span class="fine">
+                <CheckIcon size={16} stroke-width={3} aria-hidden="true" /> All fine
+              </span>
+            )}
+          </p>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="walker" aria-hidden="true">
+    <span class="beam"></span>
+    <img src="/favicon.svg" alt="" width="52" height="52" />
+  </div>
+</div>
+<p class="round-note">
+  <span>{site.name} is a made-up website. These are its last 7 days.</span>
+  <button type="button" id="motion" hidden>
+    <PauseIcon class="pause" size={14} aria-hidden="true" />
+    <PlayIcon class="play" size={14} aria-hidden="true" />
+    <span>Pause motion</span>
+  </button>
+</p>
+
+<script>
+  import { moving, onMotion, onView, toggleMotion } from '../lib/motion';
+
+  const round = document.querySelector<HTMLElement>('#round')!;
+  const stops = [...round.querySelectorAll<HTMLElement>('.stop')];
+  const button = document.querySelector<HTMLButtonElement>('#motion')!;
+  let at = Number(round.style.getPropertyValue('--at'));
+  let visible = false;
+
+  onView(round, (now) => (visible = now), 0.4);
+  setInterval(() => {
+    if (!visible || !moving() || document.hidden) {
+      return;
+    }
+
+    at = (at + 1) % stops.length;
+    round.style.setProperty('--at', String(at));
+    stops.forEach((stop, index) => stop.classList.toggle('now', index === at));
+  }, 2400);
+
+  button.hidden = false;
+  button.addEventListener('click', toggleMotion);
+  onMotion((on) => {
+    button.querySelector('span')!.textContent = on ? 'Pause motion' : 'Play motion';
+  });
+</script>
