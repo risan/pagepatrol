@@ -470,7 +470,7 @@ fn page(site: &Site, period: Period, report: &Report) -> Response {
 {body}
 <footer>
 <p>A person counts as one visitor each day. Days are in UTC. Updated {} UTC.</p>
-<p>Each list names up to {MAX_ROWS} rows with at least {MIN_VIEWS} views. The rest is “Other”. Counted without cookies by <a href="https://pagepulse.risanb.com">PagePatrol</a>.</p>
+<p>Each list names up to {MAX_ROWS} rows with at least {MIN_VIEWS} views. The rest is “Other”. Counted without cookies by <a href="https://pagepatrol.risanb.com">PagePatrol</a>.</p>
 </footer>"#,
             visitor_stat(&report.totals),
             number(report.totals.views),
