@@ -56,8 +56,10 @@ export function isFiltered(filters: IssueFilters): boolean {
   return status !== 'open' || bots !== 'all' || regressed || [level, environment, release, search].some(Boolean);
 }
 
-export function reportDays(query: LocationQuery): 7 | 30 {
-  return query.days === '30' ? 30 : 7;
+export const REPORT_DAYS = [7, 30, 90];
+
+export function reportDays(query: LocationQuery): number {
+  return REPORT_DAYS.find((days) => String(days) === query.days) ?? 7;
 }
 
 type Scope = Entry | typeof ALL_SITES;

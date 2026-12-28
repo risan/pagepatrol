@@ -64,7 +64,7 @@ never single visits.
 
 ## Errors
 
-The errors page shows the events of the last 7 or 30 days, and the list of issues. An issue is a group of errors that
+The errors page shows the events of the last 7, 30, or 90 days, and the list of issues. An issue is a group of errors that
 are the same. Choose a website or app in the list to see only its issues.
 
 - The tabs show **Open**, **Resolved**, **Ignored**, and **All** issues. You can filter by level, bots, environment,

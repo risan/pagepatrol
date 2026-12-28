@@ -360,7 +360,7 @@ async fn the_cleanup_deletes_what_is_past_its_time_once_a_day() {
             &format!(
                 "INSERT INTO issues (project_id, fingerprint, level, message, count, first_seen, last_seen, ignore_until)
                  VALUES ({}, '{fp}', 'error', 'm', 1, 1, {last_seen}, {ignore_until});
-                 INSERT INTO issue_daily SELECT issues.id, {today} - n.value, 1 FROM issues, json_each('[0, 29, 30]') n
+                 INSERT INTO issue_daily SELECT issues.id, {today} - n.value, 1 FROM issues, json_each('[0, 89, 90]') n
                    WHERE fingerprint = '{fp}';
                  INSERT INTO samples SELECT id, 0, 1, NULL, NULL, '{{}}' FROM issues WHERE fingerprint = '{fp}';
                  UPDATE projects SET issue_count = issue_count + 1",
@@ -373,7 +373,7 @@ async fn the_cleanup_deletes_what_is_past_its_time_once_a_day() {
     add("old", START - 91 * DAY, 0);
     add("ignored", START - 91 * DAY, START + DAY);
     add("recent", START - 89 * DAY, 0);
-    change(&test, &format!("INSERT INTO usage_daily (day, project_id) VALUES ({0} - 30, 1), ({0} - 29, 1)", today));
+    change(&test, &format!("INSERT INTO usage_daily (day, project_id) VALUES ({0} - 90, 1), ({0} - 89, 1)", today));
     tick(&test).await;
 
     assert_eq!(left(), 2);

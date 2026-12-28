@@ -58,5 +58,5 @@ describe('the filters in the address', () => {
 it('asks for nothing when the website has no error project', () => {
   expect(issuesUrl({}, untracked)).toBeNull();
   expect(analyticsUrl({}, untracked)).toBeNull();
-  expect(params(analyticsUrl({ days: '30' }, 'all'))).toEqual({ days: '30' });
+  expect(params(analyticsUrl({ days: '90' }, 'all'))).toEqual({ days: '90' });
 });

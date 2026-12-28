@@ -542,6 +542,14 @@ async fn sums_the_events_of_a_week_or_a_month() {
     assert_eq!(month["totals"]["events"], 10);
     assert_eq!(month["daily"][0]["count"], 7);
 
+    test.advance(60 * DAY);
+    test.log_in(PASSWORD).await;
+
+    let quarter = get(&test, &format!("/analytics?days=90&project_id={}", web.id)).await.1;
+
+    assert_eq!(quarter["totals"]["events"], 10);
+    assert_eq!(quarter["daily"][0], json!({ "day": TODAY, "count": 7 }));
+
     for query in ["days=1", "days=7.0", "project_id=", "project_id=0", "project_id=-1", "project_id=1%20OR%201"] {
         assert_eq!(get(&test, &format!("/analytics?{query}")).await.0, 400, "{query}");
     }

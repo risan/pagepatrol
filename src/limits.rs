@@ -4,7 +4,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 const WINDOW_MS: i64 = 60_000;
-const MAX_KEYS: usize = 4096;
+/// More new addresses than the server can store views of in one minute. A full table takes about 2 MB.
+const MAX_KEYS: usize = 65_536;
 
 #[derive(Default)]
 struct Window {

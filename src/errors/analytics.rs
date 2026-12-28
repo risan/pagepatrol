@@ -15,7 +15,8 @@ pub async fn analytics(State(app): State<Shared>, request: Request) -> Reply {
     let days: i64 = match query.get("days") {
         None | Some("30") => 30,
         Some("7") => 7,
-        Some(_) => return Err(Problem::bad("days must be 7 or 30")),
+        Some("90") => 90,
+        Some(_) => return Err(Problem::bad("days must be 7, 30 or 90")),
     };
     let project = match query.get("project_id") {
         None => None,
