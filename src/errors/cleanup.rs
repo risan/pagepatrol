@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use serde_json::json;
 
 use super::maps::{STORE_BYTES, STORE_FILES};
-use super::{DAY_MS, RETENTION_DAYS, day_of, set_state, time_state};
+use super::{DAY_MS, RETENTION_DAYS, USAGE_DAYS, day_of, set_state, time_state};
 use crate::app::App;
 
 const DUE_AT: &str = "errors.cleanup_at";
@@ -77,7 +77,7 @@ async fn clean(app: &App, now: i64) -> rusqlite::Result<()> {
         tokio::task::yield_now().await;
     }
 
-    app.db.write(|tx| tx.execute("DELETE FROM usage_daily WHERE day < ?", [first_day]))?;
+    app.db.write(|tx| tx.execute("DELETE FROM usage_daily WHERE day < ?", [day_of(now) - USAGE_DAYS + 1]))?;
 
     Ok(())
 }

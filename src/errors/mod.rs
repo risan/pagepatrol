@@ -34,8 +34,10 @@ const MINUTE_MS: i64 = 60_000;
 /// Between two emails of one kind, and before a failed one is tried again: 30 minutes, minus a little because the
 /// checks every five minutes do not run on the millisecond.
 const PAUSE_MS: i64 = 30 * MINUTE_MS - 30_000;
-/// The days that daily counts and usage are kept, today included.
-const RETENTION_DAYS: i64 = 30;
+/// The days that daily counts are kept, today included.
+const RETENTION_DAYS: i64 = 90;
+/// The days that usage is kept, today included. A client version counts as in use for this long.
+const USAGE_DAYS: i64 = 30;
 
 /// Why a request is not answered: refused, with a text for the caller, or failed inside.
 #[derive(Debug)]

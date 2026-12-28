@@ -27,7 +27,16 @@ import { ALL_SITES } from '../shared/all-sites';
 import { DAY_MS } from '../shared/report-dates';
 import { entries, errorScope, projects } from '../workspace';
 import DailyChart from './DailyChart.vue';
-import { analyticsUrl, isFiltered, issueFilters, issuesUrl, ISSUES_PER_PAGE, NO_FILTERS, reportDays } from './filters';
+import {
+  analyticsUrl,
+  isFiltered,
+  issueFilters,
+  issuesUrl,
+  ISSUES_PER_PAGE,
+  NO_FILTERS,
+  REPORT_DAYS,
+  reportDays,
+} from './filters';
 import IgnoreMenu from './IgnoreMenu.vue';
 import LevelTag from './LevelTag.vue';
 import { issueTitle, statusText, type StatusChange } from './triage';
@@ -238,7 +247,7 @@ function issueLink(id: number) {
   <Teleport to="#topbar-period">
     <nav v-if="!untracked && entries.length" class="period-tabs is-short" aria-label="Report period">
       <RouterLink
-        v-for="count in [7, 30]"
+        v-for="count in REPORT_DAYS"
         :key="count"
         class="period-tab"
         :to="{ query: patchQuery(route.query, { days: count === 7 ? null : String(count) }) }"
