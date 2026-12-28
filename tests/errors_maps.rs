@@ -373,7 +373,7 @@ async fn the_cleanup_deletes_what_is_past_its_time_once_a_day() {
     add("old", START - 91 * DAY, 0);
     add("ignored", START - 91 * DAY, START + DAY);
     add("recent", START - 89 * DAY, 0);
-    change(&test, &format!("INSERT INTO usage_daily (day, project_id) VALUES ({0} - 90, 1), ({0} - 89, 1)", today));
+    change(&test, &format!("INSERT INTO usage_daily (day, project_id) VALUES ({0} - 30, 1), ({0} - 29, 1)", today));
     tick(&test).await;
 
     assert_eq!(left(), 2);

@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use super::client_version::{LATEST, add_client};
 use super::json::{cut, integer_from, make_flag, make_json, object, objects, units};
-use super::{MINUTE_MS, Problem, RETENTION_DAYS, Reply, cleanup, day_of};
+use super::{MINUTE_MS, Problem, Reply, USAGE_DAYS, cleanup, day_of};
 use crate::app::{App, Shared};
 use crate::auth::{hex, random_hex};
 use crate::http::{self, json as answer};
@@ -67,7 +67,7 @@ pub fn list(app: &App) -> Result<Value, Problem> {
          ORDER BY p.name",
         has_releases()
     );
-    let mut projects = app.db.get(|connection| objects(connection, &sql, [now, today, today - RETENTION_DAYS + 1]))?;
+    let mut projects = app.db.get(|connection| objects(connection, &sql, [now, today, today - USAGE_DAYS + 1]))?;
 
     for project in &mut projects {
         *project = view(std::mem::take(project));

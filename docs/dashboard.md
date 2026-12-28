@@ -64,8 +64,9 @@ never single visits.
 
 ## Errors
 
-The errors page shows the events of the last 7, 30, or 90 days, and the list of issues. An issue is a group of errors that
-are the same. Choose a website or app in the list to see only its issues.
+The errors page shows the events of the last 7, 30, or 90 days, and the list of issues. An issue is a group of errors
+that are the same. Choose a website or app in the list to see only its issues. Ooops! kept daily counts for 30 days, so
+older days are empty after an import from it.
 
 - The tabs show **Open**, **Resolved**, **Ignored**, and **All** issues. You can filter by level, bots, environment,
   and release, and search by text.

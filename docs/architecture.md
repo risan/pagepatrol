@@ -25,7 +25,8 @@ Memory is the main constraint, so these rules decide many details:
 - **A report gets its own thread and connection, one at a time.** Both end with the report, and so does their memory.
   Large sorts go to a temporary file.
 - **The web files are never unpacked.** The kernel reads them from the binary and drops them again when it needs room.
-- **Nothing is cached without a fixed bound.** The rate limits keep at most 4096 addresses and forget them each minute.
+- **Nothing is cached without a fixed bound.** The rate limits keep at most 65,536 entries, one for
+  each address and kind of request, and forget them each minute.
 - **mimalloc** gives freed memory back at once (`src/main.rs`), and no large pages are used.
 
 `scripts/measure.sh` shows the result. "Own" memory is what the process really takes from the others. File pages are a
