@@ -27,7 +27,16 @@ import { ALL_SITES } from '../shared/all-sites';
 import { DAY_MS } from '../shared/report-dates';
 import { entries, errorScope, projects } from '../workspace';
 import DailyChart from './DailyChart.vue';
-import { analyticsUrl, isFiltered, issueFilters, issuesUrl, ISSUES_PER_PAGE, NO_FILTERS, REPORT_DAYS, reportDays } from './filters';
+import {
+  analyticsUrl,
+  isFiltered,
+  issueFilters,
+  issuesUrl,
+  ISSUES_PER_PAGE,
+  NO_FILTERS,
+  REPORT_DAYS,
+  reportDays,
+} from './filters';
 import IgnoreMenu from './IgnoreMenu.vue';
 import LevelTag from './LevelTag.vue';
 import { issueTitle, statusText, type StatusChange } from './triage';
