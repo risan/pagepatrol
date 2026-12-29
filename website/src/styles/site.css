@@ -169,15 +169,8 @@ pre code {
   background: var(--cream);
 }
 
-.top.night {
-  position: absolute;
-  inset: 0 0 auto;
-  background: none;
-  color: #fff;
-}
-
-.top.night nav a:hover {
-  border-color: #fff;
+.top.home {
+  background: var(--butter-2);
 }
 
 .top .wrap {
@@ -254,16 +247,6 @@ pre code {
 
 .button:hover {
   background: #2b3a63;
-}
-
-.button.sun {
-  border-color: var(--butter-2);
-  background: var(--butter-2);
-  color: var(--ink);
-}
-
-.button.sun:hover {
-  background: #ffe48f;
 }
 
 .button:is(.quiet, .plain) {

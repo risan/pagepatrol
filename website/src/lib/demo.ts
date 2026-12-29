@@ -214,11 +214,16 @@ export function line(values: number[], width: number, height: number, max: numbe
   return values.map((value, at) => `${at ? 'L' : 'M'}${(at * step).toFixed(1)} ${(height - (value / max) * height).toFixed(1)}`).join('');
 }
 
-/** The error that Patch finds on each page of the street. */
-export const caught = {
-  '/': { type: 'ChunkLoadError', message: 'Loading chunk 7 failed', file: 'src/main.ts:12' },
-  '/pricing': { type: 'RangeError', message: 'Invalid currency code', file: 'src/lib/price.ts:9' },
-  '/signup': { type: 'TypeError', message: issues[0].message, file: 'src/pages/Signup.vue:48' },
-  '/blog/hello': { type: 'SyntaxError', message: 'Unexpected end of JSON input', file: 'src/lib/post.ts:31' },
-  '/docs': { type: 'ReferenceError', message: 'search is not defined', file: 'src/pages/Docs.vue:22' },
-};
+/** Made-up visitors of the first screen: from where, from which website, and to which page. */
+export const guests = [
+  ['Tokyo', 'from Google', '/pricing'],
+  ['Bandung', 'from Hacker News', '/blog/hello'],
+  ['Berlin', 'direct', '/docs'],
+  ['Lagos', 'from ChatGPT', '/'],
+  ['São Paulo', 'from Reddit', '/blog/hello'],
+  ['Toronto', 'from Google', '/signup'],
+  ['Seoul', 'from GitHub', '/docs'],
+  ['Mumbai', 'from Claude', '/pricing'],
+  ['Oslo', 'from DuckDuckGo', '/'],
+  ['Nairobi', 'from a newsletter', '/signup'],
+];
