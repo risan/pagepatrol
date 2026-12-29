@@ -922,12 +922,8 @@ html:not([data-still]) #motion .play {
   align-items: center;
   gap: 0.5rem 0.75rem;
   padding: 0.6rem 0.75rem;
-  background: #132238;
-  color: #fff;
-}
-
-.dash-bar :focus-visible {
-  outline-color: #fff;
+  background: #ffcf47;
+  color: var(--d-ink);
 }
 
 .dash-brand {
@@ -938,7 +934,6 @@ html:not([data-still]) #motion .play {
 
 .dash-brand img {
   border-radius: 6px;
-  outline: 1px solid rgb(255 255 255 / 25%);
 }
 
 .dash-site {
@@ -968,7 +963,6 @@ html:not([data-still]) #motion .play {
   display: flex;
   gap: 0.15rem;
   margin-right: auto;
-  color: #d5dcea;
 }
 
 .dash-nav :is(span, button) {
@@ -980,8 +974,8 @@ html:not([data-still]) #motion .play {
 }
 
 .dash-nav .on {
-  background: rgb(255 207 71 / 18%);
-  color: #ffdf85;
+  background: var(--d-ink);
+  color: #fff;
   font-weight: 600;
 }
 
@@ -989,8 +983,7 @@ html:not([data-still]) #motion .play {
   display: flex;
   padding: 3px;
   border-radius: 8px;
-  background: #24354b;
-  color: #d5dcea;
+  background: rgb(19 34 56 / 10%);
   font-weight: 600;
 }
 
@@ -1005,12 +998,11 @@ html:not([data-still]) #motion .play {
 }
 
 .periods button {
-  text-decoration: underline dotted rgb(255 255 255 / 45%);
+  text-decoration: underline dotted rgb(19 34 56 / 55%);
   text-underline-offset: 0.25em;
 }
 
 .periods button[aria-pressed='true'] {
-  border-color: #64748b;
   background: #132238;
   color: #fff;
   text-decoration: none;
@@ -1020,7 +1012,7 @@ html:not([data-still]) #motion .play {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  color: #b8f5d7;
+  color: #0a5237;
   font-weight: 600;
 }
 
@@ -1028,7 +1020,7 @@ html:not([data-still]) #motion .play {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #4ade80;
+  background: #0b7a4f;
 }
 
 .dash-body {
@@ -1130,12 +1122,12 @@ html:not([data-still]) #motion .play {
 }
 
 .area .fill {
-  fill: rgb(255 207 71 / 30%);
+  fill: rgb(63 127 232 / 14%);
 }
 
 .area .now {
   fill: none;
-  stroke: var(--d-ink);
+  stroke: #3f7fe8;
   stroke-width: 2;
 }
 
@@ -1152,7 +1144,7 @@ html:not([data-still]) #motion .play {
   height: 8px;
   border: 1.5px solid #fff;
   border-radius: 50%;
-  background: var(--d-ink);
+  background: #3f7fe8;
   translate: -50% -50%;
 }
 
@@ -1192,7 +1184,7 @@ html:not([data-still]) #motion .play {
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  background: linear-gradient(to right, #ffecb5 calc(var(--part) * 100%), transparent 0);
+  background: linear-gradient(to right, var(--fill, #ffd9d0) calc(var(--part) * 100%), transparent 0);
 }
 
 .rows span {

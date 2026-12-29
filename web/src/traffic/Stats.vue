@@ -9,6 +9,7 @@ import {
   canShowLikes,
   metricDelta,
   metricDefinitions,
+  metricTones,
   resolveMetric,
   visitorCoveragePercent,
   type MetricDefinition,
@@ -131,6 +132,7 @@ function selectMetric(metric: MetricKey) {
       <Tip v-for="metric in cards" :key="metric.key" :text="metric.hint">
         <button
           class="stat-card"
+          :class="metricTones[metric.key]"
           type="button"
           :aria-pressed="selectedMetric === metric.key"
           :aria-label="`${metric.label}: ${formatMetric(metric.kind, data.summary[metric.key])}`"
@@ -162,9 +164,8 @@ function selectMetric(metric: MetricKey) {
             <path
               :d="metric.path"
               fill="none"
-              stroke="var(--chart-line)"
-              stroke-opacity="0.58"
-              stroke-width="1.4"
+              stroke="var(--chart)"
+              stroke-width="1.6"
               vector-effect="non-scaling-stroke"
               stroke-linejoin="round"
             />
@@ -188,11 +189,11 @@ function selectMetric(metric: MetricKey) {
   border-color: var(--line-strong);
 }
 .stat-card[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  box-shadow: 0 0 0 2px var(--accent-wash);
+  border-color: var(--chart);
+  box-shadow: 0 0 0 2px var(--chart-wash);
 }
 .stat-card[aria-pressed='true'] .metric-icon {
-  color: var(--accent);
+  color: var(--chart);
 }
 .stat-change {
   font-size: 12px;

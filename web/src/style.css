@@ -22,10 +22,6 @@
   --subtle: #64748b;
   --line: #dce2eb;
   --line-strong: #9eacba;
-  --chart: #e2a31c;
-  --chart-line: #132238;
-  --chart-wash: rgb(255 207 71 / 30%);
-  --bar: #fad676;
   --track: #edf0f5;
   /* Yellow is too light for text on white, so text and icons have a dark shade of it. */
   --accent: #855400;
@@ -37,6 +33,33 @@
   --red: #c43232;
   --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --shadow: 0 1px 2px rgba(16, 31, 51, 0.035), 0 3px 8px rgba(16, 31, 51, 0.025);
+}
+
+/* One color for each subject: blue for visits, coral for pages and errors, yellow for sources, green for places. */
+:root,
+.tone-blue {
+  --chart: #3f7fe8;
+}
+
+.tone-coral {
+  --chart: #f0705a;
+}
+
+.tone-yellow {
+  --chart: #eeab12;
+}
+
+.tone-green {
+  --chart: #35b07c;
+}
+
+:root,
+.tone-blue,
+.tone-coral,
+.tone-yellow,
+.tone-green {
+  --chart-wash: color-mix(in srgb, var(--chart) 14%, transparent);
+  --bar: color-mix(in srgb, var(--chart) 80%, #fff);
 }
 
 *,
@@ -88,9 +111,9 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-/* The dark accent does not show on the dark bar. */
+/* The accent does not show on the yellow bar. */
 .topbar :focus-visible {
-  outline-color: var(--accent-fill);
+  outline-color: var(--ink);
 }
 
 #app {
@@ -101,9 +124,8 @@ textarea:focus-visible,
   position: sticky;
   z-index: 20;
   top: 0;
-  border-bottom: 1px solid #2b3c52;
-  background: #132238;
-  backdrop-filter: blur(14px);
+  border-bottom: 1px solid #e3a91c;
+  background: var(--accent-fill);
 }
 
 .topbar-inner {
@@ -119,7 +141,7 @@ textarea:focus-visible,
   align-items: center;
   flex: 0 0 auto;
   gap: 9px;
-  color: #ffffff;
+  color: var(--ink);
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -264,7 +286,7 @@ textarea:focus-visible,
   justify-self: start;
 }
 .period-tabs {
-  background: #24354b;
+  background: rgb(19 34 56 / 10%);
 }
 .period-tab,
 .tab {
@@ -282,10 +304,10 @@ textarea:focus-visible,
   cursor: pointer;
 }
 .period-tab {
-  color: #dbe2ed;
+  color: var(--ink);
 }
 .period-tab:hover {
-  color: white;
+  background: rgb(19 34 56 / 8%);
 }
 .tab {
   padding-inline: 6px;
@@ -301,9 +323,9 @@ textarea:focus-visible,
   box-shadow: 0 1px 2px #13223815;
 }
 .period-tab[aria-current='page'] {
-  background: #132238;
+  background: var(--ink);
   color: white;
-  border-color: #536074;
+  border-color: var(--ink);
 }
 .topbar-actions {
   display: flex;
@@ -327,11 +349,11 @@ textarea:focus-visible,
 }
 
 .topbar .online-status {
-  color: #b8f5d7;
+  color: #0a5237;
 }
 
 .topbar .online-status[data-zero='true'] {
-  color: #c7d1df;
+  color: #5c4708;
 }
 
 .online-dot {
@@ -343,7 +365,7 @@ textarea:focus-visible,
 }
 
 .topbar .online-dot {
-  background: #4ade80;
+  background: #0b7a4f;
 }
 
 .online-status[data-zero='false'] .online-dot::after {
@@ -356,7 +378,7 @@ textarea:focus-visible,
 }
 
 .topbar .online-status[data-zero='false'] .online-dot::after {
-  border-color: rgba(74, 222, 128, 0.65);
+  border-color: rgb(11 122 79 / 65%);
 }
 
 .online-status[data-zero='true'] .online-dot {
@@ -364,7 +386,7 @@ textarea:focus-visible,
 }
 
 .topbar .online-status[data-zero='true'] .online-dot {
-  background: #c7d1df;
+  background: #8a6c14;
 }
 
 .report-live-status {
@@ -383,7 +405,7 @@ textarea:focus-visible,
   min-height: 34px;
   padding: 5px 8px;
   border-radius: 6px;
-  color: #d3dce6;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 550;
   text-decoration: none;
@@ -391,13 +413,12 @@ textarea:focus-visible,
 }
 
 .nav-link:hover {
-  background: #22354c;
-  color: #ffffff;
+  background: rgb(19 34 56 / 10%);
 }
 
 .nav-link[aria-current='page'] {
-  background: rgb(255 207 71 / 18%);
-  color: #ffdf85;
+  background: var(--ink);
+  color: #ffffff;
 }
 
 .sign-out {
@@ -409,14 +430,13 @@ textarea:focus-visible,
   min-height: 34px;
   padding: 5px;
   border-radius: 6px;
-  color: #d3dce6;
+  color: var(--ink);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .sign-out:hover {
-  background: #35465a;
-  color: #ffffff;
+  background: rgb(19 34 56 / 10%);
 }
 
 .app-main {

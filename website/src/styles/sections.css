@@ -50,7 +50,7 @@
 
 .band.follow {
   overflow: hidden;
-  background: linear-gradient(#fff3cd, #fffaf0 30rem);
+  background: linear-gradient(#e6effd, #f8fafe 34rem);
 }
 
 .band.yours {
@@ -93,8 +93,54 @@
 
 .visit {
   position: relative;
+  transition: --case-top 0.6s, --case-mid 0.6s, --case-low 0.6s, --case-lip 0.6s;
 
-  --mark-line: #ffc83a;
+  --case-top: #8fb6fc;
+  --case-mid: #4a88ee;
+  --case-low: #2b66cd;
+  --case-lip: #183f96;
+  --case-soft: #cfe0fd;
+}
+
+/* The case tells how the visit goes: blue is fine, coral is broken, and green is fixed. */
+.visit:is([data-stop='3'], [data-stop='4']):not(.free) {
+  --case-top: #ff9480;
+  --case-mid: #ee6a52;
+  --case-low: #c2432d;
+  --case-lip: #9c2b19;
+  --case-soft: #ffd9d0;
+}
+
+.visit[data-stop='5']:not(.free) {
+  --case-top: #5fcb9b;
+  --case-mid: #2ea674;
+  --case-low: #17774f;
+  --case-lip: #0b563a;
+  --case-soft: #c8efdb;
+}
+
+@property --case-top {
+  inherits: true;
+  initial-value: #8fb6fc;
+  syntax: '<color>';
+}
+
+@property --case-mid {
+  inherits: true;
+  initial-value: #4a88ee;
+  syntax: '<color>';
+}
+
+@property --case-low {
+  inherits: true;
+  initial-value: #2b66cd;
+  syntax: '<color>';
+}
+
+@property --case-lip {
+  inherits: true;
+  initial-value: #183f96;
+  syntax: '<color>';
 }
 
 .trail {
@@ -118,7 +164,7 @@
   left: calc(-50% + 2rem);
   height: 0.375rem;
   border-radius: 1rem;
-  background: linear-gradient(90deg, var(--ink) 50%, #ecd69a 0) 100% 0 / 200% 100%;
+  background: linear-gradient(90deg, var(--ink) 50%, #c6d4ec 0) 100% 0 / 200% 100%;
   transition: background-position 0.6s;
 }
 
@@ -144,7 +190,7 @@
   width: 3.25rem;
   height: 3.25rem;
   border-radius: 1rem;
-  box-shadow: 0 0 0 2px #ecd69a, 0 4px 0 #e2c67c;
+  box-shadow: 0 0 0 2px #c6d4ec, 0 4px 0 #b4c5e2;
   transition: background 0.3s, box-shadow 0.3s, transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
@@ -154,8 +200,8 @@
 }
 
 .trail [aria-pressed='true'] .tile {
-  background: var(--butter-2);
-  box-shadow: 0 0 0 2px var(--ink), 0 5px 0 var(--ink), 0 14px 16px -6px rgb(110 66 0 / 50%);
+  background: var(--case-soft);
+  box-shadow: 0 0 0 2px var(--ink), 0 5px 0 var(--ink), 0 14px 16px -6px rgb(23 35 63 / 50%);
   transform: translateY(-0.125rem) scale(1.08);
 }
 
@@ -165,16 +211,15 @@
   font: 600 var(--text-sm) / 1 var(--font-code);
 }
 
-/* The dashboard is in a yellow case, in the color of Patch's place on the first screen. */
 .desk {
   padding: 0 0.625rem 0.75rem;
   border-radius: 1.25rem;
-  background: linear-gradient(#ffdc6e, #ffc937 4rem, #f3b21c);
+  background: linear-gradient(var(--case-top), var(--case-mid) 4rem, var(--case-low));
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 60%),
-    inset 0 -3px 0 rgb(120 70 0 / 20%),
-    0 7px 0 #b87a05,
-    0 34px 48px -18px rgb(110 66 0 / 55%);
+    inset 0 2px 0 rgb(255 255 255 / 45%),
+    inset 0 -3px 0 rgb(20 20 60 / 20%),
+    0 7px 0 var(--case-lip),
+    0 34px 48px -18px rgb(23 35 63 / 55%);
 }
 
 .desk-head {
@@ -192,7 +237,7 @@
 }
 
 .visit .around {
-  --lip: #b87a05;
+  --lip: var(--case-lip);
 }
 
 .glass {
@@ -201,7 +246,7 @@
   overflow: hidden;
   border-radius: 0.75rem;
   background: #f6f7f9;
-  box-shadow: inset 0 0 0 1px rgb(120 70 0 / 20%);
+  box-shadow: inset 0 0 0 1px rgb(23 35 63 / 20%);
 }
 
 .camera {
@@ -216,7 +261,7 @@
 
 /* The top bar goes on to the edges of the case, also when the dashboard is smaller. */
 .visit .dash-bar {
-  box-shadow: 0 0 0 100rem #132238;
+  box-shadow: 0 0 0 100rem #ffcf47;
   clip-path: inset(0 -100rem);
 }
 
@@ -237,11 +282,26 @@
 }
 
 .window .lit {
-  box-shadow: 0 0 0 4px var(--mark-line), 0 0 0 6px var(--ink), 0 14px 26px -4px rgb(23 35 63 / 45%);
+  box-shadow: 0 0 0 4px var(--case-mid), 0 0 0 6px var(--ink), 0 14px 26px -4px rgb(23 35 63 / 45%);
+}
+
+/* Each subject has its color, as in the real dashboard. */
+.sources {
+  --fill: #ffe7a6;
+  --strong: #ffd35c;
+}
+
+.top-pages {
+  --fill: #ffd9d0;
+  --strong: #ffb5a5;
+}
+
+.clicks {
+  --strong: #bcd4f9;
 }
 
 .lit .mine {
-  background: #ffe08a;
+  background: var(--strong);
 }
 
 .rows .mine b::before {
@@ -505,7 +565,6 @@
   opacity: 0;
 }
 
-/* The line is Patch's leash: yellow, with a dark edge. */
 .visit .wire {
   position: absolute;
   inset: 0;
@@ -529,12 +588,12 @@
 }
 
 .wire .line {
-  stroke: var(--mark-line);
+  stroke: var(--case-mid);
   stroke-width: 5;
 }
 
 .wire circle {
-  fill: var(--mark-line);
+  fill: var(--case-mid);
   stroke: var(--ink);
   stroke-width: 2.5;
 }
@@ -718,7 +777,7 @@
 .bars i {
   height: calc(var(--part) * 2.75rem);
   border-radius: 2px 2px 0 0;
-  background: #f6c544;
+  background: #6f9ff0;
 }
 
 /* The front of the envelope covers the lower part of the letter. */
@@ -1501,10 +1560,13 @@ details p {
     order: 2;
     min-width: 0;
     padding-block: 0.625rem 0.25rem;
+    background: linear-gradient(var(--case-mid), var(--case-low) 6rem);
   }
 
+  /* The text is on the darkest shade here. */
   .desk-head {
     order: 1;
+    color: #fff;
   }
 
   .free .boat {

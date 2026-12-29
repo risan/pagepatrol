@@ -80,7 +80,7 @@ const LINE: &str = "#dce2eb";
 /// Links have the dark shade, because yellow is too light for text on white.
 const ACCENT: &str = "#855400";
 const ACCENT_FILL: &str = "#ffcf47";
-const BAR: &str = "#f6c544";
+const BAR: &str = "#6f9ff0";
 const UP: &str = "#08734d";
 const DOWN: &str = "#b42828";
 const CHART_HEIGHT: f64 = 44.0;
