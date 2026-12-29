@@ -95,23 +95,16 @@ export function makeVisitor(number) {
   return { root, body, legs };
 }
 
-/** A pointer of a mouse, as a soft piece of shiny plastic. Its tip is at 0. */
+/** A pointer of a mouse, as a piece of shiny plastic. Its tip is at 0. */
 export function makePointer(color) {
   const root = group();
-  const corners = [[0.012, -0.012], [0.44, -0.185], [0.25, -0.25], [0.185, -0.44]];
-  const shape = new T.Shape();
-  // Each corner is cut, and a curve goes around it.
-  corners.forEach(([x, y], at) => {
-    const near = ([toX, toY]) => {
-      const share = 0.05 / Math.hypot(toX - x, toY - y);
-      return [x + (toX - x) * share, y + (toY - y) * share];
-    };
-    shape[at ? 'lineTo' : 'moveTo'](...near(corners.at(at - 1)));
-    shape.quadraticCurveTo(x, y, ...near(corners[(at + 1) % corners.length]));
-  });
-  shape.closePath();
-  const layer = (depth, size, thick) => new T.ExtrudeGeometry(shape, { depth, curveSegments: 6, bevelEnabled: true, bevelThickness: thick, bevelSize: size, bevelSegments: 6 });
-  sculpt().feel(0.4).add(layer(0.03, 0.062, 0.025), '#fff', 0, 0, 0).feel(0.9).add(layer(0.03, 0.018, 0.04), color, 0, 0, 0.045).done(root);
+  const arrow = (grow) => {
+    const shape = new T.Shape();
+    [[0, 0], [0, -0.42], [0.105, -0.325], [0.175, -0.475], [0.25, -0.44], [0.185, -0.295], [0.32, -0.285]].forEach(([x, y], at) => shape[at ? 'lineTo' : 'moveTo'](x, y));
+    shape.closePath();
+    return new T.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.025, bevelSize: grow, bevelSegments: 4 });
+  };
+  sculpt().feel(0.5).add(arrow(0.045), '#fff', 0, 0, 0).feel(0.8).add(arrow(0.008), color, 0, 0, 0.045).done(root);
   return root;
 }
 
