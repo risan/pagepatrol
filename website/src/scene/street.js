@@ -12,17 +12,17 @@ import { makeView } from './view.js';
 const AWAY = 17;
 const TILT = 0.235;
 /** Visitors have a lane for each direction, and Patch has one in front of them. */
-const LANES = { '-1': 0.33, 1: 0.87 };
+const LANES = { '-1': 0.31, 1: 0.89 };
 const LANE = 1.65;
 /** The room between two visitors, and beside Patch, when one of them goes across the lanes. */
 const GAP = 0.56;
 const CROSS = 0.85;
 const SIZE = 0.92;
 /** A visitor walks to this depth in a house, and then this far to the side, behind the wall. */
-const INSIDE = HOUSE.front - 0.36;
+const INSIDE = HOUSE.front - (ROOM.deep + ROOM.wall) / 2;
 const ASIDE = 0.75;
 /** After this much of the way to the side, the door can close. */
-const CLEAR = 0.55;
+const CLEAR = 0.6;
 /** A door needs this long to open, less than a visitor needs to reach it. */
 const SWING = 0.4;
 /** The hammer hits this long after the start of a swing. */
@@ -182,11 +182,8 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       const left = (house.door - one.x) * way;
       if (one.mode === 'walk' && left <= 0) {
         one.x = house.door;
-        one.mode = house.state === 'fine' ? 'door' : 'stuck';
+        one.mode = 'door';
         one.since = clock;
-        if (one.mode === 'stuck') {
-          float('?', 'ask', one.x, 1.05, one.z);
-        }
       } else if ((one.x - place.center) * way > place.half + 0.6) {
         drop(one.model.root);
         return false;
@@ -194,20 +191,24 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     } else if (one.mode === 'door') {
       // The way to the door goes across the other lane.
       goal = PI;
-      if (!crowd.some((other) => other !== one && other.lane <= one.lane && Math.abs(other.x - one.x) < GAP - 0.001)) {
+      if (house.state !== 'fine') {
+        one.mode = 'stuck';
+        one.since = clock;
+        float('?', 'ask', one.x, 1.05, one.z);
+      } else if (!crowd.some((other) => other !== one && other.lane <= one.lane && Math.abs(other.x - one.x) < GAP - 0.001)) {
         one.mode = 'enter';
+        // When the house leans, its visitor leans with it.
+        house.body.add(one.model.root);
       } else if (clock - one.since > 2) {
         one.mode = 'leave';
       }
     } else if (one.mode === 'enter') {
-      one.z -= one.pace * dt;
+      one.z = Math.max(INSIDE, one.z - one.pace * dt);
       goal = PI;
-      if (one.z < INSIDE) {
+      if (one.z === INSIDE) {
         tell.came(house.path);
         float('+1', 'came', house.door, 1.5, HOUSE.front);
         one.mode = 'inside';
-        guests.push(one);
-        return false;
       }
     } else if (one.mode === 'inside') {
       one.x -= one.pace * dt;
@@ -229,8 +230,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     one.step += moved * 9;
     const swing = dt ? Math.sin(one.step) * clamp(moved / dt / one.pace, 0, 1) : 0;
     const { root, body, legs } = one.model;
-    // Up the step in front of the door.
-    root.position.set(one.x, ROOM.floor * clamp((0.12 - one.z) / 0.16, 0, 1), one.z);
+    // Up the step in front of the door, before the shoes reach it.
+    const up = ROOM.floor * clamp((LANES[-1] - one.z) / 0.2, 0, 1);
+    root.position.set(root.parent === house.body ? one.x - house.x : one.x, up, one.z);
     root.rotation.y = one.turn;
     body.position.y = 0.16 + Math.abs(swing) * 0.035;
     body.rotation.z = swing * 0.06;
@@ -479,6 +481,8 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
     guests = guests.filter((one) => moveVisitor(one, dt));
     crowd = crowd.filter((one) => moveVisitor(one, dt));
+    guests.push(...crowd.filter(({ mode }) => mode === 'inside'));
+    crowd = crowd.filter(({ mode }) => mode !== 'inside');
     houses.forEach((house) => moveDoor(house, dt));
     bugs.forEach((bug) => moveBug(bug, dt));
     movePatch(dt);
