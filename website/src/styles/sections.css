@@ -782,7 +782,7 @@
 .bars i {
   height: calc(var(--part) * 2.75rem);
   border-radius: 2px 2px 0 0;
-  background: #6f9ff0;
+  background: #f38d7b;
 }
 
 /* The front of the envelope covers the lower part of the letter. */

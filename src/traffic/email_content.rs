@@ -80,7 +80,8 @@ const LINE: &str = "#dce2eb";
 /// Links have the dark shade, because yellow is too light for text on white.
 const ACCENT: &str = "#855400";
 const ACCENT_FILL: &str = "#ffcf47";
-const BAR: &str = "#6f9ff0";
+/// Page views have the same color in the dashboard.
+const BAR: &str = "#f38d7b";
 const UP: &str = "#08734d";
 const DOWN: &str = "#b42828";
 const CHART_HEIGHT: f64 = 44.0;
