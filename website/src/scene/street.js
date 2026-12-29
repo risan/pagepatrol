@@ -439,9 +439,12 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     dust.clear();
     labels.replaceChildren();
     if (bugs.length) {
-      place.center = middle();
+      // Patch waits beside the house that broke last.
+      dog.bug = bugs.at(-1);
+      dog.x = dog.bug.house.x - 1;
     }
 
+    place.center = middle();
     tick(0);
     // A moment with open eyes.
     patch.move(1, 1, {});
@@ -502,7 +505,11 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   new ResizeObserver(() => {
     if (canvas.clientWidth !== place.width || canvas.clientHeight !== place.height) {
       measure();
-      draw();
+      if (update()) {
+        draw();
+      } else {
+        still();
+      }
     }
   }).observe(canvas);
 

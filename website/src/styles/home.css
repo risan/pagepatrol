@@ -609,7 +609,7 @@ h1 {
 
 /* It keeps its room, so that nothing moves. */
 .log-head button[hidden] {
-  display: inline-flex;
+  display: inline-flex !important;
   visibility: hidden;
 }
 
@@ -945,7 +945,7 @@ html:not([data-still]) #motion .play {
 @media (max-width: 23rem) {
   /* Room for the longest text. */
   .log.broke {
-    min-height: 14.25rem;
+    min-height: 15.75rem;
   }
 
   .log .log-head button {
@@ -953,13 +953,18 @@ html:not([data-still]) #motion .play {
     margin: 0.5rem 0 0;
   }
 
+  /* Where a visitor comes from is below the city. */
   .log li {
     grid-template-columns: 1fr auto;
+    row-gap: 0;
   }
 
-  .log li span,
-  .repair li::before {
-    display: none;
+  .log li span {
+    grid-area: 2 / 1;
+  }
+
+  .log li code {
+    grid-area: 1 / 2 / 3;
   }
 }
 
@@ -1265,6 +1270,17 @@ html:not([data-still]) #motion .play {
 
   .site-error code {
     display: inline;
+  }
+}
+
+@media (max-width: 23rem) {
+  /* The place of an error is below its name. */
+  .site-error code {
+    display: block;
+  }
+
+  .sites :is(.site-fine, .site-error) {
+    min-height: 2.5rem;
   }
 }
 

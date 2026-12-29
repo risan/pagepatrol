@@ -18,6 +18,8 @@ const COLORS = ['#e11d48', '#7c3aed', '#0b7a53', '#c2410c', '#1d4ed8', '#be1e8c'
 const DEEP = 1.25;
 /** Where the name of a visitor starts, from the pointer. */
 const LABEL = 0.34;
+/** So many visitors can wait for a free place. */
+const QUEUE = 12;
 /** The steps of a repair, in seconds. */
 const HIT = 0.55;
 const BONK = 0.42;
@@ -45,6 +47,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   let count = first;
   let pressed = 9;
   let guests = [];
+  let waiting = [];
   let job = null;
   let stuck = 9;
   const eye = { x: 0, y: 0, until: 0, atX: 0, atY: 0 };
@@ -100,6 +103,14 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   }
 
   function measure() {
+    // A repair and the visitors belong to the old size, so they end before it changes.
+    if (place && canvas.clientWidth !== place.wide) {
+      clearGuests();
+      if (job) {
+        complete();
+      }
+    }
+
     const { width, height } = canvas.getBoundingClientRect();
     const small = width < 832;
     const unit = small ? clamp(width / 6.1, 58, 76) : 100;
@@ -171,43 +182,79 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
    * the way, the color and the time are different for each one.
    */
   function visit({ city, flag }, counted) {
-    const { frame, small } = place;
-    // On a phone the text fills the window, so they come to the free place beside Patch.
-    const side = small ? 1 : pick([-1, 1]);
-    const edge = frame.x + frame.w / 2 + (side * frame.w) / 2;
-    const used = guests.map(({ color }) => color);
-    const color = pick(COLORS.filter((one) => !used.includes(one))) ?? pick(COLORS);
-    const model = makePointer(color);
-    model.scale.setScalar(small ? 0.9 : 1.15);
     const label = document.createElement('span');
     label.className = 'pointer-name';
-    label.style.setProperty('--tone', color);
     const picture = new Image(20, 20);
     picture.src = flag;
     label.append(picture, city);
     labels.append(label);
-    world.add(model);
-    // They stop beside the text, on the side where they came in, with room for the name.
+    waiting.push({ label, counted, wide: label.offsetWidth / place.unit });
+    label.hidden = true;
+    if (waiting.length > QUEUE) {
+      dismiss(waiting.shift());
+    }
+  }
+
+  function dismiss({ label, counted }) {
+    label.remove();
+    counted();
+  }
+
+  /**
+   * The places where a pointer with a name of this width can stop: beside the text, or beside Patch when the text needs
+   * the room. `rows` has a height for each pointer, so that no name covers another one.
+   */
+  function areas(wide) {
+    const { frame, small, text, right, home, w } = place;
     const title = spot(word);
-    const wide = label.offsetWidth / place.unit;
-    const [textLeft, textRight] = place.text;
-    let area = side < 0 ? [frame.x + 0.24, textLeft - wide - LABEL - 0.1] : [textRight + 0.15, Math.min(edge - 1.3, place.w - wide - LABEL - 0.06)];
-    let rows = [title.y - title.h, title.y - title.h - 0.75];
-    if (small) {
-      area = [place.home + 0.8 + wide, edge - 0.35];
-      rows = [frame.y + 0.9, frame.y + 1.8];
+    const rows = [0, 0.3, 0.6].map((down) => title.y - title.h - down);
+    const beside = [
+      { side: -1, from: frame.x + 0.24, to: text[0] - wide - LABEL - 0.1, rows, aside: LABEL },
+      { side: 1, from: text[1] + 0.15, to: Math.min(right - 1.3, w - wide - LABEL - 0.06), rows, aside: LABEL },
+    ].filter(({ from, to }) => !small && from <= to);
+    if (beside.length) {
+      return beside;
     }
 
-    const spots = Array.from({ length: pick([1, 2, 2, 3]) }, () => ({ x: between(Math.min(...area), area[1]), y: between(...rows) }));
+    const to = right - 0.35;
+    return [{ side: 1, from: Math.min(to, home + 0.8 + wide), to, rows: [0.86, 1.21, 1.56, 1.91].map((up) => frame.y + up), aside: -wide - 0.08 }];
+  }
+
+  /** Lets a waiting visitor in. False when all places are taken. */
+  function enter({ label, counted, wide }) {
+    const free = areas(wide).flatMap(({ rows, ...area }) => rows.map((row, lane) => ({ ...area, row, lane })))
+      .filter(({ side, lane }) => !guests.some((one) => one.side === side && one.lane === lane));
+    if (!free.length) {
+      return false;
+    }
+
+    const { side, from, to, row, lane, aside } = pick(free);
+    const { frame, small } = place;
+    const edge = side < 0 ? frame.x : place.right;
+    const used = guests.map(({ color }) => color);
+    const color = pick(COLORS.filter((one) => !used.includes(one))) ?? pick(COLORS);
+    const model = makePointer(color);
+    model.scale.setScalar(small ? 0.9 : 1.15);
+    world.add(model);
+    label.style.setProperty('--tone', color);
+    label.hidden = false;
     const one = {
-      model, color, label, side, edge, counted, spots,
-      // On a phone the name is on the left of the pointer.
-      aside: small ? -wide - 0.08 : LABEL,
-      x: edge + side * between(1.2, 2.2), y: small ? frame.y + between(-0.5, 2.5) : frame.y - between(0.6, frame.h - 0.6), z: 0.5,
+      model, color, label, side, edge, counted, lane, aside,
+      spots: Array.from({ length: pick([1, 2, 2, 3]) }, () => ({ x: between(from, to), y: row })),
+      x: edge + side * between(1.2, 2.2), y: row + between(-1.2, 1.2), z: 0.5,
       vx: 0, vy: 0, wait: 0, click: 9, hurry: between(0.7, 1.5), exit: between(-1.5, 1.5),
     };
     moveGuest(one, 0);
     guests.push(one);
+    return true;
+  }
+
+  /** All visitors go at once, and are counted. */
+  function clearGuests() {
+    guests.forEach(leave);
+    waiting.forEach(dismiss);
+    guests = [];
+    waiting = [];
   }
 
   function moveGuest(one, dt) {
@@ -646,6 +693,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   function tick(dt) {
     clock += dt;
     guests = guests.filter((one) => moveGuest(one, dt));
+    waiting = waiting.filter((one) => !enter(one));
     if (plaster.visible) {
       movePlaster(dt);
     }
@@ -686,6 +734,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
 
     hammer.root.visible = false;
     job = null;
+    stuck = 9;
     dog.x = place.home;
   }
 
@@ -716,17 +765,13 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   draw();
   const update = makeLoop({ element: canvas, view, measure, tick, draw, rest });
   new ResizeObserver(() => {
-    // The places of a repair belong to the old size, so it ends here.
-    if (job && canvas.clientWidth !== place.wide) {
-      complete();
-      measure();
-      rest();
-      return;
-    }
-
     measure();
-    tick(0);
-    draw();
+    if (update()) {
+      tick(0);
+      draw();
+    } else {
+      rest();
+    }
   }).observe(canvas);
 
   return {
@@ -737,8 +782,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     fix,
     /** The motion was paused: the pointers that are still on the page would only stand in the way. */
     clear() {
-      guests.forEach(leave);
-      guests = [];
+      clearGuests();
       draw();
     },
   };
