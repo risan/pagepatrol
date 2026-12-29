@@ -227,3 +227,12 @@ export const guests = [
   ['Oslo', 'from DuckDuckGo', '/'],
   ['Nairobi', 'from a newsletter', '/signup'],
 ];
+
+/** The websites of the street, with the visitors of today and the error that Patch finds there. */
+export const websites = [
+  { domain: 'example.com', visitors: 216, error: 'ChunkLoadError', file: 'src/main.ts:12' },
+  { domain: 'shop.example.com', visitors: 142, error: 'RangeError', file: 'src/lib/price.ts:9' },
+  { domain: 'app.example.com', visitors: 88, error: 'TypeError', file: 'src/pages/Signup.vue:48' },
+  { domain: 'blog.example.com', visitors: 164, error: 'SyntaxError', file: 'src/lib/post.ts:31' },
+  { domain: 'docs.example.com', visitors: 57, error: 'ReferenceError', file: 'src/pages/Search.vue:22' },
+];

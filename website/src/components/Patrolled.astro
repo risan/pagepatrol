@@ -3,43 +3,13 @@
 import { BugIcon, CheckIcon, MousePointer2Icon, PauseIcon, PlayIcon, UsersIcon } from '@lucide/astro';
 import { guests, periods } from '../lib/demo';
 
-const today = String(periods[0].days.at(-1)).padStart(4, '0');
+const today = periods[0].days.at(-1);
 ---
 
 <div class="watch" id="watch" data-guests={JSON.stringify(guests)}>
   <div class="post" aria-hidden="true">
+    <img src="/patch.webp" alt="" width="1400" height="560" />
     <p class="bark" data-bark hidden></p>
-    <svg class="patch" data-patch viewBox="0 0 128 118">
-      <g stroke="#17233f" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
-        <path fill="#fff" d="M29 52C28 68 30 78 35 89 41 106 51 115 64 115S87 106 93 89C98 78 100 68 99 52Z"></path>
-        <path fill="#ff8f7a" stroke="none" d="M68 52C66 68 70 82 81 84 91 86 95 74 95 52Z"></path>
-        <path class="ear left" fill="#ff8f7a" d="M30 47C17 49 7 63 8 80 9 93 18 99 25 93 34 85 35 68 37 54Z"></path>
-        <path class="ear right" fill="#ff8f7a" d="M98 47C111 49 121 63 120 80 119 93 110 99 103 93 94 85 93 68 91 54Z"></path>
-        <g class="cap">
-          <path fill="#2759bd" d="M27 46C15 22 38 10 64 10S113 22 101 46Z"></path>
-          <path fill="#17233f" d="M27 45C45 37 83 37 101 45 98 58 82 60 64 60S30 58 27 45Z"></path>
-          <path fill="#ffd65c" stroke="none" d="m64 14 4.4 8.4 9.4 1.5-6.7 6.7 1.5 9.4-8.6-4.3-8.6 4.3 1.5-9.400-6.700-6.700 9.400-1.500Z"></path>
-        </g>
-        <path fill="none" d="M64 92V98M64 98C60 105 51 105 47 100M64 98C68 105 77 105 81 100"></path>
-      </g>
-      <g class="eyes" fill="#17233f"><ellipse cx="48" cy="73" rx="6" ry="7.5"></ellipse><ellipse cx="80" cy="73" rx="6" ry="7.5"></ellipse></g>
-      <g data-look fill="#fff"><circle cx="49" cy="71" r="2.4"></circle><circle cx="81" cy="71" r="2.4"></circle></g>
-      <path fill="#17233f" d="M52 85C52 79 76 79 76 85 76 91 69 95 64 95S52 91 52 85Z"></path>
-    </svg>
-    <span class="paw rest"></span>
-    <div class="counter" data-counter>
-      <span class="plunger"></span>
-      <svg class="arm" viewBox="0 0 128 176">
-        <g fill="none" stroke-linecap="round"><path d="M22 200C8 100 14 42 88 34" stroke="#17233f" stroke-width="35"></path><path d="M22 200C8 100 14 42 88 34" stroke="#fff" stroke-width="27"></path></g>
-        <rect x="70" y="16" width="52" height="35" rx="17" fill="#fff" stroke="#17233f" stroke-width="4"></rect>
-        <path d="M72 27V40" stroke="#fff" stroke-width="9"></path>
-        <path d="M89 36V49M105 36V49" stroke="#17233f" stroke-width="3.500" stroke-linecap="round"></path>
-      </svg>
-      <span class="wheels" data-wheels>
-        {[...today].map((digit) => <span class="wheel"><span style={`--digit:${digit}`}>{[...'0123456789'].map((one) => <i>{one}</i>)}</span></span>)}
-      </span>
-      <span class="counter-name">visitors today</span>
-    </div>
   </div>
 
   <div class="browser" data-window>
@@ -47,7 +17,7 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
     <div class="browser-page">
       <h1>
         Know who visits, and what{' '}
-        <span class="breaks" data-word>breaks<svg class="plaster" viewBox="0 0 100 60" aria-hidden="true"><g stroke="#17233f" stroke-width="3" stroke-linejoin="round"><rect x="4" y="19" width="92" height="22" rx="11" fill="#ffc9a3" transform="rotate(-24 50 30)"></rect><rect x="4" y="19" width="92" height="22" rx="11" fill="#ffd9bd" transform="rotate(24 50 30)"></rect></g><g fill="#c98a63"><circle cx="45" cy="26" r="2"></circle><circle cx="55" cy="26" r="2"></circle><circle cx="45" cy="34" r="2"></circle><circle cx="55" cy="34" r="2"></circle></g></svg></span>
+        <span class="unseen">breaks</span><span class="breaks" data-word aria-hidden="true">{[...'breaks'].map((letter) => <i>{letter}</i>)}</span>
       </h1>
       <p class="lead">
         PagePatrol is analytics and error tracking for your own websites. It is one small program on your own server.
@@ -59,13 +29,21 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
     </div>
     <div class="logs" data-nosnippet>
       <section class="log came">
-        <h2><MousePointer2Icon size={20} fill="#8fbcfa" aria-hidden="true" /> Who came <button type="button" data-crowd><UsersIcon size={16} aria-hidden="true" /> Send a crowd</button></h2>
+        <div class="log-head">
+          <span class="tile"><MousePointer2Icon size={20} fill="#8fbcfa" aria-hidden="true" /></span>
+          <h2>Who came</h2> <p><b data-count>{today}</b> today</p>
+          <button type="button" data-crowd><UsersIcon size={16} aria-hidden="true" /> Send a crowd</button>
+        </div>
         <ul data-guests-list>
           {guests.slice(0, 3).map(([city, source, path]) => <li><b>{city}</b> <span>{source}</span> <code>{path}</code></li>)}
         </ul>
       </section>
-      <section class="log broke">
-        <h2><BugIcon size={20} fill="#ff8f7a" aria-hidden="true" /> What broke <button type="button" data-break><BugIcon size={16} aria-hidden="true" /> Break this page</button></h2>
+      <section class="log broke" data-broke>
+        <div class="log-head">
+          <span class="tile"><BugIcon size={20} fill="#ff8f7a" aria-hidden="true" /></span>
+          <h2>What broke</h2>
+          <button type="button" data-break><BugIcon size={16} aria-hidden="true" /> Break this page</button>
+        </div>
         <p class="fine" data-fine><CheckIcon size={18} stroke-width={3} aria-hidden="true" /> <span data-fine-text>All fine. Patch is watching.</span></p>
         <p class="dare" data-dare>Do you want to see an error? Break the headline.</p>
         <div class="report" data-report hidden>
@@ -75,11 +53,8 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
         </div>
       </section>
     </div>
-    <div class="crawler" data-bug aria-hidden="true" hidden><svg viewBox="0 0 48 48">
-      <g stroke="#17233f" stroke-width="3" stroke-linecap="round"><path d="M10 16 4 11M9 26H2M11 35l-6 5M38 16l6-5M39 26h7M37 35l6 5M19 9l-4-6M29 9l4-6" fill="none"></path><circle cx="24" cy="12" r="7" fill="#17233f"></circle><ellipse cx="24" cy="28" rx="14" ry="16" fill="#ff8f7a"></ellipse><path d="M24 13v31"></path></g>
-      <g fill="#17233f"><circle cx="17" cy="23" r="2.5"></circle><circle cx="31" cy="23" r="2.5"></circle><circle cx="17" cy="33" r="2.5"></circle><circle cx="31" cy="33" r="2.5"></circle></g>
-    </svg></div>
   </div>
+  <canvas data-canvas aria-hidden="true"></canvas>
   <div class="pointers" data-pointers aria-hidden="true"></div>
   <p class="watch-note">
     <span>These visitors are made up. You are the real one.</span>
@@ -96,19 +71,16 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
   const guests: [string, string, string][] = JSON.parse(watch.dataset.guests!);
   const page = $('window');
   const word = $('word');
-  const bug = $('bug');
   const bark = $('bark');
-  const wheels = [...$('wheels').querySelectorAll<HTMLElement>('.wheel > span')];
-  const COLORS = ['#5b9bf3', '#ff8f7a', '#4fc08d', '#a48bf0', '#ffb13d'];
 
-  let count = Number(wheels.map((wheel) => wheel.style.getPropertyValue('--digit')).join(''));
+  // The 3D parts. Without them, everything below still works on the page itself.
+  let desk: ReturnType<typeof import('../scene/desk.js').startDesk> | undefined;
+  let count = Number($('count').textContent);
   let next = 3;
   let broken = false;
   let shown = false;
   let quiet = 0;
   let repair = 0;
-
-  const wait = (time: number) => new Promise((done) => setTimeout(done, time));
 
   function say(text: string, time = 2600) {
     bark.textContent = text;
@@ -117,18 +89,11 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
     quiet = window.setTimeout(() => (bark.hidden = true), time);
   }
 
-  /** Starts a CSS animation again from its beginning. */
-  function replay(element: Element, name: string) {
-    element.classList.remove(name);
-    void element.getBoundingClientRect();
-    element.classList.add(name);
-  }
-
-  /** Patch presses the counter once. */
-  function click(city: string, source: string, path: string) {
+  /** One more visitor: Patch presses the counter, and the list has a new row. */
+  function add([city, source, path]: [string, string, string]) {
     count += 1;
-    [...String(count).padStart(4, '0')].forEach((digit, at) => wheels[at].style.setProperty('--digit', digit));
-    replay($('counter'), 'pressed');
+    $('count').textContent = String(count);
+    desk?.press(count);
 
     const row = document.createElement('li');
     const parts = [['b', city], ['span', source], ['code', path]].map(([tag, text]) => {
@@ -143,54 +108,12 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
     list.lastElementChild!.remove();
   }
 
-  /** One made-up visitor: a pointer that comes in, reads, and leaves. */
-  async function visit() {
+  function visit() {
     const guest = guests[next++ % guests.length];
-    if (!moving()) {
-      click(...guest);
-      return;
-    }
-
-    const color = COLORS[next % COLORS.length];
-    const pointer = document.createElement('div');
-    pointer.className = 'pointer';
-    pointer.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 3l6.500 17 2.600-7.100L20 10z" fill="${color}" stroke="#17233f" stroke-width="2" stroke-linejoin="round"/></svg><span></span>`;
-    pointer.querySelector('span')!.textContent = guest[0];
-    $('pointers').append(pointer);
-
-    const all = watch.getBoundingClientRect();
-    const box = page.getBoundingClientRect();
-    const left = box.left - all.left;
-    const top = box.top - all.top;
-    const fromLeft = Math.random() < 0.5;
-    const at = (x: number, y: number) => `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    const doorY = top + box.height * (0.15 + Math.random() * 0.5);
-    const start = at(fromLeft ? left - 220 : left + box.width + 160, doorY + (Math.random() - 0.5) * 160);
-    const door = at(fromLeft ? left : left + box.width, doorY);
-    const spot = () => at(left + box.width * (0.12 + Math.random() * 0.7), top + box.height * (0.12 + Math.random() * 0.26));
-    const go = (from: string, to: string, duration: number, easing: string) =>
-      pointer.animate([{ transform: from }, { transform: to }], { duration, easing, fill: 'forwards' }).finished;
-
-    try {
-      const [one, two] = [spot(), spot()];
-      await go(start, door, 700, 'linear');
-      click(...guest);
-      await go(door, one, 900, 'cubic-bezier(0.2, 0.6, 0.3, 1)');
-      await wait(500 + Math.random() * 700);
-      await go(one, two, 1100, 'ease-in-out');
-      await wait(500 + Math.random() * 900);
-      await go(two, Math.random() < 0.5 ? start : door, 900, 'ease-in');
-    } catch {
-      // The motion was paused. The pointer goes away with it.
-    }
-
-    pointer.remove();
-  }
-
-  async function crowd() {
-    for (let at = 0; at < 10; at++) {
-      visit();
-      await wait(moving() ? 170 : 0);
+    if (desk && moving()) {
+      desk.visit(guest[0], () => add(guest));
+    } else {
+      add(guest);
     }
   }
 
@@ -201,24 +124,9 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
 
     broken = true;
     $('break').hidden = true;
-    word.classList.remove('fixed');
     word.classList.add('broken');
-    watch.classList.add('alarm');
     say('Woof! A bug!');
-
-    if (moving()) {
-      // The bug falls out of the word, and runs into the list of errors.
-      const box = page.getBoundingClientRect();
-      const from = word.getBoundingClientRect();
-      const to = $('fine').getBoundingClientRect();
-      const spot = (rect: DOMRect, turn: number) => `translate(${rect.left - box.left + 24}px, ${rect.top - box.top}px) rotate(${turn}deg)`;
-      bug.removeAttribute('hidden');
-      await bug
-        .animate([{ transform: `${spot(from, 180)} scale(0.4)` }, { transform: `${spot(from, 180)} translateY(-34px)`, offset: 0.25 }, { transform: spot(to, 165) }], { duration: 1500, easing: 'ease-in-out' })
-        .finished.catch(() => {});
-      bug.setAttribute('hidden', '');
-    }
-
+    await desk?.release();
     $('fine').hidden = $('dare').hidden = true;
     $('report').hidden = false;
     $('status').textContent = 'The page broke. PagePatrol shows the error and its line in the code.';
@@ -229,8 +137,8 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
     clearTimeout(repair);
     const focus = $('report').contains(document.activeElement);
     broken = false;
-    word.classList.replace('broken', 'fixed');
-    watch.classList.remove('alarm');
+    word.classList.remove('broken');
+    desk?.fix();
     $('report').hidden = true;
     $('fine').hidden = $('dare').hidden = false;
     $('fine-text').textContent = 'Fixed. Good dog.';
@@ -242,8 +150,16 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
     }
   }
 
-  $('crowd').addEventListener('click', crowd);
-  $('break').addEventListener('click', breakPage);
+  let told = false;
+  $('crowd').addEventListener('click', () => {
+    for (let at = 0; at < 10; at++) {
+      setTimeout(visit, moving() ? at * 170 : 0);
+    }
+  });
+  $('break').addEventListener('click', () => {
+    told = true;
+    breakPage();
+  });
   $('fix').addEventListener('click', fix);
 
   // The real visitor is counted once, too, and Patch looks at the pointer.
@@ -251,16 +167,11 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
   const notice = (event: PointerEvent) => {
     if (!met && page.contains(event.target as Node)) {
       met = true;
-      click('You', 'right now', '/');
+      add(['You', 'right now', '/']);
       say(`Hello, number ${count}!`);
     }
 
-    const eyes = $('look');
-    const box = $('patch').getBoundingClientRect();
-    const x = event.clientX - box.left - box.width / 2;
-    const y = event.clientY - box.top - box.height * 0.6;
-    const far = Math.max(Math.hypot(x, y), 60);
-    eyes.setAttribute('transform', `translate(${((x / far) * 2.6).toFixed(1)} ${((y / far) * 3).toFixed(1)})`);
+    desk?.look(event.clientX, event.clientY);
   };
   watch.addEventListener('pointermove', notice);
   watch.addEventListener('pointerdown', notice);
@@ -271,17 +182,30 @@ const today = String(periods[0].days.at(-1)).padStart(4, '0');
       visit();
     }
   }, 2600);
-  // The story of the bug plays once by itself.
-  let told = false;
-  $('break').addEventListener('click', () => (told = true));
-  setTimeout(() => {
-    if (!told && shown && moving()) {
-      breakPage();
-    }
-  }, 6500);
 
   const motion = document.querySelector<HTMLButtonElement>('#motion')!;
   motion.hidden = false;
   motion.addEventListener('click', toggleMotion);
-  onMotion((on) => (motion.querySelector('span')!.textContent = on ? 'Pause motion' : 'Play motion'));
+  onMotion((on) => {
+    motion.querySelector('span')!.textContent = on ? 'Pause motion' : 'Play motion';
+    if (!on) {
+      desk?.clear();
+    }
+  });
+
+  // The 3D code is large, so it loads after the text of the page.
+  const font = getComputedStyle(document.documentElement).getPropertyValue('--font-text');
+  Promise.all([import('../scene/desk.js'), document.fonts.load(`700 50px ${font}`).catch(() => {})])
+    .then(([{ startDesk }]) => {
+      const parts = { canvas: $<HTMLCanvasElement>('canvas'), labels: $('pointers'), browser: page, word, broke: $('broke') };
+      desk = startDesk(parts, count);
+      watch.dataset.ready = '';
+      // The story of the bug plays once by itself.
+      setTimeout(() => {
+        if (!told && shown && moving()) {
+          breakPage();
+        }
+      }, 7000);
+    })
+    .catch((error) => console.error(error));
 </script>

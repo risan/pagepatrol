@@ -15,6 +15,7 @@ import Copy from '../components/Copy.astro';
 import Errors from '../components/Errors.astro';
 import Field from '../components/Field.astro';
 import Patrolled from '../components/Patrolled.astro';
+import Street from '../components/Street.astro';
 import Traffic from '../components/Traffic.astro';
 import Page from '../layouts/Page.astro';
 import { number, report, site } from '../lib/demo';
@@ -185,6 +186,14 @@ const data = {
       </ul>
       <p class="more"><a href="/docs/client/">How to add the error client <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
     </div>
+  </section>
+
+  <section class="night" id="websites">
+    <div class="wrap head">
+      <h2>One patrol for all your websites</h2>
+      <p>Add as many websites as you like. Each one has its own report, and one report shows them all.</p>
+    </div>
+    <Street />
   </section>
 
   <section class="band cream" id="small">
