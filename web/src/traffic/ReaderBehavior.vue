@@ -100,6 +100,7 @@ const outboundColumns: GridColumn<Breakdown['outbound'][number]>[] = [
   <div class="reader-grid">
     <ReaderCard
       id="reading-completion"
+      class="tone-coral"
       title="Reading completion"
       :icon="BookOpenCheckIcon"
       :headline="rate(totals.completed_reads, totals.reading_views)"
@@ -161,6 +162,7 @@ const outboundColumns: GridColumn<Breakdown['outbound'][number]>[] = [
     </ReaderCard>
     <ReaderCard
       id="page-transitions"
+      class="tone-coral"
       title="Page transitions"
       :icon="RouteIcon"
       :headline="formatNumber(totals.transitions)"
@@ -190,6 +192,7 @@ const outboundColumns: GridColumn<Breakdown['outbound'][number]>[] = [
     </ReaderCard>
     <ReaderCard
       id="exit-pages"
+      class="tone-coral"
       title="Exit pages"
       :icon="LogOutIcon"
       :headline="formatNumber(totals.exits)"
@@ -215,6 +218,7 @@ const outboundColumns: GridColumn<Breakdown['outbound'][number]>[] = [
     </ReaderCard>
     <ReaderCard
       id="outbound-links"
+      class="tone-yellow"
       :unavailable="tagged"
       title="Outbound links"
       :icon="ExternalLinkIcon"

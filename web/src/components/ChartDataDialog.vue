@@ -255,15 +255,15 @@ onMounted(() => syncDialog(props.open));
 }
 
 .chart-data-button-primary {
-  border-color: var(--chart-accent);
-  background: var(--chart-accent);
-  color: #fff;
+  border-color: var(--accent-fill-dark);
+  background: var(--accent-fill);
+  color: var(--ink);
 }
 
 .chart-data-button-primary:hover {
-  border-color: var(--accent-dark);
-  background: var(--accent-dark);
-  color: #fff;
+  border-color: var(--accent-fill-dark);
+  background: var(--accent-fill-dark);
+  color: var(--ink);
 }
 
 .chart-data-button:focus-visible {

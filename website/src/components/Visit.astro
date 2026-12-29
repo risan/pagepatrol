@@ -1,0 +1,341 @@
+---
+/** One visit on both sides: the website that the visitor uses, and the place in the dashboard where it shows. */
+import { ArrowRightIcon, CheckIcon, SearchIcon } from '@lucide/astro';
+import Errors from './Errors.astro';
+import Icon, { type IconName } from './Icon.astro';
+import Traffic from './Traffic.astro';
+
+interface Stop {
+  icon: IconName;
+  time: string;
+  name: string;
+  title: string;
+  text: string;
+  demo: 'traffic' | 'errors';
+  /** The place in the demo, as a CSS selector. */
+  place: string;
+}
+
+const stops: Stop[] = [
+  { icon: 'sources', time: '14:30', name: 'Someone arrives', title: 'Where they came from', text: 'Search, social, AI assistants, other websites, and your campaigns.', demo: 'traffic', place: '.sources' },
+  { icon: 'pages', time: '14:30', name: 'They read', title: 'What they read', text: 'Your top pages, and how far people scroll.', demo: 'traffic', place: '.top-pages' },
+  { icon: 'click', time: '14:31', name: 'They click', title: 'What they clicked', text: 'Give a button a name, and its clicks are counted.', demo: 'traffic', place: '.clicks' },
+  { icon: 'code', time: '14:32', name: 'It breaks', title: 'The line in your own code', text: 'With source maps, you see your files and not the built ones.', demo: 'errors', place: '[data-view="31"] .trace' },
+  { icon: 'steps', time: '14:44', name: 'You look', title: 'The steps before the error', text: 'Which page, which click, and which request failed.', demo: 'errors', place: '[data-view="31"] .before-it' },
+  { icon: 'fixed', time: '15:10', name: 'You fix it', title: 'If your fix worked', text: 'Resolve the issue. It opens again if the error comes back.', demo: 'errors', place: '[data-view="31"] .issue-head' },
+];
+---
+
+<div class="visit" data-stop="0">
+  <ol class="trail">
+    {
+      stops.map(({ icon, time, name, title, text, demo, place }) => (
+        <li class={demo}>
+          <button type="button" data-demo={demo} data-place={place} data-title={title} data-text={text} aria-pressed="false">
+            <span class="tile"><Icon name={icon} size={24} /></span>
+            <span><small>{time}</small> <b>{name}</b></span>
+          </button>
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="desk">
+    <div class="desk-head">
+      <p class="caption" aria-live="off"><b>{stops[0].title}</b> <span>{stops[0].text}</span></p>
+      <button type="button" class="key around"><SearchIcon size={16} aria-hidden="true" /> <span>Look around</span></button>
+    </div>
+    <div class="glass">
+      <div class="camera">
+        <div data-side="traffic"><Traffic /></div>
+        <div data-side="errors" hidden><Errors /></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="boat" aria-hidden="true">
+    <p class="boat-bar"><i></i><i></i><i></i> <span data-url>example.com/blog/hello</span></p>
+    <div class="boat-page">
+      <div class="post-page">
+        <svg viewBox="0 0 280 120">
+          <rect width="280" height="120" fill="#cfe5ff" />
+          <circle cx="228" cy="30" r="14" fill="#ffd65c" />
+          <path d="M0 88q17-9 35 0t35 0 35 0 35 0 35 0 35 0 35 0 35 0v32H0Z" fill="#8fbcfa" />
+          <path d="M96 66h88l-20 26h-48Z" fill="#fff" stroke="#17233f" stroke-width="2.500" stroke-linejoin="round" />
+          <path d="M140 26 116 66h48Z" fill="#ff8f7a" stroke="#17233f" stroke-width="2.500" stroke-linejoin="round" />
+          <path d="M0 100q17-9 35 0t35 0 35 0 35 0 35 0 35 0 35 0 35 0v20H0Z" fill="#5f9af0" />
+        </svg>
+        <h4>How to fold a boat that floats</h4>
+        <p class="lines"><i></i><i></i><i></i><i></i></p>
+        <p class="lines"><i></i><i></i><i></i></p>
+        <p class="lines"><i></i><i></i><i></i><i></i></p>
+        <div class="offer">
+          <b>Fold with us</b>
+          <span class="press trial">Start free trial</span>
+        </div>
+      </div>
+      <div class="form-page">
+        <h4>Create your account</h4>
+        <span class="input">sam@example.com</span>
+        <span class="input">••••••••••</span>
+        <span class="press create">Create account</span>
+        <p class="oops">Something went wrong.</p>
+        <p class="welcome"><CheckIcon size={16} /> Welcome aboard!</p>
+        <em class="step-1">1</em><em class="step-2">2</em><em class="step-3">3</em>
+      </div>
+    </div>
+    <p class="from">from Hacker News</p>
+    <svg class="hand" viewBox="0 0 26 26" width="30" height="30">
+      <path d="M3 3 24 11.500 14.500 14.500 11.500 24Z" fill="#ffcf47" stroke="#17233f" stroke-width="2.250" stroke-linejoin="round" />
+    </svg>
+  </div>
+
+  <svg class="wire" aria-hidden="true">
+    <path class="halo"></path>
+    <path class="line"></path>
+    <circle r="6"></circle>
+  </svg>
+</div>
+
+<p class="visit-more">
+  <a href="/docs/tracking/">What the script can do <ArrowRightIcon size={16} aria-hidden="true" /></a>
+  <a href="/docs/client/">How to add the error client <ArrowRightIcon size={16} aria-hidden="true" /></a>
+</p>
+
+<script>
+  import { moving, onView } from '../lib/motion';
+
+  const visit = document.querySelector<HTMLElement>('.visit')!;
+  const stops = [...visit.querySelectorAll<HTMLButtonElement>('.trail button')];
+  const sides = [...visit.querySelectorAll<HTMLElement>('[data-side]')];
+  const caption = visit.querySelector('.caption')!;
+  const around = visit.querySelector<HTMLButtonElement>('.around')!;
+  const glass = visit.querySelector<HTMLElement>('.glass')!;
+  const camera = visit.querySelector<HTMLElement>('.camera')!;
+  const boat = visit.querySelector<HTMLElement>('.boat')!;
+  const url = visit.querySelector('[data-url]')!;
+  const wire = visit.querySelector<SVGSVGElement>('.wire')!;
+  const [halo, line] = wire.querySelectorAll('path');
+  const end = wire.querySelector('circle')!;
+  // Without this script, both parts of the dashboard are in full view.
+  visit.dataset.ready = '';
+  const wide = matchMedia('(min-width: 68.01rem)');
+
+  const LINE = 450;
+  const STAY = 5600;
+
+  let current = -1;
+  let lit: HTMLElement | undefined;
+  let turn = 0;
+  let frame = 0;
+  let next = 0;
+  let touring = true;
+  let visible = false;
+
+  function clear() {
+    turn += 1;
+    cancelAnimationFrame(frame);
+    lit?.classList.remove('lit');
+    lit = undefined;
+    visit.classList.remove('wired');
+  }
+
+  function open(side: string) {
+    sides.forEach((other) => (other.hidden = other.dataset.side !== side));
+  }
+
+  /** Moves the dashboard so that `box`, in its own size, fills the free part of the glass. */
+  function aim(box?: DOMRect) {
+    const { clientWidth: width, clientHeight: height } = glass;
+    if (!box && !wide.matches) {
+      // On a small screen the whole dashboard has its own size, and it scrolls.
+      camera.style.transform = 'none';
+      return;
+    }
+
+    if (!box) {
+      const scale = Math.min(width / camera.offsetWidth, height / camera.offsetHeight, 1);
+      camera.style.transform = `translate(${(width - camera.offsetWidth * scale) / 2}px, 0) scale(${scale})`;
+      return;
+    }
+
+    const left = wide.matches ? boat.getBoundingClientRect().right - glass.getBoundingClientRect().left + 88 : 12;
+    const room = width - left - (wide.matches ? 32 : 12);
+    // On a small screen the website covers the top of the glass.
+    const top = wide.matches ? 0 : 56;
+    const scale = Math.max(wide.matches ? 0.85 : 1, Math.min(1.7, room / box.width, (height - top - 64) / box.height));
+    const x = left + (room - box.width * scale) / 2 - box.x * scale;
+    const y = top + (height - top - box.height * scale) / 2 - box.y * scale;
+    // The top bar of the dashboard may not leave a hole above it.
+    camera.style.transform = `translate(${x}px, ${Math.min(0, y)}px) scale(${scale})`;
+  }
+
+  /** The place in the camera's own size, before the camera moves. */
+  function boxOf(place: HTMLElement) {
+    const scale = camera.getBoundingClientRect().width / camera.offsetWidth;
+    const own = camera.getBoundingClientRect();
+    const box = place.getBoundingClientRect();
+    return new DOMRect((box.x - own.x) / scale, (box.y - own.y) / scale, box.width / scale, box.height / scale);
+  }
+
+  function connect() {
+    const own = visit.getBoundingClientRect();
+    const from = boat.getBoundingClientRect();
+    const to = lit!.getBoundingClientRect();
+    let path = '';
+    if (wide.matches) {
+      const x = from.right - own.left;
+      const y = from.top + from.height * 0.5 - own.top;
+      const endX = to.left - own.left;
+      const endY = to.top + to.height / 2 - own.top;
+      const half = Math.max(28, (endX - x) / 2);
+      path = `M${x} ${y}C${x + half} ${y} ${endX - half} ${endY} ${endX} ${endY}`;
+    } else {
+      const x = from.left + from.width / 2 - own.left;
+      path = `M${x} ${from.bottom - own.top}V${to.top - own.top}`;
+    }
+
+    halo.setAttribute('d', path);
+    line.setAttribute('d', path);
+    const length = line.getTotalLength();
+    const draw = (part: number) => {
+      halo.style.strokeDasharray = line.style.strokeDasharray = `${length * part} ${length + 9}`;
+      const { x, y } = line.getPointAtLength(length * part);
+      end.setAttribute('cx', String(x));
+      end.setAttribute('cy', String(y));
+    };
+
+    visit.classList.add('wired');
+    if (!moving()) {
+      draw(1);
+      lit!.classList.add('lit');
+      return;
+    }
+
+    const began = performance.now();
+    const run = (now: number) => {
+      const part = moving() ? Math.min(1, Math.max(0, (now - began) / LINE)) : 1;
+      draw(1 - (1 - part) ** 2);
+      if (part < 1) {
+        frame = requestAnimationFrame(run);
+      } else {
+        lit?.classList.add('lit');
+      }
+    };
+    run(began);
+  }
+
+  /** Each stop stays for the same time, and longer when nobody looks. */
+  function wait() {
+    clearTimeout(next);
+    next = window.setTimeout(() => {
+      if (visible && touring && moving() && !document.hidden) {
+        go((current + 1) % stops.length);
+      } else if (touring) {
+        wait();
+      }
+    }, STAY);
+  }
+
+  function go(index: number) {
+    clear();
+    wait();
+    current = index;
+    const { demo, place, title, text } = stops[index].dataset;
+    visit.dataset.stop = String(index);
+    visit.classList.remove('free');
+    around.querySelector('span')!.textContent = 'Look around';
+    glass.scrollTo(0, 0);
+    url.textContent = index < 3 ? 'example.com/blog/hello' : 'example.com/signup';
+    caption.querySelector('b')!.textContent = title!;
+    caption.querySelector('span')!.textContent = text!;
+    stops.forEach((stop, at) => {
+      stop.setAttribute('aria-pressed', String(at === index));
+      stop.parentElement!.classList.toggle('past', at < index);
+    });
+    open(demo!);
+    camera.querySelector('#errors-demo')!.dispatchEvent(new Event('reset'));
+    lit = [...camera.querySelectorAll<HTMLElement>(place!)].find((found) => found.offsetParent)!;
+    aim(boxOf(lit));
+    // The line needs the last position of the place, so it waits for the camera.
+    const own = turn;
+    Promise.allSettled(camera.getAnimations().map((move) => move.finished)).then(() => {
+      if (own === turn) {
+        connect();
+      }
+    });
+  }
+
+  function lookAround() {
+    clear();
+    touring = false;
+    visit.classList.add('free');
+    around.querySelector('span')!.textContent = 'Follow the visit';
+    stops.forEach((stop, at) => {
+      stop.setAttribute('aria-pressed', 'false');
+      stop.parentElement!.classList.toggle('past', at <= current);
+    });
+    caption.querySelector('b')!.textContent = 'The whole dashboard';
+    caption.querySelector('span')!.textContent = 'It works. Change the period, or open an error.';
+    aim();
+  }
+
+  stops.forEach((stop, index) =>
+    stop.addEventListener('click', () => {
+      touring = false;
+      go(index);
+    }),
+  );
+  around.addEventListener('click', () => {
+    if (visit.classList.contains('free')) {
+      go(Math.max(0, current));
+    } else {
+      lookAround();
+    }
+  });
+  camera.addEventListener('pointerdown', () => (touring = false));
+  // A button of the demo can hide the place that the line shows.
+  camera.addEventListener('click', () => {
+    if (lit && !lit.offsetParent) {
+      lookAround();
+    }
+  });
+  // With the keyboard, the part in focus can be outside of the picture.
+  camera.addEventListener('focusin', (event) => {
+    if ((event.target as HTMLElement).matches(':focus-visible') && !visit.classList.contains('free')) {
+      lookAround();
+    }
+  });
+  camera.querySelectorAll<HTMLButtonElement>('button[data-go]').forEach((button) =>
+    button.addEventListener('click', () => {
+      open(button.dataset.go!);
+      lookAround();
+      camera.querySelector<HTMLElement>(`[data-side="${button.dataset.go}"] [data-go="${button.dataset.go}"]`)!.focus();
+    }),
+  );
+
+  onView(
+    visit,
+    (now) => {
+      visible = now;
+      if (now && touring && current < 0) {
+        go(0);
+      }
+    },
+    0.35,
+  );
+  // Also when the visitor opens another part of the demo, which has another height.
+  new ResizeObserver(() => {
+    if (visit.classList.contains('free')) {
+      aim();
+    }
+  }).observe(camera);
+  new ResizeObserver(() => {
+    if (visit.classList.contains('free')) {
+      aim();
+    } else if (current >= 0) {
+      go(current);
+    }
+  }).observe(glass);
+  aim();
+</script>

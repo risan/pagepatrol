@@ -276,7 +276,7 @@ function rowViews(row: { views: number }): number {
 <template>
   <section class="acquisition-section" aria-label="Acquisition">
     <div class="acquisition-layout">
-      <section class="panel acquisition-card" aria-labelledby="pages-heading">
+      <section class="panel acquisition-card tone-coral" aria-labelledby="pages-heading">
         <div class="acquisition-list-heading">
           <h2 id="pages-heading" class="section-title"><FilesIcon aria-hidden="true" />Pages</h2>
           <TabList id="page-tab" v-model="pageMode" panel="page-tabpanel" label="Page list" :tabs="pageTabs" />
@@ -317,7 +317,7 @@ function rowViews(row: { views: number }): number {
         </div>
       </section>
 
-      <section class="panel acquisition-card" aria-labelledby="sources-heading">
+      <section class="panel acquisition-card tone-yellow" aria-labelledby="sources-heading">
         <div class="acquisition-list-heading">
           <h2 id="sources-heading" class="section-title"><WaypointsIcon aria-hidden="true" />Traffic sources</h2>
           <TabList

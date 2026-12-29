@@ -73,7 +73,7 @@ interface MapShape {
 type CountryFeature = FeatureCollection['features'][number];
 
 const route = useRoute();
-const choroplethPalette = ['#d4e6fa', '#aacdf2', '#7baae1', '#5387c5', '#345d9c'];
+const choroplethPalette = ['#cdeedd', '#98dcba', '#5cbf91', '#2b9467', '#0f6a46'];
 const center = ref<[number, number]>([15, 24]);
 const projection = shallowRef<GeoProjection>();
 const zoom = ref(1);
@@ -821,6 +821,7 @@ function categoryLabel(key: GroupKey, name: string): string {
       </figure>
 
       <AudienceRows
+        class="tone-green"
         title="Top countries"
         kind="country"
         @preview="previewCountry"
@@ -833,6 +834,7 @@ function categoryLabel(key: GroupKey, name: string): string {
       />
 
       <AudienceRows
+        class="tone-green"
         title="Top cities"
         kind="city"
         @preview="previewCity"

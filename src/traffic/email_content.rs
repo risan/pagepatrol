@@ -77,8 +77,10 @@ struct Section {
 const INK: &str = "#132238";
 const MUTED: &str = "#56657a";
 const LINE: &str = "#dce2eb";
-const ACCENT: &str = "#5856aa";
-const BAR: &str = "#7f9fcc";
+/// Links have the dark shade, because yellow is too light for text on white.
+const ACCENT: &str = "#855400";
+const ACCENT_FILL: &str = "#ffcf47";
+const BAR: &str = "#6f9ff0";
 const UP: &str = "#08734d";
 const DOWN: &str = "#b42828";
 const CHART_HEIGHT: f64 = 44.0;
@@ -327,7 +329,7 @@ fn render_section(section: &Section) -> String {
     };
     let button = link.as_ref().map(|link| {
         format!(
-            r#"<td valign="top" style="padding:0 0 0 12px"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr><td bgcolor="{ACCENT}" style="border-radius:4px;background:{ACCENT}"><a href="{}" style="display:inline-block;padding:4px 10px;color:#ffffff;font-size:12px;font-weight:600;line-height:16px;text-decoration:none;white-space:nowrap">Open dashboard</a></td></tr></table></td>"#,
+            r#"<td valign="top" style="padding:0 0 0 12px"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr><td bgcolor="{ACCENT_FILL}" style="border-radius:4px;background:{ACCENT_FILL}"><a href="{}" style="display:inline-block;padding:4px 10px;color:#132238;font-size:12px;font-weight:600;line-height:16px;text-decoration:none;white-space:nowrap">Open dashboard</a></td></tr></table></td>"#,
             escape_html(link)
         )
     });

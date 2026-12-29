@@ -1,0 +1,144 @@
+---
+/** Three ways to start: with a coding agent, by hand, or only on your own computer. */
+import { Code } from 'astro:components';
+import { REPO } from '../lib/site';
+
+const prompt = `Set up PagePatrol on my Linux server. It is a self-hosted program for web analytics and error tracking.
+
+Clone ${REPO}. Follow "Start" in README.md, and then docs/setup.md step by step.
+
+Ask me before you change anything on the server. I type the dashboard password myself.`;
+
+const get = `git clone ${REPO}.git
+cd pagepatrol
+scripts/build-web.sh
+scripts/build-release.sh`;
+
+const copy = `scp target/x86_64-unknown-linux-musl/release/pagepatrol \\
+  deploy/alpine/* root@your-server:/root/`;
+
+const tag = `<script
+  defer
+  src="https://stats.example.com/script.js"
+  data-site="example.com"
+></script>`;
+
+const client = `import { init } from "./vendor/pagepatrol/index.js";
+
+init({
+  endpoint: "https://stats.example.com/api/ingest",
+  key: "<project public key>",
+});`;
+
+const run = `export PAGEPATROL_DATA_DIR=./dev-data
+bin=target/x86_64-unknown-linux-musl/release
+$bin/pagepatrol set-password
+$bin/pagepatrol serve`;
+
+const ways = [
+  ['ask', 'Ask your agent'],
+  ['hand', 'Do it by hand'],
+  ['try', 'Just try it first'],
+];
+const theme = 'github-dark-high-contrast';
+---
+
+<div class="setup">
+  <div class="ways" role="tablist" aria-label="How to set it up">
+    {
+      ways.map(([id, name], at) => (
+        <button class="key" type="button" role="tab" id={`way-${id}`} aria-controls={`setup-${id}`} aria-selected={at === 0 ? 'true' : 'false'}>{name}</button>
+      ))
+    }
+  </div>
+
+  <div class="way" role="tabpanel" id="setup-ask" aria-labelledby="way-ask">
+    <ol>
+      <li>
+        <div>
+          <h3>Paste this into your coding agent</h3>
+          <p>It works with every agent that can run commands, such as Claude Code or Codex. It follows the guides in the code.</p>
+        </div>
+        <div class="codes"><p>Prompt</p><Code code={prompt} lang="text" theme={theme} /></div>
+      </li>
+      <li class="plain">
+        <div>
+          <h3>Do your part</h3>
+          <p>The agent cannot decide these things for you.</p>
+        </div>
+        <ul>
+          <li><b>Choose an address</b> such as <code>stats.example.com</code>.</li>
+          <li><b>Let the agent reach your server</b>, for example with SSH.</li>
+          <li><b>Type the password yourself.</b> It opens the dashboard.</li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+
+  <div class="way" role="tabpanel" id="setup-hand" aria-labelledby="way-hand">
+    <ol>
+      <li>
+        <div><h3>Build it</h3><p>Do this on your computer. You need Node 24, Rust, and Zig.</p></div>
+        <div class="codes"><p>Terminal</p><Code code={get} lang="sh" theme={theme} /></div>
+      </li>
+      <li>
+        <div><h3>Put it on your server</h3><p>Copy the program and its service files. Then <a href="/docs/setup/">start it as a service</a> behind your HTTPS address.</p></div>
+        <div class="codes"><p>Terminal</p><Code code={copy} lang="sh" theme={theme} /></div>
+      </li>
+      <li>
+        <div><h3>Count your visitors</h3><p>Add your website in the dashboard. Put its script in the <code>&lt;head&gt;</code> of your pages.</p></div>
+        <div class="codes"><p>Your website</p><Code code={tag} lang="html" theme={theme} /></div>
+      </li>
+      <li>
+        <div><h3>Catch your errors</h3><p><a href="/docs/client/">Copy the error client</a> into your app, and start it with your key.</p></div>
+        <div class="codes"><p>Your app</p><Code code={client} lang="js" theme={theme} /></div>
+      </li>
+    </ol>
+  </div>
+
+  <div class="way" role="tabpanel" id="setup-try" aria-labelledby="way-try">
+    <ol>
+      <li>
+        <div><h3>Build it</h3><p>It runs on a Linux computer. You need Node 24, Rust, and Zig, but no server.</p></div>
+        <div class="codes"><p>Terminal</p><Code code={get} lang="sh" theme={theme} /></div>
+      </li>
+      <li>
+        <div><h3>Start it</h3><p>Choose a password. All data stays in the folder <code>dev-data</code>.</p></div>
+        <div class="codes"><p>Terminal</p><Code code={run} lang="sh" theme={theme} /></div>
+      </li>
+      <li>
+        <div><h3>Look around</h3><p>Open this address in your browser, and log in with your password.</p></div>
+        <div class="codes"><p>Browser</p><Code code="http://127.0.0.1:8090/dashboard" lang="text" theme={theme} /></div>
+      </li>
+    </ol>
+  </div>
+</div>
+
+<script>
+  const setup = document.querySelector<HTMLElement>('.setup')!;
+  const tabs = [...setup.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const panels = [...setup.querySelectorAll<HTMLElement>('[role=tabpanel]')];
+
+  function choose(index: number) {
+    tabs.forEach((tab, at) => {
+      tab.setAttribute('aria-selected', String(at === index));
+      tab.tabIndex = at === index ? 0 : -1;
+      panels[at].hidden = at !== index;
+    });
+  }
+
+  // Without this script, all three ways are on the page, one below the other.
+  setup.dataset.ready = '';
+  choose(0);
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => choose(index));
+    tab.addEventListener('keydown', ({ key }) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[key];
+      if (step) {
+        const next = (index + step + tabs.length) % tabs.length;
+        choose(next);
+        tabs[next].focus();
+      }
+    });
+  });
+</script>

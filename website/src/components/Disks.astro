@@ -1,0 +1,98 @@
+---
+/** The size of the program, on floppy disks of 1.44 MB. */
+const SIZE = 7.8;
+const DISK = 1.44;
+const TONES = ['#3a78ee', '#f0604a', '#f2ae1c', '#2ba673', '#3a78ee', '#f0604a'];
+const disks = TONES.map((tone, at) => ({ tone, full: Math.min(1, SIZE / DISK - at) }));
+---
+
+<div class="disks" data-size={SIZE} data-disk={DISK}>
+  <ol aria-label={`${SIZE} MB is ${disks.length} floppy disks of ${DISK} MB`}>
+    {
+      disks.map(({ tone, full }, at) => (
+        <li style={`--tone:${tone};--full:${full};--at:${at}`}>
+          <svg viewBox="0 0 160 166" aria-hidden="true">
+            <path d="M8 2H138L158 22V154a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V10A8 8 0 0 1 8 2Z" fill="var(--tone)" />
+            <path d="M8 2H138L158 22V154a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V10A8 8 0 0 1 8 2Z" fill="url(#disk-shade)" />
+            <path d="M8 4H137L156 23" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.500" stroke-linecap="round" />
+            <path d="M34 2H122V52a5 5 0 0 1-5 5H39a5 5 0 0 1-5-5Z" fill="#17233f" fill-opacity=".35" />
+            <g class="shutter">
+              <path d="M36 2H112V50a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4Z" fill="url(#disk-metal)" />
+              <path d="M84 10h15a2 2 0 0 1 2 2V43a2 2 0 0 1-2 2H84a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2Z" fill="#24304f" />
+              <path d="M44 9V46" stroke="#fff" stroke-width="2.500" stroke-opacity=".8" stroke-linecap="round" />
+            </g>
+            <path d="M20 72H138a5 5 0 0 1 5 5V162H15V77a5 5 0 0 1 5-5Z" fill="#fffdf6" />
+            <path d="M15 77a5 5 0 0 1 5-5H138a5 5 0 0 1 5 5V84H15Z" fill="var(--tone)" fill-opacity=".45" />
+            <path d="M5 146h6v8H5ZM147 146h6v8H147Z" fill="#17233f" fill-opacity=".5" />
+          </svg>
+          <p><b>PagePatrol</b> <span>{at + 1} of {disks.length}</span></p>
+          <i></i>
+        </li>
+      ))
+    }
+  </ol>
+  <svg class="unseen" aria-hidden="true">
+    <linearGradient id="disk-shade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".22" /><stop offset=".5" stop-color="#fff" stop-opacity="0" /><stop offset="1" stop-color="#17233f" stop-opacity=".3" /></linearGradient>
+    <linearGradient id="disk-metal"><stop stop-color="#c9d1df" /><stop offset=".35" stop-color="#f7f9fc" /><stop offset="1" stop-color="#a9b4c8" /></linearGradient>
+  </svg>
+  <p class="disks-count"><b data-count>{SIZE}</b> MB <button class="key" type="button" hidden>Copy it again</button></p>
+</div>
+
+<dl class="numbers">
+  <div><dt>Database servers that it needs</dt><dd><b>0</b></dd></div>
+  <div><dt>Its own memory at rest</dt><dd>about <b>3</b> MB</dd></div>
+  <div><dt>In the largest report we measured, with 200,000 page views and likes</dt><dd>at most <b>12.3</b> MB</dd></div>
+</dl>
+
+<script>
+  import { moving, onMotion, onView } from '../lib/motion';
+
+  // The same times as in the styles of `.disks.run`.
+  const FIRST = 350;
+  const STEP = 420;
+  const FILL = 380;
+
+  const box = document.querySelector<HTMLElement>('.disks')!;
+  const count = box.querySelector('[data-count]')!;
+  const again = box.querySelector('button')!;
+  const size = Number(box.dataset.size);
+  const disk = Number(box.dataset.disk);
+  const amount = box.querySelectorAll('li').length;
+  let frame = 0;
+  let played = false;
+
+  function play() {
+    if (!moving()) {
+      return;
+    }
+
+    played = true;
+    cancelAnimationFrame(frame);
+    box.classList.remove('run');
+    void box.offsetWidth;
+    box.classList.add('run');
+    const began = performance.now();
+    const step = (now: number) => {
+      const time = now - began - FIRST;
+      const disks = Array.from({ length: amount }, (_, at) => Math.min(1, Math.max(0, (time - at * STEP) / FILL)));
+      const done = time > amount * STEP || !moving();
+      count.textContent = done ? String(size) : disks.reduce((sum, part, at) => sum + part * Math.min(disk, size - at * disk), 0).toFixed(1);
+      if (!done) {
+        frame = requestAnimationFrame(step);
+      }
+    };
+    step(began);
+  }
+
+  onMotion((on) => (again.hidden = !on));
+  again.addEventListener('click', play);
+  onView(
+    box,
+    (visible) => {
+      if (visible && !played) {
+        play();
+      }
+    },
+    0.6,
+  );
+</script>

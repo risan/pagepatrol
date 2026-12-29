@@ -292,14 +292,14 @@ td:last-child .day {
   border-bottom-right-radius: 7px;
 }
 .day:not([data-disabled]):hover {
-  background: #e2e3f7;
+  background: #ffedb8;
   border-radius: 7px;
 }
 .day:is([data-selection-start], [data-selection-end], [data-highlighted-end], [data-highlighted-start]):not(
     [data-disabled]
   ) {
-  background: var(--accent);
-  color: white;
+  background: var(--accent-fill);
+  color: var(--ink);
   font-weight: 600;
 }
 .day:focus-visible {

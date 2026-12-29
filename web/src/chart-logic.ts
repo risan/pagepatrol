@@ -65,6 +65,16 @@ export const metricDefinitions: MetricDefinition[] = [
   },
 ];
 
+/** The color of each metric, on its card and in the large chart. The classes are in style.css. */
+export const metricTones: Record<MetricKey, string> = {
+  visitors: 'tone-blue',
+  views: 'tone-coral',
+  views_per_visitor: 'tone-yellow',
+  bounce_rate: 'tone-green',
+  avg_engaged_seconds: 'tone-blue',
+  likes: 'tone-coral',
+};
+
 const metricKeys = new Set<MetricKey>(metricDefinitions.map((metric) => metric.key));
 const idBasedMetrics = new Set<MetricKey>(['visitors', 'views_per_visitor', 'bounce_rate']);
 

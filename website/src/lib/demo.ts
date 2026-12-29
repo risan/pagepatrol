@@ -82,10 +82,11 @@ function period(id: string, range: string, dates: string[], bounce: [string, str
     buttons: [
       ['Start free trial', share(visitors.now, 0.0414), share(visitors.now, 0.035)],
       ['Subscribe', share(visitors.now, 0.019), share(visitors.now, 0.0177)],
+      ['Copy the pattern', share(visitors.now, 0.0125), share(visitors.now, 0.0112)],
     ] as const,
     missing: [
       ['/pricing-old', 'news.example.org', share(visitors.now, 0.0099)],
-      ['/blog/helo', 'Direct', share(visitors.now, 0.0026)],
+      ['/blog/helo', 'Unknown', share(visitors.now, 0.0026)],
     ] as const,
   };
 }
@@ -192,24 +193,31 @@ export const issues = [
   },
 ];
 
-/** The pages that the patrol walks past, with the last 7 days. The errors are those of the issues that began there. */
-export const stops = [
-  { path: '/', kind: 'home', trend: [42, 46, 48, 100, 62, 33, 35] },
-  { path: '/pricing', kind: 'plans', trend: [38, 44, 40, 92, 68, 40, 42] },
-  { path: '/signup', kind: 'form', trend: [30, 36, 34, 90, 62, 44, 48] },
-  { path: '/blog/hello', kind: 'post', trend: [24, 28, 30, 100, 64, 30, 28] },
-  { path: '/docs', kind: 'docs', trend: [52, 58, 62, 80, 66, 40, 46] },
-].map((stop) => ({
-  ...stop,
-  visitors: Math.round(total(daily, daily.length, 7).now * pageShares.find(([path]) => path === stop.path)![2]),
-  errors: sum(issues.filter((issue) => issue.steps[0][1] === stop.path).map((issue) => issue.events)),
-}));
-
-/** The stop of the broken page. */
-export const broken = stops.findIndex(({ errors }) => errors);
-
 /** A line through the values, scaled to the box. */
 export function line(values: number[], width: number, height: number, max: number): string {
   const step = width / (values.length - 1);
   return values.map((value, at) => `${at ? 'L' : 'M'}${(at * step).toFixed(1)} ${(height - (value / max) * height).toFixed(1)}`).join('');
 }
+
+/** Made-up visitors of the first screen: from where, from which website, and to which page. */
+export const guests = [
+  ['Tokyo', 'from Google', '/pricing'],
+  ['Bandung', 'from Hacker News', '/blog/hello'],
+  ['Berlin', 'direct', '/docs'],
+  ['Lagos', 'from ChatGPT', '/'],
+  ['São Paulo', 'from Reddit', '/blog/hello'],
+  ['Toronto', 'from Google', '/signup'],
+  ['Seoul', 'from GitHub', '/docs'],
+  ['Mumbai', 'from Claude', '/pricing'],
+  ['Oslo', 'from DuckDuckGo', '/'],
+  ['Nairobi', 'from a newsletter', '/signup'],
+];
+
+/** The websites of the street, with the visitors of today and the error that Patch finds there. */
+export const websites = [
+  { domain: 'example.com', visitors: 216, error: 'ChunkLoadError', file: 'src/main.ts:12' },
+  { domain: 'shop.example.com', visitors: 142, error: 'RangeError', file: 'src/lib/price.ts:9' },
+  { domain: 'app.example.com', visitors: 88, error: 'TypeError', file: 'src/pages/Signup.vue:48' },
+  { domain: 'blog.example.com', visitors: 164, error: 'SyntaxError', file: 'src/lib/post.ts:31' },
+  { domain: 'docs.example.com', visitors: 57, error: 'ReferenceError', file: 'src/pages/Search.vue:22' },
+];

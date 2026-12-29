@@ -24,6 +24,7 @@ import {
   chartScale,
   metricDelta,
   metricDefinitions,
+  metricTones,
   resolveMetric,
   type MetricKey,
   type MetricKind,
@@ -587,7 +588,7 @@ function tickText(value: number, kind: MetricKind): string {
   <div class="overview-component">
     <div class="overview-grid">
       <section class="overview-column" aria-label="Traffic trends">
-        <div class="panel activity-panel">
+        <div class="panel activity-panel" :class="metricTones[metric]">
           <header class="chart-heading">
             <div class="card-heading">
               <h2 class="section-title" id="activity-title"><ChartSplineIcon aria-hidden="true" />{{ chartTitle }}</h2>
@@ -668,7 +669,7 @@ function tickText(value: number, kind: MetricKind): string {
                 v-if="chartModel.currentPath"
                 :d="chartModel.currentPath"
                 fill="none"
-                stroke="var(--chart)"
+                stroke="var(--chart-line)"
                 stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -677,7 +678,7 @@ function tickText(value: number, kind: MetricKind): string {
                 v-if="chartModel.partialPath && currentSeries.length > 1"
                 :d="chartModel.partialPath"
                 fill="none"
-                stroke="var(--chart)"
+                stroke="var(--chart-line)"
                 stroke-width="2"
                 stroke-dasharray="5 4"
                 stroke-linecap="round"
@@ -699,7 +700,7 @@ function tickText(value: number, kind: MetricKind): string {
                 :cy="dot.y"
                 r="2.4"
                 fill="var(--panel)"
-                stroke="var(--chart)"
+                stroke="var(--chart-line)"
                 stroke-width="1.5"
               />
               <g v-if="chartModel.peak" aria-hidden="true">
@@ -707,7 +708,7 @@ function tickText(value: number, kind: MetricKind): string {
                   :cx="chartModel.peak.x"
                   :cy="chartModel.peak.y"
                   r="4"
-                  fill="var(--chart)"
+                  fill="var(--chart-line)"
                   stroke="var(--panel)"
                   stroke-width="2"
                 />
@@ -716,6 +717,10 @@ function tickText(value: number, kind: MetricKind): string {
                   :y="Math.max(chartModel.margin.top + 10, chartModel.peak.y - 10)"
                   :text-anchor="chartModel.peak.x > chartModel.width / 2 ? 'end' : 'start'"
                   fill="var(--ink)"
+                  stroke="var(--panel)"
+                  stroke-width="4"
+                  stroke-linejoin="round"
+                  paint-order="stroke"
                   font-size="11"
                   font-weight="600"
                 >
@@ -737,7 +742,7 @@ function tickText(value: number, kind: MetricKind): string {
                   :cx="chartModel.x(activePoint.index)"
                   :cy="chartModel.y(chartModel.currentValues[activePoint.index] ?? 0)"
                   r="4.5"
-                  fill="var(--chart)"
+                  fill="var(--chart-line)"
                   stroke="var(--panel)"
                   stroke-width="2"
                 />
@@ -965,7 +970,7 @@ function tickText(value: number, kind: MetricKind): string {
   width: 16px;
   height: 3px;
   border-radius: 999px;
-  background: var(--chart);
+  background: var(--chart-line);
 }
 
 .previous-toggle {

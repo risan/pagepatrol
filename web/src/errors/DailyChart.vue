@@ -92,7 +92,7 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <section class="panel">
+  <section class="panel tone-coral">
     <header class="chart-heading">
       <div class="card-heading">
         <h2 class="section-title"><ChartColumnIcon aria-hidden="true" />{{ title }}</h2>
@@ -179,7 +179,7 @@ text {
   fill: var(--chart);
 }
 .bar.active {
-  fill: var(--accent);
+  fill: var(--red);
 }
 .tooltip {
   position: absolute;

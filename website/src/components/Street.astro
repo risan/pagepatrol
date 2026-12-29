@@ -1,0 +1,103 @@
+---
+/** A street in 3D where each house is a website. One Patch watches all of them. */
+import { BugIcon, CheckIcon, MousePointer2Icon, WrenchIcon } from '@lucide/astro';
+import { number, websites } from '../lib/demo';
+---
+
+<div class="street" id="street" data-nosnippet>
+  <div class="scene">
+    <canvas data-canvas aria-hidden="true"></canvas>
+    <div class="labels" data-labels aria-hidden="true"></div>
+  </div>
+  <ul class="sites">
+    {
+      websites.map(({ domain, visitors, error, file }) => (
+        <li data-site={domain}>
+          <h3>{domain}</h3>
+          <p class="site-came">
+            <MousePointer2Icon size={16} fill="#8fbcfa" aria-hidden="true" /> <b data-visitors>{number(visitors)}</b> today
+          </p>
+          <p class="site-fine"><CheckIcon size={16} stroke-width={3} aria-hidden="true" /> All fine</p>
+          <p class="site-error"><b>{error}</b> <code>{file}</code></p>
+          <button type="button" data-break aria-label={`Break ${domain}`}><BugIcon size={16} aria-hidden="true" /> Break it</button>
+          <button type="button" data-fix aria-label={`Fix ${domain}`}><WrenchIcon size={16} aria-hidden="true" /> Fix it</button>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="unseen" data-status aria-live="polite"></p>
+</div>
+
+<script>
+  const street = document.querySelector<HTMLElement>('#street')!;
+  const cards = new Map([...street.querySelectorAll<HTMLElement>('[data-site]')].map((card) => [card.dataset.site!, card]));
+  const status = street.querySelector('[data-status]')!;
+  let scene: ReturnType<typeof import('../scene/street.js').startStreet> | undefined;
+
+  function set(site: string, state: 'broken' | 'caught' | '') {
+    const card = cards.get(site)!;
+    const focus = card.contains(document.activeElement);
+    card.dataset.state = state;
+    if (focus) {
+      // While Patch runs there is no button, so the card itself keeps the focus.
+      card.tabIndex = -1;
+      const next = state && card.querySelector<HTMLElement>('[data-fix]');
+      (state === 'broken' ? card : next || card.querySelector<HTMLElement>('[data-break]'))!.focus({ preventScroll: true });
+    }
+  }
+
+  const tell = {
+    came(site: string) {
+      const visitors = cards.get(site)!.querySelector('[data-visitors]')!;
+      visitors.textContent = String(Number(visitors.textContent) + 1);
+    },
+    broke: (site: string) => set(site, 'broken'),
+    caught(site: string) {
+      set(site, 'caught');
+      status.textContent = `Patch caught an error on ${site}.`;
+    },
+    fixed(site: string) {
+      set(site, '');
+      status.textContent = `Fixed ${site}.`;
+    },
+  };
+
+  cards.forEach((card, site) => {
+    card.querySelector('[data-break]')!.addEventListener('click', () => {
+      if (scene) {
+        scene.breakSite(site);
+      } else {
+        tell.caught(site);
+      }
+    });
+    card.querySelector('[data-fix]')!.addEventListener('click', () => {
+      if (scene) {
+        scene.fix(site);
+      } else {
+        tell.fixed(site);
+      }
+    });
+  });
+
+  // The street loads when a visitor comes close to it.
+  const near = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) {
+        return;
+      }
+
+      near.disconnect();
+      const font = getComputedStyle(document.documentElement).getPropertyValue('--font-code');
+      Promise.all([import('../scene/street.js'), document.fonts.load(`600 44px ${font}`).catch(() => {})])
+        .then(([{ startStreet }]) => {
+          const parts = { canvas: street.querySelector('canvas')!, labels: street.querySelector('.labels')! };
+          const broken = [...cards.keys()].filter((site) => cards.get(site)!.dataset.state);
+          scene = startStreet(parts, [...cards.keys()], tell, broken);
+          street.dataset.ready = '';
+        })
+        .catch((error) => console.error(error));
+    },
+    { rootMargin: '900px' },
+  );
+  near.observe(street);
+</script>
