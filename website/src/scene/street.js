@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { moving, onMotion } from '../lib/motion';
+import { moving } from '../lib/motion';
 import { makeBug, makePatch, makeVisitor } from './actors.js';
-import { sculpt } from './kit.js';
+import { drop, sculpt } from './kit.js';
 import { makeLoop } from './loop.js';
 import { DOOR, HOUSE, makeStage } from './stage.js';
 import { makeView } from './view.js';
@@ -19,9 +19,9 @@ const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
 /**
  * The street: each house is a website. Visitors go in, and Patch catches the bugs that come out. Times are in seconds.
- * `tell` hears what happens on a site: `came`, `broke`, `caught` and `fixed`.
+ * `tell` hears what happens on a site: `came`, `broke`, `caught` and `fixed`. The sites in `broken` are broken already.
  */
-export function startStreet({ canvas, labels }, sites, tell) {
+export function startStreet({ canvas, labels }, sites, tell, broken) {
   const view = makeView(canvas);
   const { world, houses } = makeStage(sites);
   houses.forEach((house) => Object.assign(house, { state: 'fine', shake: 0, door: house.x + DOOR }));
@@ -36,7 +36,6 @@ export function startStreet({ canvas, labels }, sites, tell) {
   let clock = 0;
   let nextVisitor = 0.4;
   let demo = 3.5;
-  let encore = false;
   let crowd = [];
   let bugs = [];
   let puffs = [];
@@ -78,6 +77,10 @@ export function startStreet({ canvas, labels }, sites, tell) {
   // ---- Small labels above the street ----
 
   function float(text, kind, x, y, z) {
+    if (!moving()) {
+      return;
+    }
+
     const label = document.createElement('span');
     label.className = `float ${kind}`;
     label.textContent = text;
@@ -126,7 +129,7 @@ export function startStreet({ canvas, labels }, sites, tell) {
       if (one.z < HOUSE.front - 0.25) {
         tell.came(house.path);
         float('+1', 'came', house.door, 1.35, HOUSE.front);
-        world.remove(one.model.root);
+        drop(one.model.root);
         return false;
       }
     } else if (one.mode === 'stuck') {
@@ -140,7 +143,7 @@ export function startStreet({ canvas, labels }, sites, tell) {
       one.x += one.way * one.pace * dt;
       goal = one.way * 1.2;
       if (Math.abs(one.x - place.center) > place.half + 0.6) {
-        world.remove(one.model.root);
+        drop(one.model.root);
         return false;
       }
     }
@@ -194,6 +197,8 @@ export function startStreet({ canvas, labels }, sites, tell) {
       bug.x += bug.way * 0.9 * dt;
       bug.z = ease(bug.z, LANE + 0.1, 4, dt);
       bug.step += dt * 26;
+    } else if (clock - bug.since > 11) {
+      bug.wanted = true;
     }
 
     bug.turn = ease(bug.turn, bug.way * 1.1, 8, dt);
@@ -205,6 +210,22 @@ export function startStreet({ canvas, labels }, sites, tell) {
     legs.forEach((leg, at) => {
       leg.rotation.x = Math.sin(bug.step + at * 2.1) * 0.5;
     });
+  }
+
+  function caught(bug) {
+    Object.assign(bug, { mode: 'flat', y: 0, since: clock });
+    tell.caught(bug.house.path);
+  }
+
+  function repair(bug) {
+    const { house } = bug;
+    Object.assign(house, { state: 'fine', shake: 0.6, fixed: clock });
+    house.plaster.visible = true;
+    house.glow.color.set('#fff');
+    drop(bug.model.root);
+    bugs = bugs.filter((one) => one !== bug);
+    float('Fixed!', 'came', house.x - 0.42, 1.7, HOUSE.front + 0.2);
+    tell.fixed(house.path);
   }
 
   // ---- Patch ----
@@ -228,23 +249,26 @@ export function startStreet({ canvas, labels }, sites, tell) {
     return false;
   }
 
-  function fix() {
-    if (dog.mode === 'proud') {
-      go('fix');
-    }
-  }
-
   function movePatch(dt) {
     const age = clock - dog.at;
-    const [bug] = bugs;
     dog.speed = 0;
     dog.goal = 0.25;
 
+    if (['look', 'walk', 'proud'].includes(dog.mode)) {
+      // A bug that still runs comes first.
+      const next = bugs.find(({ mode }) => mode === 'run') ?? bugs.find(({ wanted }) => wanted);
+      if (next) {
+        dog.bug = next;
+        go(next.wanted ? 'fix' : 'chase');
+        if (!next.wanted) {
+          float('Woof!', 'woof', dog.x, 1.75, dog.z);
+        }
+      }
+    }
+
+    const { bug } = dog;
     if (dog.mode === 'look' || dog.mode === 'walk') {
-      if (bug?.mode === 'run') {
-        float('Woof!', 'woof', dog.x, 1.75, dog.z);
-        go('chase');
-      } else if (dog.mode === 'look' && age > 2.6) {
+      if (dog.mode === 'look' && age > 2.6) {
         const stops = houses.map(({ x }) => x - 0.1).filter((x) => Math.abs(x - place.center) < place.half - 0.7 && Math.abs(x - dog.x) > 0.5);
         const near = stops.sort((one, other) => Math.abs(one - dog.x) - Math.abs(other - dog.x)).slice(0, 2);
         dog.to = pick(near) ?? place.center;
@@ -269,17 +293,13 @@ export function startStreet({ canvas, labels }, sites, tell) {
       dog.goal = Math.sign(dog.to - dog.from) * 0.95;
       if (t === 1) {
         dog.y = 0;
-        bug.mode = 'flat';
         bug.x = dog.x + Math.sign(dog.goal) * 0.4;
         dust(bug.x, 0.05, bug.z, 10);
-        tell.caught(bug.house.path);
+        caught(bug);
         go('proud');
       }
     } else if (dog.mode === 'proud') {
       dog.happy = 1;
-      if (age > (encore ? 6 : 11)) {
-        fix();
-      }
     } else if (dog.mode === 'fix' && runTo(bug.house.x - 0.42, 2.4, dt)) {
       go('patch');
     } else if (dog.mode === 'patch') {
@@ -290,15 +310,7 @@ export function startStreet({ canvas, labels }, sites, tell) {
         const { house } = bug;
         dog.y = 0;
         dog.happy = 1;
-        house.state = 'fine';
-        house.shake = 0.6;
-        house.fixed = clock;
-        house.plaster.visible = true;
-        house.glow.color.set('#fff');
-        world.remove(bug.model.root);
-        bugs.shift();
-        float('Fixed!', 'came', house.x - 0.42, 1.7, HOUSE.front + 0.2);
-        tell.fixed(house.path);
+        repair(bug);
         // Patch steps aside, so that the plaster is in the picture.
         const beside = house.x + 1.35;
         dog.to = beside - place.center < place.half - 0.6 ? beside : house.x - 1.5;
@@ -345,7 +357,7 @@ export function startStreet({ canvas, labels }, sites, tell) {
     clock += dt;
     nextVisitor -= dt;
     if (nextVisitor < 0) {
-      if (crowd.length < 9 && !encore) {
+      if (crowd.length < 9) {
         addVisitor();
       }
 
@@ -353,7 +365,7 @@ export function startStreet({ canvas, labels }, sites, tell) {
     }
 
     // The story plays once by itself. After that, a visitor of the page decides.
-    if (demo !== null && !encore && clock > demo) {
+    if (demo !== null && clock > demo) {
       demo = null;
       breakPage(houses[2]);
     }
@@ -391,10 +403,6 @@ export function startStreet({ canvas, labels }, sites, tell) {
 
     look.x = ease(look.x, look.toX, 4, dt);
     look.y = ease(look.y, look.toY, 4, dt);
-
-    if (encore && !bugs.length && !crowd.length && dog.mode === 'look') {
-      encore = false;
-    }
   }
 
   function draw() {
@@ -405,11 +413,39 @@ export function startStreet({ canvas, labels }, sites, tell) {
 
   // ---- Running ----
 
-  /** What the visitor asks for also plays while the motion is paused. */
+  function rest() {
+    bugs.forEach((bug) => {
+      if (bug.mode !== 'flat') {
+        bug.z = LANE + 0.1;
+        caught(bug);
+      }
+
+      if (bug.wanted) {
+        repair(bug);
+      }
+    });
+    if (dog.mode !== 'walk') {
+      dog.y = 0;
+      go('look');
+    }
+
+    houses.forEach((house) => {
+      house.shake = 0;
+      house.body.rotation.z = house.state === 'fine' ? 0 : 0.045;
+    });
+    puffs.forEach(({ model }) => world.remove(model));
+    puffs = [];
+    labels.replaceChildren();
+    tick(0);
+    draw();
+  }
+
+  /** The visitor asked for something, so the story does not play by itself any more. */
   function play() {
     demo = null;
-    encore = !moving();
-    update();
+    if (!update()) {
+      rest();
+    }
   }
 
   function breakSite(path) {
@@ -446,12 +482,9 @@ export function startStreet({ canvas, labels }, sites, tell) {
     Object.assign(crowd[at], { x: place.center + (x * place.half) / 7.3, turn: at % 2 ? 0.6 : -0.6 });
   });
   tick(0.016);
-  draw();
-  const update = makeLoop({ element: canvas, view, measure, tick, draw, asked: () => encore });
-  onMotion(() => {
-    encore = false;
-    update();
-  });
+  broken.forEach((path) => breakPage(houses.find((house) => house.path === path)));
+  rest();
+  const update = makeLoop({ element: canvas, view, measure, tick, draw, rest });
   new ResizeObserver(() => {
     if (canvas.clientWidth !== place.width || canvas.clientHeight !== place.height) {
       measure();
@@ -461,8 +494,8 @@ export function startStreet({ canvas, labels }, sites, tell) {
 
   return {
     breakSite,
-    fix() {
-      fix();
+    fix(path) {
+      bugs.find(({ house }) => house.path === path).wanted = true;
       play();
     },
   };

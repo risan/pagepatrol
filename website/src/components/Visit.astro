@@ -117,6 +117,8 @@ const stops: Stop[] = [
   const wire = visit.querySelector<SVGSVGElement>('.wire')!;
   const [halo, line] = wire.querySelectorAll('path');
   const end = wire.querySelector('circle')!;
+  // Without this script, both parts of the dashboard are in full view.
+  visit.dataset.ready = '';
   const wide = matchMedia('(min-width: 68.01rem)');
 
   const LINE = 450;
@@ -161,7 +163,7 @@ const stops: Stop[] = [
     const room = width - left - (wide.matches ? 32 : 12);
     // On a small screen the website covers the top of the glass.
     const top = wide.matches ? 0 : 56;
-    const scale = Math.max(wide.matches ? 0.9 : 1, Math.min(1.7, room / box.width, (height - top - 64) / box.height));
+    const scale = Math.max(wide.matches ? 0.85 : 1, Math.min(1.7, room / box.width, (height - top - 64) / box.height));
     const x = left + (room - box.width * scale) / 2 - box.x * scale;
     const y = top + (height - top - box.height * scale) / 2 - box.y * scale;
     // The top bar of the dashboard may not leave a hole above it.
@@ -212,7 +214,7 @@ const stops: Stop[] = [
 
     const began = performance.now();
     const run = (now: number) => {
-      const part = Math.min(1, Math.max(0, (now - began) / LINE));
+      const part = moving() ? Math.min(1, Math.max(0, (now - began) / LINE)) : 1;
       draw(1 - (1 - part) ** 2);
       if (part < 1) {
         frame = requestAnimationFrame(run);
@@ -252,12 +254,8 @@ const stops: Stop[] = [
       stop.parentElement!.classList.toggle('past', at < index);
     });
     open(demo!);
-    const find = () => [...camera.querySelectorAll<HTMLElement>(place!)].find((found) => found.offsetParent);
-    if (!find()) {
-      camera.querySelector('#errors-demo')!.dispatchEvent(new Event('reset'));
-    }
-
-    lit = find()!;
+    camera.querySelector('#errors-demo')!.dispatchEvent(new Event('reset'));
+    lit = [...camera.querySelectorAll<HTMLElement>(place!)].find((found) => found.offsetParent)!;
     aim(boxOf(lit));
     // The line needs the last position of the place, so it waits for the camera.
     const own = turn;
@@ -296,6 +294,12 @@ const stops: Stop[] = [
     }
   });
   camera.addEventListener('pointerdown', () => (touring = false));
+  // A button of the demo can hide the place that the line shows.
+  camera.addEventListener('click', () => {
+    if (lit && !lit.offsetParent) {
+      lookAround();
+    }
+  });
   // With the keyboard, the part in focus can be outside of the picture.
   camera.addEventListener('focusin', (event) => {
     if ((event.target as HTMLElement).matches(':focus-visible') && !visit.classList.contains('free')) {
@@ -314,7 +318,7 @@ const stops: Stop[] = [
     visit,
     (now) => {
       visible = now;
-      if (now && current < 0) {
+      if (now && touring && current < 0) {
         go(0);
       }
     },

@@ -8,7 +8,10 @@ const today = periods[0].days.at(-1);
 
 <div class="watch" id="watch" data-guests={JSON.stringify(guests)}>
   <div class="post" aria-hidden="true">
-    <img src="/patch.webp" alt="" width="1400" height="560" />
+    <div class="still">
+      <img src="/patch.webp" alt="" width="1400" height="560" />
+      <b data-wheels>{[...String(today).padStart(4, '0')].map((digit) => <i>{digit}</i>)}</b>
+    </div>
     <p class="bark" data-bark hidden></p>
   </div>
 
@@ -38,7 +41,7 @@ const today = periods[0].days.at(-1);
           {guests.slice(0, 3).map(([city, source, path]) => <li><b>{city}</b> <span>{source}</span> <code>{path}</code></li>)}
         </ul>
       </section>
-      <section class="log broke" data-broke>
+      <section class="log broke" data-broke tabindex="-1">
         <div class="log-head">
           <span class="tile"><BugIcon size={20} fill="#ff8f7a" aria-hidden="true" /></span>
           <h2>What broke</h2>
@@ -93,6 +96,7 @@ const today = periods[0].days.at(-1);
   function add([city, source, path]: [string, string, string]) {
     count += 1;
     $('count').textContent = String(count);
+    [...String(count).padStart(4, '0')].forEach((digit, at) => ($('wheels').children[at].textContent = digit));
     desk?.press(count);
 
     const row = document.createElement('li');
@@ -123,6 +127,11 @@ const today = periods[0].days.at(-1);
     }
 
     broken = true;
+    // The next button comes after the bug, so the list keeps the focus until then.
+    if (document.activeElement === $('break')) {
+      $('broke').focus({ preventScroll: true });
+    }
+
     $('break').hidden = true;
     word.classList.add('broken');
     say('Woof! A bug!');
@@ -130,12 +139,18 @@ const today = periods[0].days.at(-1);
     $('fine').hidden = $('dare').hidden = true;
     $('report').hidden = false;
     $('status').textContent = 'The page broke. PagePatrol shows the error and its line in the code.';
-    repair = window.setTimeout(fix, 12000);
+    if (document.activeElement === $('broke')) {
+      $('fix').focus({ preventScroll: true });
+    }
+
+    if (moving()) {
+      repair = window.setTimeout(fix, 12000);
+    }
   }
 
   function fix() {
     clearTimeout(repair);
-    const focus = $('report').contains(document.activeElement);
+    const focus = $('broke').contains(document.activeElement);
     broken = false;
     word.classList.remove('broken');
     desk?.fix();
@@ -164,17 +179,23 @@ const today = periods[0].days.at(-1);
 
   // The real visitor is counted once, too, and Patch looks at the pointer.
   let met = false;
-  const notice = (event: PointerEvent) => {
-    if (!met && page.contains(event.target as Node)) {
+  const meet = () => {
+    if (!met) {
       met = true;
       add(['You', 'right now', '/']);
       say(`Hello, number ${count}!`);
+    }
+  };
+  const notice = (event: PointerEvent) => {
+    if (page.contains(event.target as Node)) {
+      meet();
     }
 
     desk?.look(event.clientX, event.clientY);
   };
   watch.addEventListener('pointermove', notice);
   watch.addEventListener('pointerdown', notice);
+  page.addEventListener('focusin', meet);
 
   onView(watch, (now) => (shown = now), 0.3);
   setInterval(() => {

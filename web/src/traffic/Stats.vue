@@ -164,7 +164,7 @@ function selectMetric(metric: MetricKey) {
             <path
               :d="metric.path"
               fill="none"
-              stroke="var(--chart)"
+              stroke="var(--chart-line)"
               stroke-width="1.6"
               vector-effect="non-scaling-stroke"
               stroke-linejoin="round"
@@ -189,11 +189,11 @@ function selectMetric(metric: MetricKey) {
   border-color: var(--line-strong);
 }
 .stat-card[aria-pressed='true'] {
-  border-color: var(--chart);
+  border-color: var(--chart-line);
   box-shadow: 0 0 0 2px var(--chart-wash);
 }
 .stat-card[aria-pressed='true'] .metric-icon {
-  color: var(--chart);
+  color: var(--chart-line);
 }
 .stat-change {
   font-size: 12px;

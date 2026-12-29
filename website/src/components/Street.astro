@@ -72,7 +72,7 @@ import { number, websites } from '../lib/demo';
     });
     card.querySelector('[data-fix]')!.addEventListener('click', () => {
       if (scene) {
-        scene.fix();
+        scene.fix(site);
       } else {
         tell.fixed(site);
       }
@@ -91,7 +91,8 @@ import { number, websites } from '../lib/demo';
       Promise.all([import('../scene/street.js'), document.fonts.load(`600 44px ${font}`).catch(() => {})])
         .then(([{ startStreet }]) => {
           const parts = { canvas: street.querySelector('canvas')!, labels: street.querySelector('.labels')! };
-          scene = startStreet(parts, [...cards.keys()], tell);
+          const broken = [...cards.keys()].filter((site) => cards.get(site)!.dataset.state);
+          scene = startStreet(parts, [...cards.keys()], tell, broken);
           street.dataset.ready = '';
         })
         .catch((error) => console.error(error));

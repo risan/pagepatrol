@@ -86,7 +86,7 @@ function period(id: string, range: string, dates: string[], bounce: [string, str
     ] as const,
     missing: [
       ['/pricing-old', 'news.example.org', share(visitors.now, 0.0099)],
-      ['/blog/helo', 'Direct', share(visitors.now, 0.0026)],
+      ['/blog/helo', 'Unknown', share(visitors.now, 0.0026)],
     ] as const,
   };
 }

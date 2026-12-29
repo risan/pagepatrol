@@ -1,10 +1,10 @@
 import { moving, onMotion, onView, toggleMotion } from '../lib/motion';
 
 /**
- * Runs a scene while it is on the screen. `asked()` is true while something that the visitor asked for still plays,
- * which also moves while the motion of the page is paused.
+ * Runs a scene while it is on the screen and the motion is on. `rest()` puts everything that still plays in its last
+ * state, and draws that. It is called when the scene stops. An action that finds the scene stopped calls it itself.
  */
-export function makeLoop({ element, view, measure, tick, draw, asked }) {
+export function makeLoop({ element, view, measure, tick, draw, rest }) {
   let visible = false;
   let frame = 0;
   let last = 0;
@@ -48,8 +48,9 @@ export function makeLoop({ element, view, measure, tick, draw, asked }) {
     Object.assign(speed, { start: now, frames: 0 });
   }
 
+  /** Starts or stops the scene, and returns whether it runs. */
   function update() {
-    const run = (moving() || asked()) && visible && !document.hidden;
+    const run = moving() && visible && !document.hidden;
     if (run && !frame) {
       last = performance.now();
       Object.assign(speed, { start: 0, frames: 0 });
@@ -57,7 +58,10 @@ export function makeLoop({ element, view, measure, tick, draw, asked }) {
     } else if (!run && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
+      rest();
     }
+
+    return run;
   }
 
   document.addEventListener('visibilitychange', update);

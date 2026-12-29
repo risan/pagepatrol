@@ -90,14 +90,11 @@ export function makeCounter() {
     plunger,
     /** Turns the wheels towards the number. The wheels on the left turn only when they must. */
     show(count, rate) {
-      let busy = false;
       wheels.forEach((wheel, at) => {
         const goal = Math.floor(count / 10 ** (3 - at));
         wheel.value += (goal - wheel.value) * rate;
-        busy ||= Math.abs(goal - wheel.value) > 0.004;
         wheel.map.offset.y = 1 - (((wheel.value % 10) + 0.5) / 10 + 0.054);
       });
-      return busy;
     },
   };
 }

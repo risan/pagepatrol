@@ -39,18 +39,22 @@
 :root,
 .tone-blue {
   --chart: #3f7fe8;
+  --chart-line: #3473dc;
 }
 
 .tone-coral {
   --chart: #f0705a;
+  --chart-line: #d94f38;
 }
 
 .tone-yellow {
   --chart: #eeab12;
+  --chart-line: #b57a00;
 }
 
 .tone-green {
   --chart: #35b07c;
+  --chart-line: #1f8f60;
 }
 
 :root,

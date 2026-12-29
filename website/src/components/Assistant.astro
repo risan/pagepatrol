@@ -25,7 +25,7 @@ const talks = [
     short: 'Any broken links?',
     question: `Does ${site.name} have broken links?`,
     tools: ['get_report'],
-    answer: `Yes, two. ${first[2]} people looked for ${first[0]}, and they came from ${first[1]}. ${second[2]} people looked for ${second[0]}, which looks like a typing mistake.`,
+    answer: `Two addresses do not exist. ${first[0]} was opened ${first[2]} times, from ${first[1]}, so there may be an old link. ${second[0]} was opened ${second[2]} times from an unknown place. That may be a typing mistake.`,
   },
 ];
 ---
@@ -52,6 +52,7 @@ const talks = [
   const [you, tools, answer] = [...talk.querySelectorAll<HTMLElement>('.talk-body p')];
   const said = talk.querySelector('[aria-live]')!;
   let current = 0;
+  let played = false;
   let timers: number[] = [];
 
   function finish() {
@@ -103,11 +104,11 @@ const talks = [
 
   buttons.forEach((button, index) =>
     button.addEventListener('click', () => {
+      played = true;
       play(index);
       said.textContent = talks[index].answer;
     }),
   );
-  let played = false;
   onView(
     talk,
     (visible) => {

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { moving } from '../lib/motion';
 import { makeBug, makePatch, makePlaster, makePointer, pawParts } from './actors.js';
 import { makeCounter } from './counter.js';
-import { group, sculpt } from './kit.js';
+import { drop, group, sculpt } from './kit.js';
 import { makeLoop } from './loop.js';
 import { makeView, pinView } from './view.js';
 
@@ -28,7 +28,6 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
   let painted = 0;
   let bug = null;
   let stuck = 9;
-  let settled = true;
   const eye = { x: 0, y: 0, until: 0, atX: 0, atY: 0 };
 
   const sun = new T.DirectionalLight('#fff2dc', 2.7);
@@ -61,8 +60,8 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
   counter.root.position.set(1.62, 0, -0.12);
   post.add(counter.root);
 
-  const rest = group(post, -2.35, 0.03, 0.05);
-  pawParts(sculpt().feel(0.1), 0, 0, 0).rod(0.2, 0.22, 0.7, '#fffaf2', 0, -0.2, -0.32, 0.5).done(rest);
+  const paw = group(post, -2.35, 0.03, 0.05);
+  pawParts(sculpt().feel(0.1), 0, 0, 0).rod(0.2, 0.22, 0.7, '#fffaf2', 0, -0.2, -0.32, 0.5).done(paw);
 
   // The arm goes from behind the window, over the corner of the counter, to its button.
   const arm = group(post, 0, 0, 0);
@@ -75,17 +74,19 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
 
   // ---- The layout ----
 
-  function measure() {
+  /** Where an element is in the scene. Both are measured now, because the page scrolls. */
+  function spot(element, unit = place.unit) {
     const box = canvas.getBoundingClientRect();
-    const { width, height } = box;
+    const own = element.getBoundingClientRect();
+    return { x: (own.left - box.left) / unit, y: (box.top - own.top) / unit, w: own.width / unit, h: own.height / unit };
+  }
+
+  function measure() {
+    const { width, height } = canvas.getBoundingClientRect();
     const small = width < 832;
     const unit = small ? clamp(width / 6.1, 58, 76) : 100;
-    const spot = (element) => {
-      const own = element.getBoundingClientRect();
-      return { x: (own.left - box.left) / unit, y: (box.top - own.top) / unit, w: own.width / unit, h: own.height / unit };
-    };
-    const frame = spot(browser);
-    place = { width, height, unit, small, frame, w: width / unit, h: height / unit, spot };
+    const frame = spot(browser, unit);
+    place = { unit, small, frame, w: width / unit, h: height / unit };
     view.resize(width, height, unit);
     pinView(view, width, height, unit, place.h / 2 + 0.6);
     post.position.set(frame.x + frame.w / 2 - (small ? 0.36 : 0.1), frame.y, 0);
@@ -122,7 +123,7 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
     labels.append(label);
     world.add(model);
     // They stop beside the text, on the side where they came in, so that they never stand on the words or the buttons.
-    const title = place.spot(word);
+    const title = spot(word);
     const inset = place.small ? [0.01, 0.05] : [0.03, 0.2];
     const spots = [0, 1].map((at) => {
       const from = frame.w * between(...inset);
@@ -181,11 +182,14 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
   function leave(one) {
     one.counted?.();
     one.label.remove();
-    world.remove(one.model);
-    one.model.children[0].geometry.dispose();
+    drop(one.model);
   }
 
   function ring({ x, y }) {
+    if (!moving()) {
+      return;
+    }
+
     const made = document.createElement('i');
     made.className = 'pointer-ring';
     made.style.cssText = `left:${x * place.unit}px;top:${-y * place.unit}px`;
@@ -204,21 +208,18 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
     const stand = group(world);
     model.root.rotation.x = PI / 2;
     stand.add(model.root);
-    const from = place.spot(word);
-    const to = place.spot(broke);
     return new Promise((done) => {
-      bug = { model, stand, done, age: 0, step: 0, turn: 0, from: { x: from.x + from.w * 0.5, y: from.y - from.h * 0.55 }, to: { x: to.x + to.w - (place.small ? 0.75 : 1), y: to.y - (place.small ? 0.78 : 0.82) } };
-      if (!moving()) {
-        bug.age = 99;
-      }
-
-      update();
+      bug = { model, stand, done, age: 0, step: 0, turn: 0, flat: 0 };
+      start();
     });
   }
 
   function moveBug(dt) {
     bug.age += dt;
-    const { from, to, stand, model } = bug;
+    const { stand, model } = bug;
+    const [text, list] = [spot(word), spot(broke)];
+    const from = { x: text.x + text.w * 0.5, y: text.y - text.h * 0.55 };
+    const to = { x: list.x + list.w - (place.small ? 0.75 : 1), y: list.y - (place.small ? 0.78 : 0.82) };
     const t = clamp((bug.age - 0.35) / 1.7, 0, 1);
     const soft = t * t * (3 - 2 * t);
     const wiggle = Math.sin(t * PI * 3) * 0.32 * (1 - t);
@@ -234,7 +235,7 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
     stand.scale.setScalar(Math.max(0.01, born) * (place.small ? 1.25 : 1.2));
     if (t === 1) {
       // It lies on its back now, and only its legs move.
-      bug.flat = Math.min(1, (bug.flat ?? 0) + dt * 5);
+      bug.flat = Math.min(1, bug.flat + dt * 5);
       stand.rotation.y = bug.flat * PI;
       stand.position.z = Math.sin(bug.flat * PI) * 0.4 + bug.flat * 0.46;
       bug.turn = ease(bug.turn, 0.35 + Math.sin(clock * 2.2) * 0.14, 6, dt);
@@ -252,18 +253,18 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
   function fix() {
     alarm = false;
     if (bug) {
-      world.remove(bug.stand);
+      drop(bug.stand);
       bug = null;
     }
 
-    stuck = moving() ? 0 : 9;
+    stuck = 0;
     plaster.visible = true;
-    update();
+    start();
   }
 
   function movePlaster(dt) {
     stuck += dt;
-    const own = place.spot(word);
+    const own = spot(word);
     const t = clamp(stuck / 0.42, 0, 1);
     const fall = (1 - t) ** 2;
     const size = own.h * 0.85 * (1 + (t === 1 ? Math.exp(-(stuck - 0.42) * 9) * Math.sin((stuck - 0.42) * 26) * 0.12 : 0));
@@ -277,8 +278,7 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
   function press(value) {
     count = value;
     pressed = 0;
-    settled = false;
-    update();
+    start();
   }
 
   /** The visitor's own pointer, in pixels of the window of the browser. */
@@ -337,17 +337,35 @@ export function startDesk({ canvas, labels, browser, word, broke }, first) {
     }
 
     movePatch(dt);
-    settled = !counter.show(count, 1 - Math.exp(-13 * dt));
+    counter.show(count, 1 - Math.exp(-13 * dt));
   }
 
   const draw = () => view.draw(world);
-  const calm = () => settled && (!bug || bug.flat === 1) && stuck > 0.9;
+
+  function rest() {
+    pressed = stuck = 9;
+    patch.up = alarm ? 1 : 0;
+    counter.show(count, 1);
+    if (bug) {
+      Object.assign(bug, { age: 9, flat: 1, turn: 0.35 });
+    }
+
+    labels.querySelectorAll('.pointer-ring').forEach((one) => one.remove());
+    tick(0);
+    draw();
+  }
+
+  function start() {
+    if (!update()) {
+      rest();
+    }
+  }
 
   measure();
   counter.show(count, 1);
   tick(0);
   draw();
-  const update = makeLoop({ element: canvas, view, measure, tick, draw, asked: () => !calm() });
+  const update = makeLoop({ element: canvas, view, measure, tick, draw, rest });
   new ResizeObserver(() => {
     measure();
     tick(0);

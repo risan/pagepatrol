@@ -122,8 +122,12 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
     demo.querySelector('[data-count="resolved"]')!.textContent = String(resolved.size);
   }
 
-  // The list of features beside the demo asks for its first view.
-  demo.addEventListener('reset', () => show(rows[0].dataset.issue!));
+  // The story of the visit needs the first issue as it was.
+  demo.addEventListener('reset', () => {
+    const [issue] = rows.map((row) => row.dataset.issue!);
+    show(issue);
+    demo.querySelectorAll<HTMLButtonElement>(`[data-view="${issue}"] :is(.resolve.done, .files[aria-pressed="true"])`).forEach((button) => button.click());
+  });
   rows.forEach((row) =>
     row.querySelector('button')!.addEventListener('click', () => {
       show(row.dataset.issue!);
@@ -154,6 +158,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
         view.querySelector('.status')!.textContent = done ? 'Resolved' : 'Open';
         view.querySelector('.status')!.classList.toggle('done', done);
         resolve.textContent = done ? 'Reopen' : 'Resolve';
+        resolve.classList.toggle('done', done);
       });
       files.addEventListener('click', () => {
         const built = files.getAttribute('aria-pressed') !== 'true';

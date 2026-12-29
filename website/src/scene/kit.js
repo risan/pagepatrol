@@ -177,6 +177,12 @@ export function sculpt() {
   return tool;
 }
 
+/** Takes a model out of its scene. The shapes of a model are its own, so their memory is free again. */
+export function drop(model) {
+  model.removeFromParent();
+  model.traverse((part) => part.geometry?.dispose());
+}
+
 export function picture(w, h, draw) {
   const canvas = document.createElement("canvas");
   canvas.width = w;

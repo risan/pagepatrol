@@ -45,7 +45,7 @@ const disks = TONES.map((tone, at) => ({ tone, full: Math.min(1, SIZE / DISK - a
 </dl>
 
 <script>
-  import { moving, onView } from '../lib/motion';
+  import { moving, onMotion, onView } from '../lib/motion';
 
   // The same times as in the styles of `.disks.run`.
   const FIRST = 350;
@@ -66,6 +66,7 @@ const disks = TONES.map((tone, at) => ({ tone, full: Math.min(1, SIZE / DISK - a
       return;
     }
 
+    played = true;
     cancelAnimationFrame(frame);
     box.classList.remove('run');
     void box.offsetWidth;
@@ -83,13 +84,12 @@ const disks = TONES.map((tone, at) => ({ tone, full: Math.min(1, SIZE / DISK - a
     step(began);
   }
 
-  again.hidden = false;
+  onMotion((on) => (again.hidden = !on));
   again.addEventListener('click', play);
   onView(
     box,
     (visible) => {
       if (visible && !played) {
-        played = true;
         play();
       }
     },
