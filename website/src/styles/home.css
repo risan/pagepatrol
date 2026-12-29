@@ -195,7 +195,7 @@
   margin-inline: calc(var(--frame) * -1);
   padding: 0 0.375rem 0 0.625rem;
   border-radius: 0.5rem 0.5rem 0 0;
-  background: linear-gradient(var(--shine), var(--top) 9%, var(--mid) 38%, var(--mid) 70%, var(--top) 88%, var(--low));
+  background: linear-gradient(var(--shine), var(--top) 7%, var(--mid) 26%, var(--mid) 76%, var(--top) 90%, var(--low));
   color: #fff;
 }
 
@@ -607,6 +607,12 @@ h1 {
   margin-left: auto;
 }
 
+/* It keeps its room, so that nothing moves. */
+.log-head button[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
 .tile {
   display: grid;
   flex: none;
@@ -626,12 +632,18 @@ h1 {
 
 .log li {
   display: grid;
-  grid-template-columns: 6.5rem 1fr auto;
+  grid-template-columns: 7.75rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-s);
   line-height: var(--line-ui);
+}
+
+.log li :is(b, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .log li + li {
@@ -725,8 +737,14 @@ h1 {
   color: var(--good);
 }
 
+.repair li::before {
+  content: '○';
+  display: inline-block;
+  width: 1rem;
+}
+
 .repair .done::before {
-  content: '✓ ';
+  content: '✓';
 }
 
 .pointer-name {
@@ -842,9 +860,21 @@ html:not([data-still]) #motion .play {
     --frame: 0.25rem;
   }
 
-  .tools-bar :is(i:nth-of-type(n + 2):not(.address + i), .address > b),
-  .status-bar p:not(.page-fine, .page-error) {
+  .tools-bar :is(i:nth-of-type(n + 2):not(.address + i), .address > b) {
     display: none;
+  }
+
+  /* The note has its own line. */
+  .browser .status-bar {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .browser .status-bar .page-error + p {
+    order: 1;
+    width: 100%;
+    padding: 0 0 0.25rem;
+    border: 0;
   }
 
   .browser-page {
@@ -879,6 +909,18 @@ html:not([data-still]) #motion .play {
     grid-column: 3;
   }
 
+  .repair {
+    gap: 0.25rem;
+  }
+
+  .watch .repair li {
+    padding-inline: 0.375rem;
+  }
+
+  .repair li::before {
+    width: 0.875rem;
+  }
+
   .pointer-name {
     padding: 0 0.375rem;
     font-size: var(--text-xs);
@@ -894,21 +936,30 @@ html:not([data-still]) #motion .play {
   }
 
   .log li {
-    grid-template-columns: 5.5rem 1fr auto;
+    grid-template-columns: 6.5rem minmax(0, 1fr) auto;
     padding-inline: 0;
     font-size: var(--text-sm);
   }
 }
 
 @media (max-width: 23rem) {
+  /* Room for the longest text. */
+  .log.broke {
+    min-height: 14.25rem;
+  }
+
   .log .log-head button {
     grid-area: 3 / 1 / auto / 4;
     margin: 0.5rem 0 0;
   }
 
   .log li {
-    grid-template-columns: 4.25rem 1fr auto;
-    gap: 0.5rem;
+    grid-template-columns: 1fr auto;
+  }
+
+  .log li span,
+  .repair li::before {
+    display: none;
   }
 }
 
@@ -1099,16 +1150,19 @@ html:not([data-still]) #motion .play {
 
 .site-error code {
   display: block;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-xs);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* While Patch works, this line takes the place of the button. */
-.site-work {
+.sites .site-work {
   display: none;
-  grid-area: came / button;
-  align-self: center;
+  grid-area: came / came / came / button;
+  justify-self: start;
+  margin-block: -0.5rem;
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius);
   background: var(--butter-2);
@@ -1121,7 +1175,7 @@ html:not([data-still]) #motion .play {
   vertical-align: -0.1875rem;
 }
 
-[data-state='broken'] :is(.site-error, .site-work) {
+.sites [data-state='broken'] :is(.site-error, .site-work) {
   display: block;
 }
 
@@ -1131,6 +1185,11 @@ html:not([data-still]) #motion .play {
 
 [data-state='broken'] .site-fine {
   display: none;
+}
+
+/* These keep their room, so that nothing moves. */
+[data-state='broken'] :is(.site-came, [data-break]) {
+  visibility: hidden;
 }
 
 .sites button {
@@ -1152,10 +1211,6 @@ html:not([data-still]) #motion .play {
 
 .sites button:active {
   transform: translateY(2px);
-}
-
-[data-state='broken'] [data-break] {
-  display: none;
 }
 
 @media (max-width: 68rem) {
@@ -1202,12 +1257,14 @@ html:not([data-still]) #motion .play {
   }
 
   /* One line, so that the cards below do not move. */
-  .site-error code {
-    display: inline;
+  .site-error {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .site-work {
-    margin-block: -0.25rem;
+  .site-error code {
+    display: inline;
   }
 }
 

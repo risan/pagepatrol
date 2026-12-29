@@ -15,10 +15,12 @@ const LANE = 1.15;
 const SIZE = 0.92;
 /** The hammer hits this long after the start of a swing. */
 const HIT = 0.38;
-/** Where Patch stands to repair a window, from the middle of the house. */
-const WORK = { x: -1.32, z: 0.42 };
+/** Where Patch stands to repair a window, from the middle of the house, and how far Patch turns to it. */
+const WORK = { x: -0.84, z: 0.15, turn: 2.75 };
 /** An error stays at least this long, so that there is time to read it. */
 const READ = 3.6;
+/** And this long, in milliseconds, when nothing moves. */
+const STILL = 6000;
 const PI = Math.PI;
 
 const between = (low, high) => low + Math.random() * (high - low);
@@ -61,10 +63,18 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     const small = width < 760;
     const unit = small ? width / 7 : clamp(width / 14.6, 66, 118);
     // On a phone the middle is between two houses, so that three doors are in the picture.
-    place = { width, height, unit, center: small ? DOOR : 0, half: width / unit / 2, ground: unit * 1.02 };
+    const home = small ? DOOR : 0;
+    place = { width, height, unit, home, center: place?.center ?? home, half: width / unit / 2, ground: unit * 1.02 };
     view.resize(width, height, unit);
     view.camera.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * unit * AWAY)));
     view.camera.aspect = width / height;
+  }
+
+  /** The picture moves aside when the broken house or Patch does not fit in it. */
+  function middle() {
+    const bug = bugs.includes(dog.bug) ? dog.bug : bugs[0];
+    const [left, right] = bug ? [bug.house.x - 1.7, bug.house.x + 1.5] : [dog.x - 0.7, dog.x + 0.7];
+    return clamp(place.home, right - place.half, left + place.half);
   }
 
   const inView = () => houses.filter(({ door }) => Math.abs(door - place.center) < place.half - 0.2);
@@ -180,7 +190,15 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     dust.puff(house.x + PANE.x, PANE.y, HOUSE.front + 0.3, 6, true);
     const model = makeBug();
     world.add(model.root);
-    bugs.push({ model, house, x: house.x + PANE.x, y: PANE.y, z: HOUSE.front + 0.2, vy: 2.6, way: pick([-1, 1]), step: 0, mode: 'jump', turn: 0 });
+    const bug = { model, house, x: house.x + PANE.x, y: PANE.y, z: HOUSE.front + 0.2, vy: 2.6, way: pick([-1, 1]), step: 0, mode: 'jump', turn: 0 };
+    bugs.push(bug);
+    // When the scene does not run, nobody else ends this break.
+    setTimeout(() => {
+      if (bugs.includes(bug) && !update()) {
+        repair(bug);
+        still();
+      }
+    }, STILL);
   }
 
   function moveBug(bug, dt) {
@@ -277,9 +295,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     const { bug } = dog;
     if (dog.mode === 'look' || dog.mode === 'walk') {
       if (dog.mode === 'look' && age > 2.6) {
-        const stops = houses.map(({ x }) => x - 0.1).filter((x) => Math.abs(x - place.center) < place.half - 0.7 && Math.abs(x - dog.x) > 0.5);
+        const stops = houses.map(({ x }) => x - 0.1).filter((x) => Math.abs(x - place.home) < place.half - 0.7 && Math.abs(x - dog.x) > 0.5);
         const near = stops.sort((one, other) => Math.abs(one - dog.x) - Math.abs(other - dog.x)).slice(0, 2);
-        dog.to = pick(near) ?? place.center;
+        dog.to = pick(near) ?? place.home;
         go('walk');
       } else if (dog.mode === 'walk' && runTo(dog.to, LANE, 0.9, dt)) {
         go('look');
@@ -313,13 +331,13 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       if (runTo(house.x + WORK.x, WORK.z, 2.4, dt) && clock - house.broke > READ) {
         go('mend');
       } else if (dog.speed === 0) {
-        dog.goal = 1.7;
+        dog.goal = WORK.turn;
       }
     } else if (dog.mode === 'mend') {
       const { house } = bug;
       const blow = Math.min(2, Math.floor(age / 0.55));
-      dog.goal = 1.75;
-      dog.pose = swing(patch, hammer, (age - blow * 0.55) / HIT, true);
+      dog.goal = WORK.turn;
+      dog.pose = swing(patch, hammer, (age - blow * 0.55) / HIT, spot.set(house.x + PANE.x, PANE.y, HOUSE.front + 0.07));
       for (let at = 0; at < 3; at++) {
         const moment = at * 0.55 + HIT;
         if (before < moment && age >= moment) {
@@ -374,7 +392,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     crowd = crowd.filter((one) => moveVisitor(one, dt));
     bugs.forEach((bug) => moveBug(bug, dt));
     movePatch(dt);
-
+    place.center = ease(place.center, middle(), 3, dt);
     dust.move(dt);
     houses.forEach((house) => house.moveGlass(dt));
 
@@ -400,7 +418,8 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   // ---- Running ----
 
-  function rest() {
+  /** Puts everything in its last state, and draws that. The window of a house can still be broken. */
+  function still() {
     bugs.forEach((bug) => {
       if (bug.mode !== 'flat') {
         bug.z = LANE + 0.1;
@@ -419,15 +438,27 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     });
     dust.clear();
     labels.replaceChildren();
+    if (bugs.length) {
+      place.center = middle();
+    }
+
     tick(0);
+    // A moment with open eyes.
+    patch.move(1, 1, {});
     draw();
+  }
+
+  /** The scene stops, so Patch ends the work at once. */
+  function rest() {
+    bugs.forEach(repair);
+    still();
   }
 
   /** The visitor asked for something, so the story does not play by itself any more. */
   function play() {
     demo = null;
     if (!update()) {
-      rest();
+      still();
     }
   }
 
@@ -466,7 +497,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   });
   tick(0.016);
   broken.forEach((path) => breakPage(houses.find((house) => house.path === path)));
-  rest();
+  still();
   const update = makeLoop({ element: canvas, view, measure, tick, draw, rest });
   new ResizeObserver(() => {
     if (canvas.clientWidth !== place.width || canvas.clientHeight !== place.height) {
@@ -475,16 +506,5 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     }
   }).observe(canvas);
 
-  return {
-    breakSite,
-    /** Repairs a house at once, for a street that does not move. */
-    fix(path) {
-      const bug = bugs.find(({ house }) => house.path === path);
-      if (bug) {
-        repair(bug);
-        go('look');
-        play();
-      }
-    },
-  };
+  return { breakSite };
 }

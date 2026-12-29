@@ -227,8 +227,8 @@ hair.onBeforeCompile = (shader) => {
       vec3 cell = floor(root);
       vec3 aside = vec3(speck(cell), speck(cell + 7.1), speck(cell + 13.7)) - 0.5;
       float tall = 0.45 + 0.55 * speck(cell + 3.3);
-      float thick = 0.72 * (1.0 - vLayer / tall * 0.75);
-      float hold = smoothstep(thick, thick * 0.35, length(fract(root) - 0.5 - aside * 0.4)) * step(vLayer, tall) * smoothstep(0.05, 0.3, vLong);
+      float thick = max(0.01, 0.72 * (1.0 - vLayer / tall * 0.75));
+      float hold = (1.0 - smoothstep(thick * 0.35, thick, length(fract(root) - 0.5 - aside * 0.4))) * step(vLayer, tall) * smoothstep(0.05, 0.3, vLong);
       if (hold < 0.02) {
         discard;
       }
@@ -276,7 +276,7 @@ export function limb(parent, looks) {
       if (at < LONG && turn < ROUND) {
         const a = at * (ROUND + 1) + turn;
         const b = a + ROUND + 1;
-        index.push(a, b, a + 1, b, b + 1, a + 1);
+        index.push(a, a + 1, b, b, a + 1, b + 1);
       }
     }
   }

@@ -111,6 +111,7 @@ const flag = (code: string) => `/flags/${code}.svg`;
   let broken = false;
   let shown = false;
   let quiet = 0;
+  let later = 0;
   let recent: string[] = [];
 
   function say(text: string, time = 2600) {
@@ -133,7 +134,7 @@ const flag = (code: string) => `/flags/${code}.svg`;
   function add({ city, code, source, path }: Guest) {
     count += 1;
     $('count').textContent = String(count);
-    [...String(count).padStart(4, '0')].forEach((digit, at) => ($('wheels').children[at].textContent = digit));
+    [...String(count).padStart(4, '0').slice(-4)].forEach((digit, at) => ($('wheels').children[at].textContent = digit));
     desk?.press(count);
 
     const row = document.createElement('li');
@@ -183,6 +184,7 @@ const flag = (code: string) => `/flags/${code}.svg`;
     } else if (what === 'cleaned') {
       word.classList.remove('broken');
     } else {
+      clearTimeout(later);
       page.style.clipPath = '';
       page.classList.remove('hit');
       word.classList.remove('broken');
@@ -226,7 +228,7 @@ const flag = (code: string) => `/flags/${code}.svg`;
     // Without motion the page stays broken for a while, so that there is time to read the error.
     if (!desk?.smash(tell)) {
       const scene = desk;
-      setTimeout(() => (scene ? scene.fix() : tell('fixed')), 6000);
+      later = window.setTimeout(() => (scene ? scene.fix() : tell('fixed')), 6000);
     }
   }
 

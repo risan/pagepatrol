@@ -13,9 +13,11 @@ import { makeWreck } from './wreck.js';
 
 const PI = Math.PI;
 // Dark and strong, so that they stand out on the white page, on the blue frame, and on the yellow wall.
-const COLORS = ['#e11d48', '#7c3aed', '#0f8a5f', '#c2410c', '#1d4ed8', '#be1e8c', '#0e7490', '#4d6b0a'];
+const COLORS = ['#e11d48', '#7c3aed', '#0b7a53', '#c2410c', '#1d4ed8', '#be1e8c', '#0e7490', '#4d6b0a'];
 /** How deep the window is. Patch and the counter stand on its top. */
 const DEEP = 1.25;
+/** Where the name of a visitor starts, from the pointer. */
+const LABEL = 0.34;
 /** The steps of a repair, in seconds. */
 const HIT = 0.55;
 const BONK = 0.42;
@@ -39,7 +41,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   const view = makeView(canvas);
   const world = new T.Scene();
   let place;
-  let clock = 0;
+  let clock = 1;
   let count = first;
   let pressed = 9;
   let guests = [];
@@ -104,7 +106,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     const frame = spot(browser, unit);
     const right = frame.x + frame.w;
     const size = small ? 0.72 : 1;
-    place = { unit, small, frame, size, right, w: width / unit, h: height / unit };
+    place = { unit, small, frame, size, right, w: width / unit, h: height / unit, wide: canvas.clientWidth };
     // Where Patch and the counter stand, and the free place for the pieces beside the hole.
     place.home = small ? frame.x + frame.w * 0.52 : frame.x + frame.w / 2 + 0.45;
     place.end = right - 1.5 * size;
@@ -122,6 +124,9 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
       dog.x = place.home;
     }
 
+    // The text that the pointers of the visitors stay away from.
+    const lead = spot(browser.querySelector('.lead'), unit);
+    place.text = [lead.x, lead.x + lead.w];
     wall.scale.set(place.w * 2, 8, 1);
     wall.position.set(place.w / 2, frame.y, -2.7);
     const middle = place.w / 2;
@@ -167,7 +172,8 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
    */
   function visit({ city, flag }, counted) {
     const { frame, small } = place;
-    const side = pick([-1, 1]);
+    // On a phone the text fills the window, so they come to the free place beside Patch.
+    const side = small ? 1 : pick([-1, 1]);
     const edge = frame.x + frame.w / 2 + (side * frame.w) / 2;
     const used = guests.map(({ color }) => color);
     const color = pick(COLORS.filter((one) => !used.includes(one))) ?? pick(COLORS);
@@ -181,18 +187,27 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     label.append(picture, city);
     labels.append(label);
     world.add(model);
-    // They stop beside the text, on the side where they came in, so that they never stand on the words or the buttons.
+    // They stop beside the text, on the side where they came in, with room for the name.
     const title = spot(word);
-    const inset = small ? [0.01, 0.05] : [0.02, 0.17];
-    const spots = Array.from({ length: pick([1, 2, 2, 3]) }, () => {
-      const from = frame.w * between(...inset);
-      return { x: side < 0 ? frame.x + from : frame.x + frame.w - from - (small ? 0.35 : 1.3), y: title.y - title.h - between(0, small ? 0.8 : 1.35) };
-    });
-    guests.push({
+    const wide = label.offsetWidth / place.unit;
+    const [textLeft, textRight] = place.text;
+    let area = side < 0 ? [frame.x + 0.24, textLeft - wide - LABEL - 0.1] : [textRight + 0.15, Math.min(edge - 1.3, place.w - wide - LABEL - 0.06)];
+    let rows = [title.y - title.h, title.y - title.h - 0.75];
+    if (small) {
+      area = [place.home + 0.8 + wide, edge - 0.35];
+      rows = [frame.y + 0.9, frame.y + 1.8];
+    }
+
+    const spots = Array.from({ length: pick([1, 2, 2, 3]) }, () => ({ x: between(Math.min(...area), area[1]), y: between(...rows) }));
+    const one = {
       model, color, label, side, edge, counted, spots,
-      x: edge + side * between(1.2, 2.2), y: frame.y - between(0.6, frame.h - 0.6), z: 0.5,
+      // On a phone the name is on the left of the pointer.
+      aside: small ? -wide - 0.08 : LABEL,
+      x: edge + side * between(1.2, 2.2), y: small ? frame.y + between(-0.5, 2.5) : frame.y - between(0.6, frame.h - 0.6), z: 0.5,
       vx: 0, vy: 0, wait: 0, click: 9, hurry: between(0.7, 1.5), exit: between(-1.5, 1.5),
-    });
+    };
+    moveGuest(one, 0);
+    guests.push(one);
   }
 
   function moveGuest(one, dt) {
@@ -232,7 +247,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     one.model.position.set(one.x, one.y, one.z - dip * 0.17);
     one.model.rotation.set(-0.28 - dip * 0.15 - one.vy * 0.04, clamp(one.vx * 0.09, -0.6, 0.6), clamp(-one.vx * 0.05, -0.35, 0.35));
     const { unit } = place;
-    one.label.style.transform = `translate(${((one.x + 0.34) * unit).toFixed(1)}px, ${((-one.y + 0.5) * unit).toFixed(1)}px)`;
+    one.label.style.transform = `translate(${((one.x + one.aside) * unit).toFixed(1)}px, ${((-one.y + 0.5) * unit).toFixed(1)}px)`;
     if (one.spots.length || Math.abs(one.x - one.edge) < 1.6 || (one.edge - one.x) * one.side > 0) {
       return true;
     }
@@ -622,7 +637,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     patch.move(dt, clock, { ...pose, stride: dog.stride, run: dog.run });
     patch.root.updateMatrixWorld();
     const high = patch.root.scale.x;
-    const side = Math.min(dog.x + 0.62 * high, frame.x + frame.w - (place.small ? 1.4 : 2));
+    const side = Math.min(dog.x + 0.62 * high, place.w - (place.small ? 1.75 : 1.5));
     bark.style.transform = `translate(${(side * unit).toFixed(1)}px, ${((-frame.y - 1.28 * high) * unit).toFixed(1)}px) translateY(-100%)`;
   }
 
@@ -649,6 +664,9 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
 
   /** Patch takes the pose at once, for a picture that stands still. */
   function settle() {
+    // A moment with open eyes, that looks to the front.
+    clock = 1;
+    eye.until = 0;
     for (let at = 0; at < 3; at++) {
       movePatch(1);
     }
@@ -656,24 +674,29 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     tick(0);
   }
 
-  function rest() {
-    pressed = stuck = 9;
-    counter.show(count, 1);
-    // Without motion, the repair is done at once.
-    if (job && job.phase !== 'hold') {
-      if (job.phase !== 'home') {
-        if (!job.broke) {
-          breakWindow();
-        }
-
-        finish();
+  /** The repair is done at once. */
+  function complete() {
+    if (job.phase !== 'home') {
+      if (!job.broke) {
+        breakWindow();
       }
 
-      hammer.root.visible = false;
-      job = null;
-      dog.x = place.home;
+      finish();
     }
 
+    hammer.root.visible = false;
+    job = null;
+    dog.x = place.home;
+  }
+
+  function rest() {
+    pressed = 9;
+    counter.show(count, 1);
+    if (job && job.phase !== 'hold') {
+      complete();
+    }
+
+    stuck = 9;
     dog.turn = 0;
     dust.clear();
     labels.querySelectorAll('.pointer-ring, .comic').forEach((one) => one.remove());
@@ -693,6 +716,14 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   draw();
   const update = makeLoop({ element: canvas, view, measure, tick, draw, rest });
   new ResizeObserver(() => {
+    // The places of a repair belong to the old size, so it ends here.
+    if (job && canvas.clientWidth !== place.wide) {
+      complete();
+      measure();
+      rest();
+      return;
+    }
+
     measure();
     tick(0);
     draw();

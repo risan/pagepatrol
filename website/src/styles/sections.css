@@ -20,9 +20,9 @@
   --side: #ffd9d0;
   --deep: rgb(182 53 36 / 20%);
   --shine: #ffb7a8;
-  --top: #ff8069;
-  --mid: #ee5b43;
-  --low: #d9452e;
+  --top: #f26a52;
+  --mid: #cf3d27;
+  --low: #bd3420;
   --lip: #9c2b19;
 }
 
@@ -46,9 +46,9 @@
   --side: #c8efdb;
   --deep: rgb(11 115 80 / 22%);
   --shine: #96e6c0;
-  --top: #43c08a;
-  --mid: #249c6b;
-  --low: #178058;
+  --top: #35ab79;
+  --mid: #17805a;
+  --low: #116b4a;
   --lip: #0b563a;
 }
 
@@ -102,8 +102,8 @@
   transition: --case-top 0.6s, --case-mid 0.6s, --case-low 0.6s, --case-lip 0.6s;
 
   --case-top: #8fb6fc;
-  --case-mid: #4a88ee;
-  --case-low: #2b66cd;
+  --case-mid: #2f6fdc;
+  --case-low: #2459c4;
   --case-lip: #183f96;
   --case-soft: #cfe0fd;
 }
@@ -111,16 +111,16 @@
 /* The case tells how the visit goes: blue is fine, coral is broken, and green is fixed. */
 .visit:is([data-stop='3'], [data-stop='4']):not(.free) {
   --case-top: #ff9480;
-  --case-mid: #ee6a52;
-  --case-low: #c2432d;
+  --case-mid: #cf3d27;
+  --case-low: #bd3420;
   --case-lip: #9c2b19;
   --case-soft: #ffd9d0;
 }
 
 .visit[data-stop='5']:not(.free) {
   --case-top: #5fcb9b;
-  --case-mid: #2ea674;
-  --case-low: #17774f;
+  --case-mid: #17805a;
+  --case-low: #116b4a;
   --case-lip: #0b563a;
   --case-soft: #c8efdb;
 }
@@ -133,7 +133,7 @@
 
 @property --case-mid {
   inherits: true;
-  initial-value: #4a88ee;
+  initial-value: #2f6fdc;
   syntax: '<color>';
 }
 
@@ -1476,7 +1476,7 @@ details p {
     order: 1;
     justify-self: center;
     width: min(100%, 24rem);
-    margin: 0.75rem 0 -2.5rem;
+    margin: 0.75rem 0 1.25rem;
   }
 
   .boat-page {
@@ -1488,8 +1488,14 @@ details p {
     flex-direction: column;
     order: 2;
     min-width: 0;
-    padding-block: 0.625rem 0.25rem;
-    background: linear-gradient(var(--case-mid), var(--case-low) 6rem);
+    padding-block: 0 0.25rem;
+  }
+
+  /* The wire goes behind the title. */
+  .desk .xp-bar {
+    position: relative;
+    z-index: 5;
+    flex: none;
   }
 
   .desk-head {

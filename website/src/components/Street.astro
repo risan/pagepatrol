@@ -29,8 +29,6 @@ import { number, websites } from '../lib/demo';
 </div>
 
 <script>
-  import { moving, onMotion } from '../lib/motion';
-
   const street = document.querySelector<HTMLElement>('#street')!;
   const cards = new Map([...street.querySelectorAll<HTMLElement>('[data-site]')].map((card) => [card.dataset.site!, card]));
   const status = street.querySelector('[data-status]')!;
@@ -66,22 +64,13 @@ import { number, websites } from '../lib/demo';
     card.querySelector('[data-break]')!.addEventListener('click', () => {
       if (scene) {
         scene.breakSite(site);
-      } else {
-        tell.broke(site);
+        return;
       }
 
-      // Without motion, the error stays for a while, so that there is time to read it.
-      if (!scene || !moving()) {
-        setTimeout(() => (scene ? scene.fix(site) : tell.fixed(site)), 6000);
-      }
+      // Without 3D, the error stays for a while, so that there is time to read it.
+      tell.broke(site);
+      setTimeout(() => scene || tell.fixed(site), 6000);
     });
-  });
-
-  // Patch stops with the motion, so what is still broken is fixed at once.
-  onMotion((on) => {
-    if (!on) {
-      cards.forEach((card, site) => card.dataset.state && scene?.fix(site));
-    }
   });
 
   // The street loads when a visitor comes close to it.

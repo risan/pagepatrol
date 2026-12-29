@@ -29,6 +29,7 @@ const disks = TONES.map((tone, at) => ({ tone, full: Math.min(1, SIZE / DISK - a
             <path d="M5 146h6v8H5ZM147 146h6v8H147Z" fill="#17233f" fill-opacity=".5" />
           </svg>
           <i></i>
+          <span class="unseen">Disk {at + 1} of {disks.length}</span>
         </li>
       ))
     }

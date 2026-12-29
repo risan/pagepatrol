@@ -1,3 +1,4 @@
+import * as T from 'three';
 import { clay } from './clay.js';
 import { group, sculpt } from './kit.js';
 
@@ -73,17 +74,27 @@ export const SHOULDERED = [[-0.3, 0.56, 0.2], [-0.62, 0, 0.3]];
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const during = (time, from, to) => clamp((time - from) / (to - from)) ** 2 * (3 - 2 * clamp((time - from) / (to - from)));
 
+const FACE = new T.Vector3(0, 0.4, 0.19);
+const [target, tilt] = [new T.Vector3(), new T.Euler()];
+
 /**
- * Swings the hammer once, to the ground or, with `wall`, to the front. `time` is 0 at the start, and the hammer hits
- * at 1. Returns the rest of the pose.
+ * Swings the hammer once, to the ground or, with `wall`, to that place in the world. `time` is 0 at the start, and the
+ * hammer hits at 1. Returns the rest of the pose.
  */
-export function swing(patch, hammer, time, wall = false) {
+export function swing(patch, hammer, time, wall) {
   const back = during(time, 0, 0.6);
   const down = time < 0.72 ? 0 : clamp((time - 0.72) / 0.28) ** 2;
   const low = down * (1 - during(time, 1.25, 1.7));
   const high = back * (1 - down);
-  const [drop, turn] = wall ? [-0.16, 1.5] : [0.12, 1.95];
-  patch.reach(0, [-0.3 - high * 0.13 + low * 0.2, 0.55 + high * 0.42 - low * drop, 0.26 - high * 0.1 + low * 0.14], [-0.3 - high * 0.6 + low * turn, 0, high * 0.35]);
+  const turn = wall ? 0.3 : 1.65;
+  target.set(-0.1, 0.43, 0.4);
+  if (wall) {
+    // The hand goes where the front of the hammer touches the wall.
+    patch.body.worldToLocal(target.copy(wall)).sub(FACE.clone().applyEuler(tilt.set(turn, 0, 0)));
+  }
+
+  const mix = (from, to) => from + (to - from) * low;
+  patch.reach(0, [mix(-0.3 - high * 0.13, target.x), mix(0.55 + high * 0.42, target.y), mix(0.26 - high * 0.1, target.z)], [mix(-0.3 - high * 0.6, turn), 0, high * 0.35]);
   hammer.squeeze(time > 1 && time < 1.5 ? Math.sin((time - 1) * 2 * PI) : 0);
   return { lean: low * (wall ? 0.12 : 0.3) - high * 0.1, squat: wall ? 0 : low * 0.6, quick: 40 };
 }
