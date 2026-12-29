@@ -1,75 +1,47 @@
 ---
-import { Code } from 'astro:components';
-import {
-  ArrowRightIcon,
-  BellRingIcon,
-  CalendarDaysIcon,
-  DatabaseIcon,
-  GlobeIcon,
-  MonitorSmartphoneIcon,
-  ServerIcon,
-  SparklesIcon,
-} from '@lucide/astro';
+import { ArrowRightIcon, MousePointer2Icon } from '@lucide/astro';
 import '../styles/home.css';
+import '../styles/sections.css';
+import Assistant from '../components/Assistant.astro';
 import Copy from '../components/Copy.astro';
+import Disks from '../components/Disks.astro';
 import Errors from '../components/Errors.astro';
-import Field from '../components/Field.astro';
+import Explain from '../components/Explain.astro';
+import Features from '../components/Features.astro';
+import Icon from '../components/Icon.astro';
+import Mails from '../components/Mails.astro';
 import Patrolled from '../components/Patrolled.astro';
+import Setup from '../components/Setup.astro';
 import Street from '../components/Street.astro';
 import Traffic from '../components/Traffic.astro';
 import Page from '../layouts/Page.astro';
-import { number, report, site } from '../lib/demo';
-import { REPO } from '../lib/site';
 
 const title = 'PagePatrol: analytics and error tracking for your own websites';
 const description =
   'See who visits your websites and what breaks in them. Web analytics and error tracking in one small program on your own server. Open source, no cookies.';
 
 const traffic = [
-  ['Visits', 'visitors, views, bounce rate, and time on page'],
-  ['Sources', 'search, social, AI assistants, campaigns, and more'],
-  ['Places', 'countries, cities, devices, and browsers'],
-  ['Reading', 'scroll depth, and which pages people finish'],
-  ['Actions', 'button clicks, links to other websites, and missing pages'],
-  ['On your pages', 'view counts and a like button, without accounts'],
-];
+  ['visitors', 'How many came', 'Visitors, views, and how long they stayed, compared with the week before.', '.stats'],
+  ['chart', 'The day it got busy', 'A post on a news site can double your traffic. You see it here.', '.chart'],
+  ['sources', 'Where they came from', 'Search, social, AI assistants, other websites, and your campaigns.', '.sources'],
+  ['pages', 'What they read', 'Your top pages, and how far people scroll.', '.top-pages'],
+  ['click', 'What they clicked', 'Give a button a name, and its clicks are counted.', '.clicks'],
+  ['missing', 'Which links are broken', 'Pages that people looked for, and who sent them there.', '.lost'],
+] as const;
 
 const errors = [
-  ['Issues', 'the same error many times is one item'],
-  ['Stack traces', 'your own files and lines, with source maps'],
-  ['Releases', 'see the first and the latest release of each issue'],
-  ['Triage', 'resolve, ignore for a while, or link the fix'],
-  ['Alerts', 'an email for new, returning, and growing errors'],
-  ['Scheduled jobs', 'an email when a backup or a cron job does not run'],
-];
-
-const tag = `<script
-  defer
-  src="https://stats.example.com/script.js"
-  data-site="example.com"
-></script>`;
-
-const client = `import { init } from "./vendor/pagepatrol/index.js";
-
-init({
-  endpoint: "https://stats.example.com/api/ingest",
-  key: "<project public key>",
-});`;
-
-const build = `scripts/build-web.sh
-scripts/build-release.sh`;
-
-const run = `export PAGEPATROL_DATA_DIR=./dev-data
-bin=target/x86_64-unknown-linux-musl/release
-$bin/pagepatrol set-password
-$bin/pagepatrol serve`;
-
-const totals = [
-  ['Page views', report.views],
-  ['Visitors', report.visitors],
-  ['Likes', report.likes],
+  ['code', 'The line in your own code', 'With source maps, you see your files and not the built ones.', '[data-view="31"] .trace'],
+  ['steps', 'The steps before the error', 'Which page, which click, and which request failed.', '[data-view="31"] .before-it'],
+  ['often', 'How often, and since when', 'The same error many times is one issue, with one count.', '[data-view="31"] .overview'],
+  ['fixed', 'If your fix worked', 'Resolve the issue. It opens again if the error comes back.', '[data-view="31"] .resolve'],
 ] as const;
-const busiest = Math.max(...report.days.map(([, views]) => views));
+
+// The same visitor on three days. The codes are made up.
+const codes = [
+  ['Monday', 'a91f 07c4'],
+  ['Tuesday', '3c5e d8b2'],
+  ['Wednesday', 'e407 916a'],
+];
 
 const data = {
   '@context': 'https://schema.org',
@@ -101,90 +73,20 @@ const data = {
   <section class="band part traffic" id="traffic">
     <div class="wrap">
       <div class="head">
-        <p class="kicker">Traffic</p>
         <h2>See who came, and what they read</h2>
-        <p>One small script counts your visitors. It sets no cookies.</p>
+        <p>One small script counts your visitors. It sets no cookies. <a href="/docs/tracking/">What the script can do</a></p>
       </div>
-      <div class="show">
-        <Traffic />
-        <aside data-nosnippet>
-          <h3><CalendarDaysIcon size={20} aria-hidden="true" /> Every Monday, by email</h3>
-          <div class="mail">
-            <p class="subject"><b>Weekly report: {number(report.views.now)} views, {report.range}</b></p>
-            <p class="from"><b>PagePatrol</b> Weekly report, {report.range}</p>
-            <div class="sheet-mail">
-              <p class="title"><b>{site.name}</b> <small>{site.domain}</small></p>
-              <dl class="totals">
-                {
-                  totals.map(([name, { now, change }]) => (
-                    <div>
-                      <dt>{name}</dt>
-                      <dd>{number(now)} <small class={change > 0 ? 'good' : 'bad'}>{change > 0 ? '+' : ''}{change}%</small></dd>
-                    </div>
-                  ))
-                }
-              </dl>
-              <p class="small">Page views per day</p>
-              <ul class="bars" aria-label="Page views per day, Monday to Sunday">
-                {
-                  report.days.map(([day, views]) => (
-                    <li style={`--part:${views / busiest}`}><i /><span>{day}</span><b class="unseen">{views}</b></li>
-                  ))
-                }
-              </ul>
-              <table>
-                <thead><tr><th>Top pages</th><th>Views</th></tr></thead>
-                <tbody>
-                  {report.pages.map(([name, views]) => <tr><td>{name}</td><td>{number(views)}</td></tr>)}
-                </tbody>
-              </table>
-              <table>
-                <thead><tr><th>Top sources</th><th>Views</th></tr></thead>
-                <tbody>
-                  {report.sources.map(([name, views]) => <tr><td>{name}</td><td>{number(views)}</td></tr>)}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <p class="note">You also get an email when a website has much more traffic than usual.</p>
-        </aside>
-      </div>
-      <ul class="features">
-        {traffic.map(([name, detail]) => <li><b>{name}</b> {detail}</li>)}
-      </ul>
-      <p class="more"><a href="/docs/tracking/">What the script can do <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+      <Explain points={traffic} runner="pointer"><Traffic /></Explain>
     </div>
   </section>
 
   <section class="band part errors" id="errors">
     <div class="wrap">
       <div class="head">
-        <p class="kicker">Errors</p>
         <h2>See what broke, and where in your code</h2>
-        <p>A small client in your app reports each error. The same errors become one issue.</p>
+        <p>A small client in your app reports each error. <a href="/docs/client/">How to add the error client</a></p>
       </div>
-      <div class="show">
-        <Errors />
-        <aside data-nosnippet>
-          <h3><BellRingIcon size={20} aria-hidden="true" /> When it breaks, by email</h3>
-          <div class="mail">
-            <p class="subject"><b>1 new issue in {site.name}</b></p>
-            <div class="sheet-mail">
-              <p class="title"><b>1 new issue</b> in {site.name}</p>
-              <div class="alert">
-                <p><span class="new">New</span> <b><em>TypeError:</em> Cannot read properties of undefined (reading 'email')</b></p>
-                <p class="small">3 events in 3 page visits · first seen 21 Dec, 11:44 · in production · release 1.4.0</p>
-                <p class="view-link">View issue</p>
-              </div>
-            </div>
-          </div>
-          <p class="note">It checks every 5 minutes, and sends at most one such email in 30 minutes.</p>
-        </aside>
-      </div>
-      <ul class="features">
-        {errors.map(([name, detail]) => <li><b>{name}</b> {detail}</li>)}
-      </ul>
-      <p class="more"><a href="/docs/client/">How to add the error client <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+      <Explain points={errors} runner="bug"><Errors /></Explain>
     </div>
   </section>
 
@@ -196,33 +98,43 @@ const data = {
     <Street />
   </section>
 
+  <section class="band" id="emails">
+    <div class="wrap">
+      <div class="head">
+        <h2>You get an email when it matters</h2>
+        <p>So you can close the dashboard. PagePatrol sends these with your own mail server.</p>
+      </div>
+      <Mails />
+    </div>
+  </section>
+
+  <section class="band yours" id="assistant">
+    <div class="wrap ask">
+      <div>
+        <h2>Or ask your assistant</h2>
+        <p>Claude, ChatGPT, and other assistants can read your numbers and your errors. You approve each one with your password, on your own PagePatrol page.</p>
+        <p class="more"><a href="/docs/mcp/">Connect an assistant <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+      </div>
+      <Assistant />
+    </div>
+  </section>
+
   <section class="band cream" id="small">
     <div class="wrap">
       <div class="head">
-        <h2>One small program on your server</h2>
-        <p>One file to copy, and one database file. It needs no database server and no other program.</p>
+        <h2>Two tools on six floppy disks</h2>
+        <p>Analytics and error tracking are one program. You copy one file to your server, and it writes one database file.</p>
       </div>
-      <div class="flow">
-        <ul class="in">
-          <li class="from-traffic"><GlobeIcon size={20} aria-hidden="true" /> <span><b>Your websites</b> send page views</span></li>
-          <li class="from-errors"><MonitorSmartphoneIcon size={20} aria-hidden="true" /> <span><b>Your apps</b> send errors</span></li>
-        </ul>
-        <div class="server">
-          <p class="name"><ServerIcon size={18} aria-hidden="true" /> Your server</p>
-          <p class="binary"><img src="/favicon.svg" alt="" width="40" height="40" /> <span><b>pagepatrol</b> one program</span></p>
-          <p class="file"><DatabaseIcon size={18} aria-hidden="true" /> <code>pagepatrol.db</code></p>
-        </div>
-        <ul class="out">
-          <li><span><b>Your dashboard</b> with one password</span></li>
-          <li><span><b>Your inbox</b> with reports and alerts</span></li>
-          <li><span><b>Your AI assistant</b> if you want one</span></li>
-        </ul>
+      <Disks />
+    </div>
+  </section>
+
+  <section class="band sky" id="features">
+    <div class="wrap">
+      <div class="head">
+        <h2>All features</h2>
       </div>
-      <dl class="numbers">
-        <div><dt>The program</dt><dd><b>7.8</b> MB</dd></div>
-        <div><dt>Its own memory at rest</dt><dd>about <b>3</b> MB</dd></div>
-        <div><dt>In the largest report we measured, with 200,000 page views and likes</dt><dd>at most <b>12.3</b> MB</dd></div>
-      </dl>
+      <Features />
     </div>
   </section>
 
@@ -235,9 +147,17 @@ const data = {
           the key of old days. A backup can still hold the key of the day it was made.
         </p>
       </div>
+      <ol class="codes-of-days" aria-label="One visitor on three days">
+        {
+          codes.map(([day, code]) => (
+            <li><b>{day}</b> <span><MousePointer2Icon size={22} fill="#8fbcfa" aria-hidden="true" /> <code>{code}</code></span></li>
+          ))
+        }
+      </ol>
+      <p class="same">The same visitor on three days. PagePatrol sees three visitors.</p>
       <div class="ledger">
-        <div class="stored-traffic">
-          <h3>Stored for a page view</h3>
+        <div class="traffic">
+          <h3><span class="tile"><Icon name="pages" /></span> Stored for a page view</h3>
           <ul>
             <li>The page, the time, and where the visitor came from</li>
             <li>Country, city, browser, system, and type of device</li>
@@ -245,8 +165,8 @@ const data = {
             <li>The visitor’s code for that day</li>
           </ul>
         </div>
-        <div class="stored-errors">
-          <h3>Stored for an error</h3>
+        <div class="errors">
+          <h3><span class="tile"><Icon name="issues" /></span> Stored for an error</h3>
           <ul>
             <li>The message and the stack trace, which can hold personal data</li>
             <li>The page address. Our client removes the part after “?”</li>
@@ -254,8 +174,8 @@ const data = {
             <li>The last steps, and the data that your app adds</li>
           </ul>
         </div>
-        <div>
-          <h3>Not collected</h3>
+        <div class="yours">
+          <h3><span class="tile"><Icon name="cookie" /></span> Not collected</h3>
           <ul class="not">
             <li>Cookies, or a visitor ID in the browser</li>
             <li>The IP address of a visitor</li>
@@ -264,66 +184,24 @@ const data = {
           </ul>
         </div>
       </div>
-      <p class="more"><a href="/docs/metrics/">Read what is stored, and how each number is counted <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
+      <p class="more center"><a href="/docs/metrics/">Read what is stored, and how each number is counted <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
     </div>
   </section>
 
-  <section class="band soft">
-    <div class="wrap ask">
-      <div>
-        <h2>Ask your assistant</h2>
-        <p>Claude, ChatGPT, and other assistants can read your numbers and your errors. You approve each one with your password, on your own PagePatrol page.</p>
-        <p class="more"><a href="/docs/mcp/">Connect an assistant <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
-      </div>
-      <div class="chat" data-nosnippet>
-        <p class="you">What broke on {site.name} today?</p>
-        <div class="answer">
-          <SparklesIcon size={18} aria-hidden="true" />
-          <p>
-            One new error: <code>TypeError</code> when a form is sent on <code>/signup</code>. It happened 14 times. It
-            comes from <code>src/pages/Signup.vue</code>, line 48.
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band cream" id="setup">
-    <Field />
+  <section class="band butter" id="setup">
     <div class="wrap">
       <div class="head">
-        <h2>Set it up in four steps</h2>
+        <h2>Set up your own</h2>
         <p>You need a Linux server for x86_64 and an HTTPS address. <a href="/docs/">The full guide</a> explains every step.</p>
       </div>
-      <ol class="steps">
-        <li>
-          <h3>Build it</h3>
-          <p>Get <a href={REPO}>the code</a>, and build one program. You need Node, Rust, and Zig.</p>
-          <div class="codes"><Code code={build} lang="sh" theme="github-light-high-contrast" /></div>
-        </li>
-        <li>
-          <h3>Start it</h3>
-          <p>Try it on your computer first. Then <a href="/docs/setup/">set it up as a service</a> on your server.</p>
-          <div class="codes"><Code code={run} lang="sh" theme="github-light-high-contrast" /></div>
-        </li>
-        <li class="step-traffic">
-          <h3>Count your visitors</h3>
-          <p>Add your website in the dashboard. Put its script in the <code>&lt;head&gt;</code> of your pages.</p>
-          <div class="codes"><Code code={tag} lang="html" theme="github-light-high-contrast" /></div>
-        </li>
-        <li class="step-errors">
-          <h3>Catch your errors</h3>
-          <p><a href="/docs/client/">Copy the error client</a> into your app, and start it with your key.</p>
-          <div class="codes"><Code code={client} lang="js" theme="github-light-high-contrast" /></div>
-        </li>
-      </ol>
+      <Setup />
     </div>
   </section>
 
-  <section class="band">
-    <div class="wrap questions">
-      <h2>Questions</h2>
-      <div>
+  <section class="band" id="questions">
+    <div class="wrap">
+      <div class="head"><h2>Questions</h2></div>
+      <div class="questions">
         <details>
           <summary>What does it cost?</summary>
           <p>PagePatrol is free and open source, under the MIT license. You pay only for your own server.</p>

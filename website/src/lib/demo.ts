@@ -192,22 +192,6 @@ export const issues = [
   },
 ];
 
-/** The pages that the patrol walks past, with the last 7 days. The errors are those of the issues that began there. */
-export const stops = [
-  { path: '/', kind: 'home', trend: [42, 46, 48, 100, 62, 33, 35] },
-  { path: '/pricing', kind: 'plans', trend: [38, 44, 40, 92, 68, 40, 42] },
-  { path: '/signup', kind: 'form', trend: [30, 36, 34, 90, 62, 44, 48] },
-  { path: '/blog/hello', kind: 'post', trend: [24, 28, 30, 100, 64, 30, 28] },
-  { path: '/docs', kind: 'docs', trend: [52, 58, 62, 80, 66, 40, 46] },
-].map((stop) => ({
-  ...stop,
-  visitors: Math.round(total(daily, daily.length, 7).now * pageShares.find(([path]) => path === stop.path)![2]),
-  errors: sum(issues.filter((issue) => issue.steps[0][1] === stop.path).map((issue) => issue.events)),
-}));
-
-/** The stop of the broken page. */
-export const broken = stops.findIndex(({ errors }) => errors);
-
 /** A line through the values, scaled to the box. */
 export function line(values: number[], width: number, height: number, max: number): string {
   const step = width / (values.length - 1);

@@ -5,7 +5,7 @@
     box.className = 'copyable';
     button.type = 'button';
     button.textContent = 'Copy';
-    if (/<script[^>]*data-site/.test(pre.innerText)) {
+    if (/<script[^>]*data-site/.test(pre.textContent!)) {
       button.dataset.pagepatrolClick = 'Copy script tag';
     }
 

@@ -55,7 +55,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
 
         <div class="issue-main">
           <p class="facts"><span>{event}</span> <span>production</span> <span>Release <code>1.4.0</code></span></p>
-          <div class="card">
+          <div class="card trace">
             <h3><CodeXmlIcon size={14} aria-hidden="true" /> Stack trace</h3>
             <button type="button" class="files" aria-pressed="false">Show built files</button>
             <div class="stack" tabindex="0" role="region" aria-label="Stack trace">
@@ -72,7 +72,7 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
               </div>
             </div>
           </div>
-          <div class="card">
+          <div class="card before-it">
             <h3><FootprintsIcon size={14} aria-hidden="true" /> What happened before</h3>
             <ol class="steps">
               {steps.map(([kind, text, offset]) => {
@@ -122,6 +122,8 @@ const stepIcons = { Navigation: CompassIcon, Click: MousePointerClickIcon, Fetch
     demo.querySelector('[data-count="resolved"]')!.textContent = String(resolved.size);
   }
 
+  // The list of features beside the demo asks for its first view.
+  demo.addEventListener('reset', () => show(rows[0].dataset.issue!));
   rows.forEach((row) =>
     row.querySelector('button')!.addEventListener('click', () => {
       show(row.dataset.issue!);

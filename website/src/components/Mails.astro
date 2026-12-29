@@ -1,0 +1,85 @@
+---
+/** The emails of PagePatrol, each as a letter that comes out of its envelope. The texts are those of the real emails. */
+import Icon from './Icon.astro';
+import { number, report, site } from '../lib/demo';
+
+const totals = [
+  ['Page views', report.views],
+  ['Visitors', report.visitors],
+  ['Likes', report.likes],
+] as const;
+const busiest = Math.max(...report.days.map(([, views]) => views));
+---
+
+<ul class="mails" data-nosnippet>
+  <li class="traffic">
+    <div class="letter">
+      <p class="subject">Weekly report: {number(report.views.now)} views, {report.range}</p>
+      <p><b>{site.name}</b> <small>{site.domain}</small></p>
+      <dl class="totals">
+        {
+          totals.map(([name, { now, change }]) => (
+            <div>
+              <dt>{name}</dt>
+              <dd>{number(now)} <small class={change > 0 ? 'good' : 'bad'}>{change > 0 ? '+' : ''}{change}%</small></dd>
+            </div>
+          ))
+        }
+      </dl>
+      <ul class="bars" aria-label="Page views per day, Monday to Sunday">
+        {
+          report.days.map(([day, views]) => (
+            <li style={`--part:${views / busiest}`}><i></i><span>{day}</span><b class="unseen">{views}</b></li>
+          ))
+        }
+      </ul>
+    </div>
+    <div class="pocket">
+      <span class="tile"><Icon name="calendar" /></span>
+      <h3>Every Monday</h3>
+      <p>Views, visitors, top pages, and top sources of each website.</p>
+    </div>
+  </li>
+  <li class="errors">
+    <div class="letter">
+      <p class="subject">1 new issue in {site.name}</p>
+      <p><span class="new">New</span> <b><em>TypeError:</em> Cannot read properties of undefined (reading 'email')</b></p>
+      <p><small>3 events in 3 page visits · first seen 21 Dec, 11:44 · in production · release 1.4.0</small></p>
+      <p class="view-link">View issue</p>
+    </div>
+    <div class="pocket">
+      <span class="tile"><Icon name="bell" /></span>
+      <h3>When something breaks</h3>
+      <p>For new, returning, and growing errors. At most one in 30 minutes.</p>
+    </div>
+  </li>
+  <li class="news">
+    <div class="letter">
+      <p class="subject">1 job did not run in {site.name}</p>
+      <p><b>1 job did not run</b>, or did not end well, in {site.name}</p>
+      <p><b>nightly import</b></p>
+      <p><small>last good run 20 Dec, 02:00, runs every 24 hours</small></p>
+      <p class="view-link">Open jobs</p>
+    </div>
+    <div class="pocket">
+      <span class="tile"><Icon name="clock" /></span>
+      <h3>When a job stays silent</h3>
+      <p>For a backup or another scheduled job that does not report its run.</p>
+    </div>
+  </li>
+</ul>
+
+<script>
+  import { onView } from '../lib/motion';
+
+  const mails = document.querySelector('.mails')!;
+  onView(
+    mails,
+    (visible) => {
+      if (visible) {
+        mails.classList.add('open');
+      }
+    },
+    0.45,
+  );
+</script>

@@ -1,6 +1,6 @@
 // The demos on the home page are made up, but their numbers must agree with each other.
 import assert from 'node:assert/strict';
-import { issues, periods, stops } from '../src/lib/demo.ts';
+import { periods } from '../src/lib/demo.ts';
 
 const [week, month] = periods;
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -17,14 +17,5 @@ for (const { id, days, before, peak, stats } of periods) {
 }
 
 assert.equal(week.peak.split(' ').at(-1), month.peak.split(' ').at(-1), 'the busiest day must have one date');
-
-const weekViews = Object.fromEntries(week.pages);
-
-for (const { path, visitors, errors = 0 } of stops) {
-  const found = issues.filter((issue) => issue.steps[0][1] === path);
-
-  assert.equal(errors, sum(found.map((issue) => issue.events)), `${path}: errors of its issues`);
-  assert.ok(visitors <= weekViews[path], `${path}: more visitors than views`);
-}
 
 console.log('The demo numbers agree.');

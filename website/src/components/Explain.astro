@@ -1,0 +1,206 @@
+---
+/** A list of features beside a demo that works. A line runs from the chosen feature to its place in the demo. */
+import Icon, { type IconName } from './Icon.astro';
+
+interface Props {
+  /** Icon, name, text, and the place in the demo as a CSS selector. */
+  points: readonly (readonly [IconName, string, string, string])[];
+  runner: 'pointer' | 'bug';
+}
+
+const { points, runner } = Astro.props;
+---
+
+<div class:list={['explain', runner]}>
+  <ul class="points">
+    {
+      points.map(([icon, name, text, place]) => (
+        <li>
+          <button type="button" data-place={place} aria-pressed="false">
+            <span class="tile"><Icon name={icon} /></span>
+            <span><b>{name}</b> {text}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  <div class="frame"><div class="glass"><slot /></div></div>
+  <svg class="wire" aria-hidden="true">
+    <path class="halo"></path>
+    <path class="line"></path>
+    <g>
+      {
+        runner === 'pointer' ? (
+          <path transform="translate(-19 -9)" d="M0 0 22 9 12.500 12.500 9 22Z" fill="#3f86f5" stroke="#fff" stroke-width="2.500" stroke-linejoin="round" />
+        ) : (
+          <>
+            <path d="M-6-9-9-13M0-10V-14M6-9 9-13M-6 9-9 13M0 10V14M6 9 9 13" stroke="#17233f" stroke-width="2" stroke-linecap="round" />
+            <circle cx="9" r="5.500" fill="#17233f" />
+            <ellipse rx="11" ry="9.500" fill="#f2452f" stroke="#fff" stroke-width="1.500" />
+            <path d="M-11 0H10" stroke="#17233f" stroke-width="1.500" />
+            <path d="M-4-4.500h.1M3-4.500h.1M-4 4.500h.1M3 4.500h.1" stroke="#17233f" stroke-width="3.500" stroke-linecap="round" />
+          </>
+        )
+      }
+    </g>
+  </svg>
+</div>
+
+<script>
+  import { moving, onView } from '../lib/motion';
+
+  const TIME = 850;
+  const wide = matchMedia('(min-width: 68.01rem)');
+
+  type Spot = [number, number];
+
+  /** Straight lines through the points, with round corners. */
+  function route(points: Spot[]) {
+    let path = `M${points[0]}`;
+    points.slice(1, -1).forEach((corner, at) => {
+      const near = (other: Spot) => {
+        const length = Math.hypot(other[0] - corner[0], other[1] - corner[1]) || 1;
+        const part = Math.min(12, length / 2) / length;
+        return [corner[0] + (other[0] - corner[0]) * part, corner[1] + (other[1] - corner[1]) * part];
+      };
+      path += `L${near(points[at])}Q${corner} ${near(points[at + 2])}`;
+    });
+    return `${path}L${points[points.length - 1]}`;
+  }
+
+  document.querySelectorAll<HTMLElement>('.explain').forEach((part) => {
+    const buttons = [...part.querySelectorAll<HTMLButtonElement>('.points button')];
+    const glass = part.querySelector<HTMLElement>('.glass')!;
+    const wire = part.querySelector<SVGSVGElement>('.wire')!;
+    const [halo, line] = wire.querySelectorAll('path');
+    const runner = wire.querySelector('g')!;
+    const turns = part.classList.contains('bug');
+    let current = -1;
+    let lit: HTMLElement | undefined;
+    let length = 0;
+    let frame = 0;
+    let touring = true;
+    let visible = false;
+
+    /** `part` of the line is drawn, and the runner is at its end. */
+    function draw(done: number) {
+      const at = length * done;
+      line.style.strokeDasharray = halo.style.strokeDasharray = `${at} ${length + 1}`;
+      const { x, y } = line.getPointAtLength(at);
+      const before = line.getPointAtLength(Math.max(0, at - 4));
+      const turn = turns ? (Math.atan2(y - before.y, x - before.x) * 180) / Math.PI : 0;
+      runner.setAttribute('transform', `translate(${x} ${y}) rotate(${turn})`);
+    }
+
+    function measure() {
+      const own = part.getBoundingClientRect();
+      const from = buttons[current].getBoundingClientRect();
+      const box = glass.getBoundingClientRect();
+      const to = lit!.getBoundingClientRect();
+      const right = box.left > from.left;
+      const start = right ? from.right : from.left;
+      const gap = ((right ? box.left : box.right) + start) / 2;
+      const middle = from.top + from.height / 2;
+      const edge = right ? to.left : to.right;
+      const cards = [...glass.querySelectorAll('.card')].filter((card) => !lit!.contains(card) && !card.contains(lit!)).map((card) => card.getBoundingClientRect());
+      /** A line at this height, from the edge of the demo to `x`, crosses no other card. */
+      const free = (y: number, x: number) =>
+        cards.every((card) => y < card.top - 2 || y > card.bottom + 2 || (right ? card.left > x || card.right < box.left : card.right < x || card.left > box.right));
+      const spots = [22, to.height / 2, to.height - 22].map((down) => to.top + Math.min(down, to.height / 2 + 30));
+      const beside = spots.find((y) => free(y, edge));
+      // A card behind another one is reached from above, through the space between the cards.
+      const inside = edge + (right ? 1 : -1) * Math.min(28, to.width / 2);
+      let above = to.top - 6;
+      while (!free(above, inside) && above > box.top) {
+        above -= 3;
+      }
+
+      const points: Spot[] = beside
+        ? [[start, middle], [gap, middle], [gap, beside], [edge, beside]]
+        : [[start, middle], [gap, middle], [gap, above], [inside, above], [inside, to.top + 1]];
+      const path = route(points.map(([x, y]) => [x - own.left, y - own.top]));
+      line.setAttribute('d', path);
+      halo.setAttribute('d', path);
+      length = line.getTotalLength();
+    }
+
+    function clear() {
+      cancelAnimationFrame(frame);
+      lit?.classList.remove('lit');
+      lit = undefined;
+      part.classList.remove('wired');
+      buttons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
+    }
+
+    function choose(index: number) {
+      clear();
+      current = index;
+      const find = () => [...glass.querySelectorAll<HTMLElement>(buttons[index].dataset.place!)].find((place) => place.offsetParent);
+      if (!find()) {
+        glass.firstElementChild!.dispatchEvent(new Event('reset'));
+      }
+
+      lit = find()!;
+      buttons[index].setAttribute('aria-pressed', 'true');
+      if (!wide.matches) {
+        const top = lit.getBoundingClientRect().top - glass.getBoundingClientRect().top + glass.scrollTop;
+        glass.scrollTo({ top: Math.max(0, top - 56), behavior: moving() ? 'smooth' : 'instant' });
+        lit.classList.add('lit');
+        return;
+      }
+
+      measure();
+      part.classList.add('wired');
+      if (!moving()) {
+        lit.classList.add('lit');
+        draw(1);
+        return;
+      }
+
+      const began = performance.now();
+      const run = (now: number) => {
+        const time = Math.min(1, Math.max(0, (now - began) / TIME));
+        draw(time < 0.5 ? 2 * time * time : 1 - (2 - 2 * time) ** 2 / 2);
+        if (time < 1) {
+          frame = requestAnimationFrame(run);
+        } else {
+          lit?.classList.add('lit');
+        }
+      };
+      run(began);
+    }
+
+    buttons.forEach((button, index) =>
+      button.addEventListener('click', () => {
+        touring = false;
+        choose(index);
+      }),
+    );
+    // Someone who uses the demo wants no line in the way.
+    glass.addEventListener('pointerdown', () => {
+      touring = false;
+      clear();
+    });
+    onView(
+      part,
+      (now) => {
+        visible = now;
+        if (now && current < 0) {
+          choose(0);
+        }
+      },
+      0.35,
+    );
+    setInterval(() => {
+      if (visible && touring && moving() && !document.hidden) {
+        choose((current + 1) % buttons.length);
+      }
+    }, 4200);
+    new ResizeObserver(() => {
+      if (lit) {
+        cancelAnimationFrame(frame);
+        choose(current);
+      }
+    }).observe(part);
+  });
+</script>
