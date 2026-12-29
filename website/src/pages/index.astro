@@ -5,36 +5,18 @@ import '../styles/sections.css';
 import Assistant from '../components/Assistant.astro';
 import Copy from '../components/Copy.astro';
 import Disks from '../components/Disks.astro';
-import Errors from '../components/Errors.astro';
-import Explain from '../components/Explain.astro';
 import Features from '../components/Features.astro';
 import Icon from '../components/Icon.astro';
 import Mails from '../components/Mails.astro';
 import Patrolled from '../components/Patrolled.astro';
 import Setup from '../components/Setup.astro';
 import Street from '../components/Street.astro';
-import Traffic from '../components/Traffic.astro';
+import Visit from '../components/Visit.astro';
 import Page from '../layouts/Page.astro';
 
 const title = 'PagePatrol: analytics and error tracking for your own websites';
 const description =
   'See who visits your websites and what breaks in them. Web analytics and error tracking in one small program on your own server. Open source, no cookies.';
-
-const traffic = [
-  ['visitors', 'How many came', 'Visitors, views, and how long they stayed, compared with the week before.', '.stats'],
-  ['chart', 'The day it got busy', 'A post on a news site can double your traffic. You see it here.', '.chart'],
-  ['sources', 'Where they came from', 'Search, social, AI assistants, other websites, and your campaigns.', '.sources'],
-  ['pages', 'What they read', 'Your top pages, and how far people scroll.', '.top-pages'],
-  ['click', 'What they clicked', 'Give a button a name, and its clicks are counted.', '.clicks'],
-  ['missing', 'Which links are broken', 'Pages that people looked for, and who sent them there.', '.lost'],
-] as const;
-
-const errors = [
-  ['code', 'The line in your own code', 'With source maps, you see your files and not the built ones.', '[data-view="31"] .trace'],
-  ['steps', 'The steps before the error', 'Which page, which click, and which request failed.', '[data-view="31"] .before-it'],
-  ['often', 'How often, and since when', 'The same error many times is one issue, with one count.', '[data-view="31"] .overview'],
-  ['fixed', 'If your fix worked', 'Resolve the issue. It opens again if the error comes back.', '[data-view="31"] .resolve'],
-] as const;
 
 // The same visitor on three days. The codes are made up.
 const codes = [
@@ -70,23 +52,13 @@ const data = {
     </div>
   </section>
 
-  <section class="band part traffic" id="traffic">
+  <section class="band follow" id="visit">
     <div class="wrap">
       <div class="head">
-        <h2>See who came, and what they read</h2>
-        <p>One small script counts your visitors. It sets no cookies. <a href="/docs/tracking/">What the script can do</a></p>
+        <h2>What one visit tells you</h2>
+        <p>Someone reads your post, wants an account, and hits an error. See it on your website and in your dashboard.</p>
       </div>
-      <Explain points={traffic} runner="pointer"><Traffic /></Explain>
-    </div>
-  </section>
-
-  <section class="band part errors" id="errors">
-    <div class="wrap">
-      <div class="head">
-        <h2>See what broke, and where in your code</h2>
-        <p>A small client in your app reports each error. <a href="/docs/client/">How to add the error client</a></p>
-      </div>
-      <Explain points={errors} runner="bug"><Errors /></Explain>
+      <Visit />
     </div>
   </section>
 

@@ -621,7 +621,7 @@ function issueLink(id: number) {
   --level: #d9a441;
 }
 .level-bar[data-level='info'] {
-  --level: var(--chart);
+  --level: #7f93ad;
 }
 .issues-panel {
   display: grid;

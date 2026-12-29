@@ -73,7 +73,7 @@ interface MapShape {
 type CountryFeature = FeatureCollection['features'][number];
 
 const route = useRoute();
-const choroplethPalette = ['#d4e6fa', '#aacdf2', '#7baae1', '#5387c5', '#345d9c'];
+const choroplethPalette = ['#fff0c2', '#ffdc7d', '#f3b83a', '#c98509', '#855400'];
 const center = ref<[number, number]>([15, 24]);
 const projection = shallowRef<GeoProjection>();
 const zoom = ref(1);

@@ -78,7 +78,7 @@ const icons = [UsersIcon, EyeIcon, LayersIcon, UndoIcon, TimerIcon, HeartIcon];
             <h3><WaypointsIcon size={14} aria-hidden="true" /> Traffic sources</h3>
             <ul class="rows">
               {sources.map(([name, views]) => (
-                <li style={`--part:${views / sources[0][1]}`}><span>{name}</span> <b>{number(views)}</b></li>
+                <li class:list={{ mine: name === 'Social' }} style={`--part:${views / sources[0][1]}`}><span>{name}</span> <b>{number(views)}</b></li>
               ))}
             </ul>
           </div>
@@ -87,7 +87,7 @@ const icons = [UsersIcon, EyeIcon, LayersIcon, UndoIcon, TimerIcon, HeartIcon];
             <h3><FilesIcon size={14} aria-hidden="true" /> Pages</h3>
             <ul class="rows">
               {pages.map(([path, views]) => (
-                <li style={`--part:${views / pages[0][1]}`}><span>{path}</span> <b>{number(views)}</b></li>
+                <li class:list={{ mine: path === '/blog/hello' }} style={`--part:${views / pages[0][1]}`}><span>{path}</span> <b>{number(views)}</b></li>
               ))}
             </ul>
           </div>
@@ -98,7 +98,7 @@ const icons = [UsersIcon, EyeIcon, LayersIcon, UndoIcon, TimerIcon, HeartIcon];
               <thead><tr><th>Button</th><th>Clicks</th><th>Visitors</th></tr></thead>
               <tbody>
                 {buttons.map(([name, clicks, visitors]) => (
-                  <tr><th scope="row">{name}</th><td>{number(clicks)}</td><td>{number(visitors)}</td></tr>
+                  <tr class:list={{ mine: name === 'Start free trial' }}><th scope="row">{name}</th><td>{number(clicks)}</td><td>{number(visitors)}</td></tr>
                 ))}
               </tbody>
             </table>

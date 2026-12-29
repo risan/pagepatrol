@@ -162,7 +162,7 @@ function selectMetric(metric: MetricKey) {
             <path
               :d="metric.path"
               fill="none"
-              stroke="var(--chart)"
+              stroke="var(--chart-line)"
               stroke-opacity="0.58"
               stroke-width="1.4"
               vector-effect="non-scaling-stroke"

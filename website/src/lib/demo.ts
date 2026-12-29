@@ -82,6 +82,7 @@ function period(id: string, range: string, dates: string[], bounce: [string, str
     buttons: [
       ['Start free trial', share(visitors.now, 0.0414), share(visitors.now, 0.035)],
       ['Subscribe', share(visitors.now, 0.019), share(visitors.now, 0.0177)],
+      ['Copy the pattern', share(visitors.now, 0.0125), share(visitors.now, 0.0112)],
     ] as const,
     missing: [
       ['/pricing-old', 'news.example.org', share(visitors.now, 0.0099)],

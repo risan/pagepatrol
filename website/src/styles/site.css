@@ -3,7 +3,8 @@
   --muted: #505a77;
   --line: #dfe3ee;
   --panel: #fff;
-  --link: #3d4a9e;
+  --link: #17233f;
+  --mark: #f2b21b;
   --cream: #fcf6e8;
   --butter: #fff0c2;
   --butter-2: #ffd65c;
@@ -94,12 +95,13 @@ svg {
 
 a {
   color: var(--link);
-  text-underline-offset: 0.18em;
-  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--mark);
+  text-decoration-thickness: 2px;
 }
 
 a:hover {
-  text-decoration-thickness: 2px;
+  text-decoration-color: currentcolor;
 }
 
 :focus-visible {
