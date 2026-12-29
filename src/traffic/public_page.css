@@ -23,15 +23,15 @@ dd.note{color:#475569;font-size:12px;font-weight:400;letter-spacing:0}
 h2{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;font-size:14px;line-height:1.4}
 h2 span{color:#475569;font-size:12px;font-weight:400}
 .legend{display:flex;align-items:center;gap:5px}
-.legend i{width:10px;height:10px;border-radius:2px;background:#bcd4f9}
+.legend i{width:10px;height:10px;border-radius:2px;background:#f38d7b}
 .legend .visitors{margin-left:8px}
 .legend .visitors,.bars .visitors{background:#3f7fe8}
 .chart{display:grid;grid-template-columns:auto 1fr;column-gap:8px;color:#475569;font-size:12px;font-variant-numeric:tabular-nums}
 .scale{display:flex;flex-direction:column;justify-content:space-between;margin:-8px 0;line-height:16px;text-align:right;height:176px}
 .bars{display:flex;height:160px;border-bottom:1px solid #9eacba;background:linear-gradient(#dce2eb,#dce2eb) 0 0/100% 1px no-repeat,linear-gradient(#edf0f5,#edf0f5) 0 50%/100% 1px no-repeat}
 .bars i{position:relative;flex:1;min-width:0}
-.bars i:hover{background:rgb(63 127 232/10%)}
-.bars b{position:absolute;right:12%;bottom:0;left:12%;border-radius:2px 2px 0 0;background:#bcd4f9}
+.bars i:hover{background:#edf0f5}
+.bars b{position:absolute;right:12%;bottom:0;left:12%;border-radius:2px 2px 0 0;background:#f38d7b}
 .dates{display:flex;grid-column:2;justify-content:space-between;padding-top:4px}
 details{margin-top:8px;color:#475569;font-size:12px}
 summary{width:max-content;cursor:pointer}

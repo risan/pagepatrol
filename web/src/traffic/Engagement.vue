@@ -137,7 +137,7 @@ function barWidth(value: number, maximum: number): string {
 <template>
   <section class="engagement-section" aria-label="Engagement">
     <div class="report-grid">
-      <section class="panel engagement-card" aria-labelledby="arrival-title">
+      <section class="panel engagement-card tone-coral" aria-labelledby="arrival-title">
         <header class="chart-heading">
           <div class="card-heading">
             <h2 class="section-title" id="arrival-title">
@@ -217,7 +217,7 @@ function barWidth(value: number, maximum: number): string {
         </div>
       </section>
 
-      <section class="panel engagement-card tone-coral" aria-labelledby="time-title">
+      <section class="panel engagement-card" aria-labelledby="time-title">
         <header class="chart-heading">
           <div class="card-heading">
             <h2 class="section-title" id="time-title">
