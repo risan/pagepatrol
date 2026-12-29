@@ -220,20 +220,23 @@ hair.onBeforeCompile = (shader) => {
     .replace('#include <common>', '#include <common>\nattribute float fur;\nattribute vec3 rootAt;\nvarying float vLong;\nvarying float vLayer;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vLong = fur;
-      spotAt = rootAt;
       vLayer = (float(gl_InstanceID) + 1.0) / ${LAYERS}.0;
-      transformed += (objectNormal + vec3(0.0, -0.55, 0.0) * vLayer * vLayer) * vLayer * fur * ${LENGTH};`);
+      transformed += (objectNormal + vec3(0.0, -0.55, 0.0) * vLayer * vLayer) * vLayer * fur * ${LENGTH};`)
+    .replace('spotAt = position;', 'spotAt = rootAt;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying float vLong;\nvarying float vLayer;')
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 root = spotAt * ${DENSE};
+      vec3 wide = fwidth(root);
+      if (vLong < 0.05) {
+        discard;
+      }
       vec3 cell = floor(root);
       vec3 aside = vec3(speck(cell), speck(cell + 7.1), speck(cell + 13.7)) - 0.5;
       float tall = 0.45 + 0.55 * speck(cell + 3.3);
       float thick = max(0.01, 0.72 * (1.0 - vLayer / tall * 0.75));
       float hold = (1.0 - smoothstep(thick * 0.35, thick, length(fract(root) - 0.5 - aside * 0.4))) * step(vLayer, tall);
       // A hair that is thinner than a dot of the screen would blink. There, soft tufts take its place.
-      vec3 wide = fwidth(root);
       float thin = smoothstep(0.3, 0.75, max(wide.x, max(wide.y, wide.z)));
       float tuft = 0.12 + 0.88 * smoothstep(0.2, 0.8, cloudy(spotAt * 18.0));
       hold = mix(hold, 0.85 * (1.0 - smoothstep(tuft * 0.4, tuft, vLayer)), thin);
@@ -250,6 +253,11 @@ hair.customProgramCacheKey = () => 'hair';
 function dress(geometry, parent) {
   const skin = new T.Mesh(geometry, paint);
   skin.castShadow = skin.receiveShadow = true;
+  parent?.add(skin);
+  if (!geometry.attributes.fur.array.some((long) => long > 0)) {
+    return skin;
+  }
+
   const coat = new T.InstancedMesh(geometry, hair, LAYERS);
   const still = new T.Matrix4();
   for (let at = 0; at < LAYERS; at++) {
@@ -259,7 +267,6 @@ function dress(geometry, parent) {
   coat.receiveShadow = true;
   coat.name = 'fur';
   skin.add(coat);
-  parent?.add(skin);
   return skin;
 }
 

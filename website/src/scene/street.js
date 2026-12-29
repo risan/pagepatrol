@@ -50,7 +50,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   const hammer = makeHammer(patch.hands[0]);
   hammer.root.visible = true;
   const dust = makeDust(world);
-  const dog = { x: houses[2].x + 1.6, z: LANE, turn: 0.5, speed: 0, stride: 0, mode: 'look', at: 0, happy: 0 };
+  const dog = { x: houses[2].x + 1.6, z: LANE, turn: 0.5, speed: 0, stride: 0, mode: 'look', at: 0, past: 0, happy: 0 };
   let place;
   let clock = 0;
   let nextVisitor = 0.4;
@@ -305,6 +305,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   function go(mode) {
     dog.mode = mode;
     dog.at = clock;
+    dog.past = 0;
   }
 
   /** Walks along the own lane, or straight across the lanes of the visitors. True when Patch is there. */
@@ -331,7 +332,8 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   function movePatch(dt) {
     const age = clock - dog.at;
-    const before = age - dt;
+    const before = dog.past;
+    dog.past = age;
     dog.speed = 0;
     dog.cross = false;
     dog.goal = 0.25;
@@ -363,7 +365,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     } else if (dog.mode === 'chase') {
       dog.pose = { alarm: 1 };
       const gap = bug.x - dog.x;
-      if (Math.abs(gap) < 0.85) {
+      if (dog.z === LANE && Math.abs(gap) < 0.85) {
         bug.mode = 'caught';
         dog.way = Math.sign(gap) || 1;
         go('bonk');
@@ -392,7 +394,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       dog.cross = ready && clock - house.broke > READ - 0.8;
       if (ready && !(dog.cross && isFree(x))) {
         dog.goal = WORK.turn;
-      } else if (runTo(x, WORK.z, 2.4, dt)) {
+      } else if (runTo(x, WORK.z, 2.4, dt) && clock - house.broke > READ) {
         go('mend');
       }
     } else if (dog.mode === 'mend') {
@@ -535,12 +537,19 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   const beam = new T.Raycaster();
   const wall = new T.Plane(new T.Vector3(0, 0, 1), 0);
+  /** Where the beam goes through the plane at this depth. */
+  const beamAt = (z) => {
+    wall.constant = -z;
+    return beam.ray.intersectPlane(wall, new T.Vector3());
+  };
   canvas.addEventListener('click', (event) => {
     const box = canvas.getBoundingClientRect();
     beam.setFromCamera(new T.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2), view.camera);
-    const at = beam.ray.intersectPlane(wall, new T.Vector3());
-    if (Math.abs(at.x - dog.x) < 0.5 && at.y < 1.2) {
+    const near = beamAt(dog.z);
+    const at = beamAt(0);
+    if (Math.abs(near.x - dog.x) < 0.5 && near.y > 0 && near.y < 1.5) {
       dog.happy = 1;
+      labels.querySelector('.woof')?.remove();
       float('Woof!', 'woof', dog.x, 1.75, dog.z);
     } else if (at.y > 0 && at.y < 2.4) {
       breakPage(houses.find(({ x }) => Math.abs(at.x - x) < HOUSE.width / 2));
