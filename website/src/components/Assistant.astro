@@ -1,6 +1,7 @@
 ---
 /** A chat with an assistant that reads PagePatrol. The answers use the numbers of the other demos. */
 import Icon from './Icon.astro';
+import WindowBar from './WindowBar.astro';
 import { issues, number, periods, site } from '../lib/demo';
 
 const [week] = periods;
@@ -30,8 +31,8 @@ const talks = [
 ];
 ---
 
-<div class="talk" data-nosnippet data-talks={JSON.stringify(talks)}>
-  <div class="talk-bar"><span class="tile"><Icon name="assistant" /></span> <b>Your assistant</b> <span>connected to PagePatrol</span></div>
+<div class="talk xp yours" data-nosnippet data-talks={JSON.stringify(talks)}>
+  <WindowBar title="Your assistant"><Icon name="assistant" /></WindowBar>
   <div class="talk-body">
     <p class="you">{talks[0].question}</p>
     <p class="tools">{talks[0].tools.map((tool) => <code>{tool}</code>)}</p>

@@ -1,6 +1,6 @@
 ---
 /** A street in 3D where each house is a website. One Patch watches all of them. */
-import { BugIcon, CheckIcon, MousePointer2Icon, WrenchIcon } from '@lucide/astro';
+import { BugIcon, CheckIcon, HammerIcon, MousePointer2Icon } from '@lucide/astro';
 import { number, websites } from '../lib/demo';
 ---
 
@@ -20,7 +20,7 @@ import { number, websites } from '../lib/demo';
           <p class="site-fine"><CheckIcon size={16} stroke-width={3} aria-hidden="true" /> All fine</p>
           <p class="site-error"><b>{error}</b> <code>{file}</code></p>
           <button type="button" data-break aria-label={`Break ${domain}`}><BugIcon size={16} aria-hidden="true" /> Break it</button>
-          <button type="button" data-fix aria-label={`Fix ${domain}`}><WrenchIcon size={16} aria-hidden="true" /> Fix it</button>
+          <p class="site-work"><HammerIcon size={16} aria-hidden="true" /> Patch is on it</p>
         </li>
       ))
     }
@@ -34,15 +34,14 @@ import { number, websites } from '../lib/demo';
   const status = street.querySelector('[data-status]')!;
   let scene: ReturnType<typeof import('../scene/street.js').startStreet> | undefined;
 
-  function set(site: string, state: 'broken' | 'caught' | '') {
+  function set(site: string, state: 'broken' | '') {
     const card = cards.get(site)!;
     const focus = card.contains(document.activeElement);
     card.dataset.state = state;
     if (focus) {
-      // While Patch runs there is no button, so the card itself keeps the focus.
+      // While Patch works there is no button, so the card itself keeps the focus.
       card.tabIndex = -1;
-      const next = state && card.querySelector<HTMLElement>('[data-fix]');
-      (state === 'broken' ? card : next || card.querySelector<HTMLElement>('[data-break]'))!.focus({ preventScroll: true });
+      (state ? card : card.querySelector<HTMLElement>('[data-break]'))!.focus({ preventScroll: true });
     }
   }
 
@@ -53,8 +52,7 @@ import { number, websites } from '../lib/demo';
     },
     broke: (site: string) => set(site, 'broken'),
     caught(site: string) {
-      set(site, 'caught');
-      status.textContent = `Patch caught an error on ${site}.`;
+      status.textContent = `Patch caught the bug on ${site}.`;
     },
     fixed(site: string) {
       set(site, '');
@@ -66,16 +64,12 @@ import { number, websites } from '../lib/demo';
     card.querySelector('[data-break]')!.addEventListener('click', () => {
       if (scene) {
         scene.breakSite(site);
-      } else {
-        tell.caught(site);
+        return;
       }
-    });
-    card.querySelector('[data-fix]')!.addEventListener('click', () => {
-      if (scene) {
-        scene.fix(site);
-      } else {
-        tell.fixed(site);
-      }
+
+      // Without 3D, the error stays for a while, so that there is time to read it.
+      tell.broke(site);
+      setTimeout(() => scene || tell.fixed(site), 6000);
     });
   });
 

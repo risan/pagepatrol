@@ -1,22 +1,34 @@
 ---
-/** The first screen is a page that Patch watches. Pointers come in and are counted, and the headline can break. */
-import { BugIcon, CheckIcon, MousePointer2Icon, PauseIcon, PlayIcon, UsersIcon } from '@lucide/astro';
-import { guests, periods } from '../lib/demo';
+/**
+ * The first screen is a page in a window that Patch watches. Pointers come in and are counted. A bug can break the
+ * window, and Patch repairs it.
+ */
+import { ArrowRightIcon, BugIcon, CheckIcon, ChevronDownIcon, GlobeIcon, HouseIcon, MousePointer2Icon, PauseIcon, PlayIcon, RotateCwIcon, TriangleAlertIcon, UsersIcon } from '@lucide/astro';
+import { origins, periods, places, visitedPages } from '../lib/demo';
+import WindowBar from './WindowBar.astro';
 
 const today = periods[0].days.at(-1);
+const flag = (code: string) => `/flags/${code}.svg`;
 ---
 
-<div class="watch" id="watch" data-guests={JSON.stringify(guests)}>
+<div class="watch" id="watch" data-guests={JSON.stringify({ places, origins, pages: visitedPages })}>
   <div class="post" aria-hidden="true">
     <div class="still">
-      <img src="/patch.webp" alt="" width="1400" height="560" />
+      <img src="/patch.webp" alt="" width="840" height="462" />
       <b data-wheels>{[...String(today).padStart(4, '0')].map((digit) => <i>{digit}</i>)}</b>
     </div>
-    <p class="bark" data-bark hidden></p>
   </div>
 
-  <div class="browser" data-window>
-    <div class="browser-bar" aria-hidden="true"><i></i><i></i><i></i> <span>pagepatrol.risanb.com</span></div>
+  <div class="browser xp" data-window>
+    <WindowBar title="PagePatrol - Page Explorer"><img src="/favicon.svg" alt="" width="18" height="18" /></WindowBar>
+    <div class="tools-bar" aria-hidden="true">
+      <i class="go back"><ArrowRightIcon size={14} stroke-width={3.5} /></i>
+      <i class="go"><ArrowRightIcon size={14} stroke-width={3.5} /></i>
+      <i><RotateCwIcon size={16} stroke-width={2.5} /></i>
+      <i><HouseIcon size={16} stroke-width={2.5} /></i>
+      <span class="address"><b>Address</b> <span><GlobeIcon size={14} /> <em>https://pagepatrol.risanb.com</em> <ChevronDownIcon size={14} /></span></span>
+      <i class="go"><ArrowRightIcon size={14} stroke-width={3.5} /></i>
+    </div>
     <div class="browser-page">
       <h1>
         Know who visits, and what{' '}
@@ -38,7 +50,11 @@ const today = periods[0].days.at(-1);
           <button type="button" data-crowd><UsersIcon size={16} aria-hidden="true" /> Send a crowd</button>
         </div>
         <ul data-guests-list>
-          {guests.slice(0, 3).map(([city, source, path]) => <li><b>{city}</b> <span>{source}</span> <code>{path}</code></li>)}
+          {
+            [6, 4, 0].map((at) => (
+              <li><b><img src={flag(places[at][1])} alt="" width="20" height="20" /> {places[at][0]}</b> <span>{origins[at]}</span> <code>{visitedPages[at]}</code></li>
+            ))
+          }
         </ul>
       </section>
       <section class="log broke" data-broke tabindex="-1">
@@ -48,42 +64,55 @@ const today = periods[0].days.at(-1);
           <button type="button" data-break><BugIcon size={16} aria-hidden="true" /> Break this page</button>
         </div>
         <p class="fine" data-fine><CheckIcon size={18} stroke-width={3} aria-hidden="true" /> <span data-fine-text>All fine. Patch is watching.</span></p>
-        <p class="dare" data-dare>Do you want to see an error? Break the headline.</p>
+        <p class="dare" data-dare>Do you want to see an error? Break this page.</p>
         <div class="report" data-report hidden>
           <p><b>TypeError</b> <span>just now, 1 visitor</span></p>
-          <p>headline.hold is not a function</p>
-          <p class="report-foot"><code>src/pages/Home.vue:12:8</code> <button type="button" data-fix>Fix it</button></p>
+          <p>corner.hold is not a function</p>
+          <p class="report-foot"><code>src/pages/Home.vue:12:8</code></p>
+          <ol class="repair" aria-hidden="true"><li data-step="caught">Bug caught</li><li data-step="cleaned">Cleaned up</li><li data-step="fixed">Fixed</li></ol>
         </div>
       </section>
+    </div>
+    <div class="status-bar">
+      <p class="page-fine" aria-hidden="true"><CheckIcon size={14} stroke-width={3} /> Done</p>
+      <p class="page-error" aria-hidden="true"><TriangleAlertIcon size={16} fill="#ffd65c" /> Error on page</p>
+      <p>These visitors are made up. You are the real one.</p>
+      <button type="button" id="motion" hidden><PauseIcon class="pause" size={14} aria-hidden="true" /><PlayIcon class="play" size={14} aria-hidden="true" /> <span>Pause motion</span></button>
     </div>
   </div>
   <canvas data-canvas aria-hidden="true"></canvas>
   <div class="pointers" data-pointers aria-hidden="true"></div>
-  <p class="watch-note">
-    <span>These visitors are made up. You are the real one.</span>
-    <button type="button" id="motion" hidden><PauseIcon class="pause" size={14} aria-hidden="true" /><PlayIcon class="play" size={14} aria-hidden="true" /> <span>Pause motion</span></button>
-  </p>
+  <div class="barks" aria-hidden="true"><div data-bark><p class="bark" data-bark-text hidden></p></div></div>
   <p class="unseen" data-status aria-live="polite"></p>
 </div>
 
 <script>
+  import { brokenShape } from '../lib/crack';
   import { moving, onMotion, onView, toggleMotion } from '../lib/motion';
 
   const watch = document.querySelector<HTMLElement>('#watch')!;
   const $ = <T extends HTMLElement = HTMLElement>(name: string) => watch.querySelector<T>(`[data-${name}]`)!;
-  const guests: [string, string, string][] = JSON.parse(watch.dataset.guests!);
+  const guests: { places: [string, string][]; origins: string[]; pages: string[] } = JSON.parse(watch.dataset.guests!);
   const page = $('window');
   const word = $('word');
-  const bark = $('bark');
+  const bark = $('bark-text');
+  const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+
+  interface Guest {
+    city: string;
+    code: string;
+    source: string;
+    path: string;
+  }
 
   // The 3D parts. Without them, everything below still works on the page itself.
   let desk: ReturnType<typeof import('../scene/desk.js').startDesk> | undefined;
   let count = Number($('count').textContent);
-  let next = 3;
   let broken = false;
   let shown = false;
   let quiet = 0;
-  let repair = 0;
+  let later = 0;
+  let recent: string[] = [];
 
   function say(text: string, time = 2600) {
     bark.textContent = text;
@@ -92,11 +121,20 @@ const today = periods[0].days.at(-1);
     quiet = window.setTimeout(() => (bark.hidden = true), time);
   }
 
+  const flag = (code: string) => `/flags/${code}.svg`;
+
+  /** Any place in the world, but not one of the last few. */
+  function guest(): Guest {
+    const [city, code] = pick(guests.places.filter(([name]) => !recent.includes(name)));
+    recent = [city, ...recent].slice(0, 8);
+    return { city, code, source: pick(guests.origins), path: pick(guests.pages) };
+  }
+
   /** One more visitor: Patch presses the counter, and the list has a new row. */
-  function add([city, source, path]: [string, string, string]) {
+  function add({ city, code, source, path }: Guest) {
     count += 1;
     $('count').textContent = String(count);
-    [...String(count).padStart(4, '0')].forEach((digit, at) => ($('wheels').children[at].textContent = digit));
+    [...String(count).padStart(4, '0').slice(-4)].forEach((digit, at) => ($('wheels').children[at].textContent = digit));
     desk?.press(count);
 
     const row = document.createElement('li');
@@ -105,6 +143,13 @@ const today = periods[0].days.at(-1);
       part.textContent = text;
       return part;
     });
+    if (code) {
+      const picture = new Image(20, 20);
+      picture.src = flag(code);
+      picture.alt = '';
+      parts[0].prepend(picture, ' ');
+    }
+
     row.append(...parts.flatMap((part) => [part, ' ']));
     row.className = 'new-row';
     const list = $('guests-list');
@@ -113,76 +158,97 @@ const today = periods[0].days.at(-1);
   }
 
   function visit() {
-    const guest = guests[next++ % guests.length];
+    const one = guest();
     if (desk && moving()) {
-      desk.visit(guest[0], () => add(guest));
+      desk.visit({ city: one.city, flag: flag(one.code) }, () => add(one));
     } else {
-      add(guest);
+      add(one);
     }
   }
 
-  async function breakPage() {
+  const steps = [...watch.querySelectorAll<HTMLElement>('[data-step]')];
+
+  /** What happens in the repair, on the page itself. `unit` is the size of the hole. */
+  function tell(what: string, unit = 60) {
+    if (what === 'broke') {
+      page.style.clipPath = brokenShape(unit);
+      page.classList.add('hit');
+      word.classList.add('broken');
+      watch.dataset.broken = '';
+      $('fine').hidden = $('dare').hidden = true;
+      $('report').hidden = false;
+      $('status').textContent = 'The page broke. PagePatrol shows the error and its line in the code.';
+      say('Woof! A bug!');
+    } else if (what === 'caught') {
+      say('Got you!', 1400);
+    } else if (what === 'cleaned') {
+      word.classList.remove('broken');
+    } else {
+      clearTimeout(later);
+      page.style.clipPath = '';
+      page.classList.remove('hit');
+      word.classList.remove('broken');
+      delete watch.dataset.broken;
+      $('fine-text').textContent = 'Fixed. Good dog.';
+      $('status').textContent = 'The error is fixed.';
+      say('Good as new!');
+      // The list keeps the finished steps for a moment.
+      setTimeout(showFine, moving() ? 1800 : 0);
+    }
+
+    steps.forEach((step, at) => step.classList.toggle('done', at <= steps.findIndex((one) => one.dataset.step === what)));
+  }
+
+  function showFine() {
+    broken = false;
+    $('report').hidden = true;
+    $('fine').hidden = $('dare').hidden = $('break').hidden = false;
+    $('dare').textContent = 'On your website, the fix is up to you. PagePatrol shows you the line.';
+    if (document.activeElement === $('broke')) {
+      $('break').focus({ preventScroll: true });
+    }
+  }
+
+  function breakPage() {
     if (broken) {
       return;
     }
 
     broken = true;
-    // The next button comes after the bug, so the list keeps the focus until then.
+    // The button goes away, so the list keeps the focus until it is back.
     if (document.activeElement === $('break')) {
       $('broke').focus({ preventScroll: true });
     }
 
     $('break').hidden = true;
-    word.classList.add('broken');
-    say('Woof! A bug!');
-    await desk?.release();
-    $('fine').hidden = $('dare').hidden = true;
-    $('report').hidden = false;
-    $('status').textContent = 'The page broke. PagePatrol shows the error and its line in the code.';
-    if (document.activeElement === $('broke')) {
-      $('fix').focus({ preventScroll: true });
+    if (!desk) {
+      tell('broke');
     }
 
-    if (moving()) {
-      repair = window.setTimeout(fix, 12000);
-    }
-  }
-
-  function fix() {
-    clearTimeout(repair);
-    const focus = $('broke').contains(document.activeElement);
-    broken = false;
-    word.classList.remove('broken');
-    desk?.fix();
-    $('report').hidden = true;
-    $('fine').hidden = $('dare').hidden = false;
-    $('fine-text').textContent = 'Fixed. Good dog.';
-    $('break').hidden = false;
-    $('status').textContent = 'The error is fixed.';
-    say('Patched!');
-    if (focus) {
-      $('break').focus({ preventScroll: true });
+    // Without motion the page stays broken for a while, so that there is time to read the error.
+    if (!desk?.smash(tell)) {
+      const scene = desk;
+      later = window.setTimeout(() => (scene ? scene.fix() : tell('fixed')), 6000);
     }
   }
 
   let told = false;
   $('crowd').addEventListener('click', () => {
     for (let at = 0; at < 10; at++) {
-      setTimeout(visit, moving() ? at * 170 : 0);
+      setTimeout(visit, moving() ? at * 130 + Math.random() * 200 : 0);
     }
   });
   $('break').addEventListener('click', () => {
     told = true;
     breakPage();
   });
-  $('fix').addEventListener('click', fix);
 
   // The real visitor is counted once, too, and Patch looks at the pointer.
   let met = false;
   const meet = () => {
     if (!met) {
       met = true;
-      add(['You', 'right now', '/']);
+      add({ city: 'You', code: '', source: 'right now', path: '/' });
       say(`Hello, number ${count}!`);
     }
   };
@@ -198,11 +264,16 @@ const today = periods[0].days.at(-1);
   page.addEventListener('focusin', meet);
 
   onView(watch, (now) => (shown = now), 0.3);
-  setInterval(() => {
-    if (shown && moving() && !document.hidden) {
-      visit();
-    }
-  }, 2600);
+  // Visitors come when they want, and not while Patch has work to do.
+  (function wait() {
+    setTimeout(() => {
+      if (shown && moving() && !document.hidden && !broken) {
+        visit();
+      }
+
+      wait();
+    }, 900 + Math.random() ** 2 * 4600);
+  })();
 
   const motion = document.querySelector<HTMLButtonElement>('#motion')!;
   motion.hidden = false;
@@ -218,7 +289,7 @@ const today = periods[0].days.at(-1);
   const font = getComputedStyle(document.documentElement).getPropertyValue('--font-text');
   Promise.all([import('../scene/desk.js'), document.fonts.load(`700 50px ${font}`).catch(() => {})])
     .then(([{ startDesk }]) => {
-      const parts = { canvas: $<HTMLCanvasElement>('canvas'), labels: $('pointers'), browser: page, word, broke: $('broke') };
+      const parts = { canvas: $<HTMLCanvasElement>('canvas'), labels: $('pointers'), browser: page, bar: watch.querySelector<HTMLElement>('.xp-bar')!, word, bark: $('bark') };
       desk = startDesk(parts, count);
       watch.dataset.ready = '';
       // The story of the bug plays once by itself.

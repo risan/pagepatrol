@@ -6,6 +6,8 @@ const INK = '#17233f';
 /** From the middle of one house to the middle of the next. */
 export const STEP = 2.75;
 export const HOUSE = { width: 2.1, high: 1.75, deep: 1.3, front: -0.35 };
+/** The place in the wall where a bug comes out, from the middle of the house. */
+export const PANE = { x: -0.42, y: 1.08 };
 /** The door of every house, from its middle. */
 export const DOOR = 0.62;
 
@@ -84,7 +86,7 @@ function makeHouse(path) {
     .box(width + 0.06, 0.12, deep + 0.06, 0.02, shade, 0, 0.06, front - deep / 2)
     // The bar of the browser, with its three buttons.
     .box(width + 0.26, 0.46, deep + 0.3, 0.07, bar, 0, high + 0.2, front - deep / 2 + 0.02)
-    .box(1.42, 0.27, 0.06, 0.025, '#fff', 0.3, high + 0.2, front + 0.17);
+    .box(1.42, 0.27, 0.06, 0.025, '#fff', -0.4, high + 0.2, front + 0.17);
   // Boards on the wall, corner posts, and the edge of the roof.
   parts.feel(0.05, 0.14);
   for (let y = 0.24; y < high - 0.05; y += 0.145) {
@@ -98,7 +100,20 @@ function makeHouse(path) {
   }
 
   parts.box(width + 0.3, 0.05, deep + 0.34, 0.02, '#fff', 0, high - 0.03, front - deep / 2 + 0.02).feel(0.7);
-  ['#ff6b5e', '#ffd65c', '#62d08f'].forEach((color, at) => parts.ball(0.062, 0.062, 0.035, color, -0.98 + at * 0.17, high + 0.2, front + 0.175));
+  // The three buttons of a window: a line, a square, and a cross.
+  const top = high + 0.2;
+  [bar, bar, '#e8402a'].forEach((color, at) => {
+    const x = width / 2 - 0.47 + at * 0.235;
+    parts.feel(0.3).box(0.21, 0.21, 0.05, 0.03, '#fff', x, top, front + 0.165).feel(0.8).box(0.175, 0.175, 0.05, 0.025, color, x, top, front + 0.173).feel(0.2);
+    const z = front + 0.2;
+    if (at === 0) {
+      parts.box(0.07, 0.028, 0.01, 0, '#fff', x - 0.02, top - 0.045, z);
+    } else if (at === 1) {
+      parts.box(0.1, 0.035, 0.01, 0, '#fff', x, top + 0.035, z).box(0.1, 0.014, 0.01, 0, '#fff', x, top - 0.045, z).box(0.014, 0.09, 0.01, 0, '#fff', x - 0.043, top, z).box(0.014, 0.09, 0.01, 0, '#fff', x + 0.043, top, z);
+    } else {
+      parts.box(0.13, 0.026, 0.01, 0, '#fff', x, top, z, 0, 0, PI / 4).box(0.13, 0.026, 0.01, 0, '#fff', x, top, z, 0, 0, -PI / 4);
+    }
+  });
 
   // The door, with a small roof and a step.
   parts
@@ -136,7 +151,7 @@ function makeHouse(path) {
   }
   parts.done(body);
 
-  panel(body, 1.34, 0.23, address(path), { bright: true, x: 0.3, y: high + 0.2, z: front + 0.202 });
+  panel(body, 1.34, 0.23, address(path), { bright: true, x: -0.4, y: high + 0.2, z: front + 0.202 });
   const inside = new T.Mesh(new T.PlaneGeometry(0.46, 0.88), glow);
   inside.position.set(DOOR, 0.49, face + 0.045);
   body.add(inside);
@@ -158,13 +173,49 @@ function makeHouse(path) {
   plants.done(root);
 
   // A plaster covers the place where the bug came out.
-  const plaster = group(body, -0.42, 0.98, face + 0.1);
+  const plaster = group(body, PANE.x, PANE.y, face + 0.1);
   const strip = sculpt();
   [0.72, -0.72].forEach((turn, at) => strip.box(0.98, 0.25, 0.04, 0.02, at ? '#ffd9b8' : '#f7c49b', 0, 0, at * 0.03, 0, 0, turn));
   strip.box(0.24, 0.24, 0.05, 0.02, '#fff3e4', 0, 0, 0.045, 0, 0, 0.72).done(plaster);
   plaster.visible = false;
 
-  return { path, root, body, glow, plaster };
+  // The hole that a bug makes: dark, with sharp edges and cracks. The pieces of the glass lie on the pavement.
+  const hole = group(body, PANE.x, PANE.y, face + 0.062);
+  const edge = Array.from({ length: 18 }, (_, at) => {
+    const far = at % 2 ? 0.13 + ((at * 5) % 4) * 0.012 : 0.24 + ((at * 7) % 5) * 0.03;
+    return new T.Vector2(Math.cos((at / 9) * PI) * far * 1.25, Math.sin((at / 9) * PI) * far);
+  });
+  sculpt().feel(0).cut(new T.Shape(edge), 0.004, '#241634').done(hole);
+  hole.visible = false;
+  const glass = Array.from({ length: 9 }, (_, at) => {
+    const size = 0.07 + (at % 3) * 0.025;
+    const shape = new T.Shape([new T.Vector2(-size, -size * 0.7), new T.Vector2(size * 0.9, -size * 0.3), new T.Vector2(size * 0.1, size)]);
+    const mesh = sculpt().feel(1).cut(shape, 0.02, at % 2 ? '#ffe9a6' : '#d9ecff').done(root);
+    mesh.visible = false;
+    return { mesh, age: 9, x: PANE.x + (((at * 0.618) % 1) - 0.5) * 1.5, z: 0.15 + ((at * 0.37) % 1) * 0.55, turn: at * 1.3 };
+  });
+
+  return {
+    path, root, body, plaster,
+    /** Breaks the window, or makes it whole again. */
+    smash(broken) {
+      hole.visible = broken;
+      glow.color.set(broken ? '#c26a4e' : '#fff');
+      glass.forEach((one) => {
+        one.mesh.visible = broken;
+        one.age = 0;
+      });
+    },
+    /** The pieces of the glass fly to their places on the pavement. */
+    moveGlass(dt) {
+      for (const one of glass) {
+        one.age += dt;
+        const t = Math.min(1, one.age / 0.6);
+        one.mesh.position.set(PANE.x + (one.x - PANE.x) * t, PANE.y * (1 - t * t) + Math.sin(t * PI) * 0.3 + 0.03, front + (one.z - front) * t);
+        one.mesh.rotation.set(-PI / 2 * t + (1 - t) * 9, one.turn * (1 - t), one.turn + (1 - t) * 6);
+      }
+    },
+  };
 }
 
 let halo;
@@ -221,14 +272,15 @@ function tree(parts, x, z, size, color, tip) {
   });
 }
 
-/** Small things on the pavement: a letter box, a water post, a bench, and a kennel. */
+/** Small things at the edge of the pavement, where nobody walks: a letter box and a water post. */
 function furniture(world, amount, middle) {
   const between = (at) => (at - middle + 0.5) * STEP;
+  const KERB = 1.53;
   const parts = sculpt().feel(0.6);
-  parts.rod(0.075, 0.1, 0.34, '#e2402c', between(0) + 0.05, 0.17, 0.42).ball(0.08, 0.07, 0.08, '#ff5c47', between(0) + 0.05, 0.35, 0.42).rod(0.035, 0.035, 0.26, '#ffc93f', between(0) + 0.05, 0.24, 0.42, 0, 0, PI / 2).rod(0.12, 0.12, 0.04, '#b52f1f', between(0) + 0.05, 0.02, 0.42);
+  parts.rod(0.075, 0.1, 0.34, '#e2402c', between(0) + 0.05, 0.17, KERB).ball(0.08, 0.07, 0.08, '#ff5c47', between(0) + 0.05, 0.35, KERB).rod(0.035, 0.035, 0.26, '#ffc93f', between(0) + 0.05, 0.24, KERB, 0, 0, PI / 2).rod(0.12, 0.12, 0.04, '#b52f1f', between(0) + 0.05, 0.02, KERB);
   if (amount > 3) {
     const x = between(3);
-    parts.box(0.32, 0.44, 0.28, 0.08, '#2f6fe0', x, 0.42, 0.4).box(0.2, 0.03, 0.02, 0, '#17233f', x, 0.52, 0.545).box(0.2, 0.1, 0.012, 0, '#fff', x, 0.38, 0.543).rod(0.03, 0.03, 0.22, '#17233f', x - 0.09, 0.11, 0.4).rod(0.03, 0.03, 0.22, '#17233f', x + 0.09, 0.11, 0.4);
+    parts.box(0.32, 0.44, 0.28, 0.08, '#2f6fe0', x, 0.42, KERB).box(0.2, 0.03, 0.02, 0, '#17233f', x, 0.52, KERB + 0.145).box(0.2, 0.1, 0.012, 0, '#fff', x, 0.38, KERB + 0.143).rod(0.03, 0.03, 0.22, '#17233f', x - 0.09, 0.11, KERB).rod(0.03, 0.03, 0.22, '#17233f', x + 0.09, 0.11, KERB);
   }
 
   parts.done(world);
@@ -240,10 +292,10 @@ function skyline(world) {
   for (let at = 0; at < 24; at++) {
     const x = -15 + at * 1.3;
     const high = 1.9 + ((at * 7) % 5) * 0.3;
-    parts.box(1.18, high, 0.4, 0.04, at % 2 ? '#34508f' : '#3d5c9f', x, high / 2, -6).box(1.18, 0.2, 0.44, 0.04, '#4a6bb3', x, high - 0.08, -6);
+    parts.box(1.18, high, 0.4, 0.04, at % 2 ? '#34508f' : '#3d5c9f', x, high / 2, -7.4).box(1.18, 0.2, 0.44, 0.04, '#4a6bb3', x, high - 0.08, -7.4);
     for (let spot = 0; spot < 6; spot++) {
       if ((at * 5 + spot * 3) % 7 < 3) {
-        parts.box(0.2, 0.16, 0.04, 0, '#ffe08a', x + ((spot % 2) - 0.5) * 0.5, high - 0.55 - Math.floor(spot / 2) * 0.4, -5.79);
+        parts.box(0.2, 0.16, 0.04, 0, '#ffe08a', x + ((spot % 2) - 0.5) * 0.5, high - 0.55 - Math.floor(spot / 2) * 0.4, -7.19);
       }
     }
   }
@@ -264,7 +316,7 @@ export function makeStage(paths) {
   const wide = 40;
   sculpt()
     .feel(0, 0.25)
-    .box(wide, 0.3, 3.4, 0, '#2f8f74', 0, -0.17, -1.9)
+    .box(wide, 0.3, 5.6, 0, '#2f8f74', 0, -0.17, -3)
     .feel(0, 0.18)
     .box(wide, 0.3, 1.9, 0, '#dfe0ea', 0, -0.15, 0.75)
     .box(wide, 0.3, 0.14, 0, '#eef1f8', 0, -0.13, 1.72)
@@ -284,12 +336,14 @@ export function makeStage(paths) {
   skyline(world);
   furniture(world, paths.length, middle);
   const green = sculpt().feel(0, 0.4);
+  // The widest tree needs this much room, so that it does not grow into a house.
+  const BEHIND = HOUSE.front - HOUSE.deep - 0.2 - 1.75 * 0.62;
   for (let at = 0; at <= paths.length; at++) {
     const x = (at - middle - 0.5) * STEP;
     lamp(world, x, -0.02);
-    tree(green, x, -1.5, at % 2 ? 1.75 : 1.45, at % 2 ? '#1f7d68' : '#2a9077', at % 2 ? '#2f9a80' : '#3fae91');
+    tree(green, x, BEHIND, at % 2 ? 1.75 : 1.45, at % 2 ? '#1f7d68' : '#2a9077', at % 2 ? '#2f9a80' : '#3fae91');
   }
-  [-9.2, -8.1, 8.2, 9.4].forEach((x, at) => tree(green, x, -0.9 - (at % 2) * 0.5, 1.5 + (at % 2) * 0.4, '#1f7d68', '#2f9a80'));
+  [-9.2, -8.1, 8.2, 9.4].forEach((x, at) => tree(green, x, -1.6 - (at % 2) * 0.9, 1.5 + (at % 2) * 0.2, '#1f7d68', '#2f9a80'));
   green.done(world);
 
   // Light of the evening: blue from the sky, warm and low from the left.

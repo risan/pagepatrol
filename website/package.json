@@ -18,6 +18,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "cf": "^1.4.0",
+    "country-flag-emoji-json": "^3.0.0",
     "typescript": "^6.0.3"
   },
   "overrides": {

@@ -19,7 +19,7 @@ float cloudy(vec3 p) {
 
 // Makes plain colors look like a toy: a soft light at the rim, a studio light in shiny parts, and fine
 // spots in rough ones. `feel` holds how shiny and how rough each part is.
-function toy(material, map = false) {
+export function toy(material, map = false) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${map ? "" : "attribute vec2 feel;"}\nvarying vec3 spotAt;\nvarying vec2 vFeel;`)
