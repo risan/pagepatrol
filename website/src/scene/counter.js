@@ -10,8 +10,8 @@ export function makeCounter() {
   const root = group();
   sculpt()
     .feel(0.75)
-    .box(2.75, 1.62, 0.8, 0.24, '#2a62d8', 0, 0.81, -0.4)
-    .box(2.5, 1.36, 0.1, 0.05, '#3a76ee', 0, 0.83, -0.02)
+    .box(2.75, 1.62, 0.8, 0.24, '#e8468c', 0, 0.81, -0.4)
+    .box(2.5, 1.36, 0.1, 0.05, '#ff7db3', 0, 0.83, -0.02)
     .feel(1)
     // A frame of metal around the wheels.
     .box(2.24, 0.13, 0.12, 0.05, CHROME, 0, 1.4, 0.06)
@@ -24,7 +24,7 @@ export function makeCounter() {
     .rod(0.13, 0.13, 0.02, '#e39f16', -1.66, 0.98, -0.35, 0, 0, PI / 2)
     // The lower part with the button, at the height of Patch's paw.
     .feel(0.75)
-    .box(0.74, 0.8, 0.7, 0.2, '#2a62d8', BUTTON.x - 0.05, 0.4, -0.4)
+    .box(0.74, 0.8, 0.7, 0.2, '#e8468c', BUTTON.x - 0.05, 0.4, -0.4)
     .feel(1)
     .rod(0.23, 0.26, 0.09, CHROME, BUTTON.x, BUTTON.y + 0.02, -0.36)
     .feel(0)
@@ -37,7 +37,7 @@ export function makeCounter() {
   screws.done(root);
 
   const plunger = group(root, BUTTON.x, BUTTON.y, -0.36);
-  sculpt().feel(1).rod(0.09, 0.09, 0.3, CHROME, 0, 0.1, 0).feel(0.8).rod(0.24, 0.27, 0.13, '#ff7f69', 0, 0.28, 0).ball(0.24, 0.07, 0.24, '#ff917d', 0, 0.345, 0).done(plunger);
+  sculpt().feel(1).rod(0.09, 0.09, 0.3, CHROME, 0, 0.1, 0).feel(0.8).rod(0.24, 0.27, 0.13, '#2a62d8', 0, 0.28, 0).ball(0.24, 0.07, 0.24, '#3a76ee', 0, 0.345, 0).done(plunger);
 
   // One picture with all digits goes around each wheel.
   const digits = picture(128, 1920, (pen, w, h) => {

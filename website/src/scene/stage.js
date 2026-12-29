@@ -10,6 +10,10 @@ export const HOUSE = { width: 2.1, high: 1.75, deep: 1.3, front: -0.35 };
 export const PANE = { x: -0.42, y: 1.08 };
 /** The door of every house, from its middle. */
 export const DOOR = 0.62;
+/** The opening of the door. Behind it is a room, and visitors walk out of sight there. */
+const OPENING = { width: 0.56, low: 0.12, high: 1.11 };
+/** The floor of the room, how far the room goes behind the front, and the thickness of the wall. */
+export const ROOM = { floor: OPENING.low, deep: 0.64, wall: 0.08 };
 
 // The wall, its darker shade, and the browser bar that is the roof of each house.
 const COLORS = {
@@ -62,6 +66,61 @@ function address(path) {
   });
 }
 
+// The back wall of a room: the light of a lamp, a small picture, and a lower part of wood.
+let wallpaper;
+function paper() {
+  wallpaper ??= picture(256, 256, (pen, w, h) => {
+    const fade = pen.createRadialGradient(w * 0.26, h * 0.3, 0, w * 0.26, h * 0.3, w * 0.7);
+    fade.addColorStop(0, '#fff0bd');
+    fade.addColorStop(1, '#f3b04f');
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, w, h);
+    pen.fillStyle = '#c98548';
+    pen.fillRect(0, h * 0.74, w, h * 0.26);
+    pen.fillStyle = '#fff3dc';
+    pen.fillRect(0, h * 0.725, w, h * 0.025);
+    pen.fillStyle = '#8a5a3c';
+    pen.fillRect(w * 0.18, h * 0.38, w * 0.15, h * 0.18);
+    pen.fillStyle = '#9ed3ff';
+    pen.fillRect(w * 0.195, h * 0.395, w * 0.12, h * 0.15);
+    pen.fillStyle = '#4fb583';
+    pen.fillRect(w * 0.195, h * 0.49, w * 0.12, h * 0.055);
+  });
+  return wallpaper;
+}
+
+/** The room behind the door. Only its inner sides are drawn, in the light of a lamp. */
+function makeRoom(body) {
+  const wide = 1.45;
+  const high = 1.4;
+  const deep = ROOM.deep - ROOM.wall;
+  const sides = ['#f0b04e', '#f0b04e', '#ffe7ad', '#a8683f', '#fff'].map((color) => new T.MeshBasicMaterial({ color, side: T.BackSide }));
+  const back = new T.MeshBasicMaterial({ map: paper(), side: T.BackSide });
+  const room = new T.Mesh(new T.BoxGeometry(wide, high, deep), [...sides, back]);
+  room.position.set(HOUSE.width / 2 - 0.06 - wide / 2, ROOM.floor + 0.002 + high / 2, HOUSE.front - ROOM.wall - deep / 2);
+  body.add(room);
+}
+
+/** The door itself. It turns on its right side. */
+function makeLeaf(body, glow) {
+  const wide = OPENING.width - 0.01;
+  const high = OPENING.high - OPENING.low - 0.01;
+  const leaf = group(body, DOOR + OPENING.width / 2, (OPENING.low + OPENING.high) / 2, HOUSE.front - 0.02);
+  const middle = -wide / 2;
+  const pane = new T.Mesh(new T.PlaneGeometry(wide - 0.12, high - 0.12), glow);
+  pane.position.set(middle, 0, 0.024);
+  leaf.add(pane);
+  sculpt()
+    .feel(0.4)
+    .box(wide, high, 0.04, 0.01, '#fff', middle, 0, 0)
+    .box(0.03, high - 0.1, 0.02, 0, '#fff', middle, 0, 0.026)
+    .box(wide - 0.1, 0.03, 0.02, 0, '#fff', middle, 0.1, 0.026)
+    .feel(1)
+    .ball(0.028, 0.028, 0.028, '#ffc93f', 0.075 - wide, -0.04, 0.05)
+    .done(leaf);
+  return leaf;
+}
+
 /** One website: a house whose roof is the bar of a browser. */
 function makeHouse(path) {
   const [wall, shade, bar] = COLORS[path];
@@ -81,8 +140,18 @@ function makeHouse(path) {
     }
   };
 
+  // The walls leave the opening of the door free.
+  const left = DOOR - OPENING.width / 2;
+  const right = DOOR + OPENING.width / 2;
+  const plate = front - ROOM.wall / 2;
   const parts = sculpt()
-    .box(width, high, deep, 0.05, wall, 0, high / 2, front - deep / 2)
+    .box(width, high, deep - ROOM.deep, 0.05, wall, 0, high / 2, front - (deep + ROOM.deep) / 2)
+    .box(0.05, high, ROOM.deep, 0, wall, 0.025 - width / 2, high / 2, front - ROOM.deep / 2)
+    .box(0.05, high, ROOM.deep, 0, wall, width / 2 - 0.025, high / 2, front - ROOM.deep / 2)
+    .box(left + width / 2, high, ROOM.wall, 0, wall, (left - width / 2) / 2, high / 2, plate)
+    .box(width / 2 - right, high, ROOM.wall, 0, wall, (right + width / 2) / 2, high / 2, plate)
+    // This part goes over the other two, so that no line shows between them.
+    .box(width, high - OPENING.high, ROOM.wall, 0, wall, 0, (high + OPENING.high) / 2, plate)
     .box(width + 0.06, 0.12, deep + 0.06, 0.02, shade, 0, 0.06, front - deep / 2)
     // The bar of the browser, with its three buttons.
     .box(width + 0.26, 0.46, deep + 0.3, 0.07, bar, 0, high + 0.2, front - deep / 2 + 0.02)
@@ -90,7 +159,8 @@ function makeHouse(path) {
   // Boards on the wall, corner posts, and the edge of the roof.
   parts.feel(0.05, 0.14);
   for (let y = 0.24; y < high - 0.05; y += 0.145) {
-    parts.box(width - 0.12, 0.016, 0.02, 0, shade, 0, y, front - 0.002);
+    const end = y < OPENING.high ? left : width / 2 - 0.06;
+    parts.box(end + width / 2 - 0.06, 0.016, 0.02, 0, shade, (end - width / 2 + 0.06) / 2, y, front - 0.002);
     parts.box(0.02, 0.016, deep - 0.1, 0, shade, -width / 2, y, front - deep / 2).box(0.02, 0.016, deep - 0.1, 0, shade, width / 2, y, front - deep / 2);
   }
 
@@ -115,11 +185,15 @@ function makeHouse(path) {
     }
   });
 
-  // The door, with a small roof and a step.
+  // The frame of the door, with a small roof and a step.
+  for (const side of [-1, 1]) {
+    parts.box(0.06, OPENING.high + 0.06, 0.12, 0.015, '#fff', DOOR + side * (OPENING.width / 2 + 0.03), (OPENING.high + 0.06) / 2, front - 0.01);
+  }
+
   parts
-    .box(0.62, 0.98, 0.08, 0.02, '#fff', DOOR, 0.49, face)
-    .box(0.8, 0.07, 0.34, 0.02, bar, DOOR, 1.06, front + 0.14, 0.2)
-    .box(0.8, 0.08, 0.36, 0.02, '#cfd5e6', DOOR, 0.04, front + 0.18);
+    .box(OPENING.width, 0.06, 0.12, 0.015, '#fff', DOOR, OPENING.high + 0.03, front - 0.01)
+    .box(0.8, 0.07, 0.34, 0.02, bar, DOOR, 1.25, front + 0.14, 0.2)
+    .box(0.8, ROOM.floor, 0.36, 0.02, '#cfd5e6', DOOR, ROOM.floor / 2, front + 0.18);
 
   parts.feel(0.25);
   if (path === 'example.com') {
@@ -152,11 +226,8 @@ function makeHouse(path) {
   parts.done(body);
 
   panel(body, 1.34, 0.23, address(path), { bright: true, x: -0.4, y: high + 0.2, z: front + 0.202 });
-  const inside = new T.Mesh(new T.PlaneGeometry(0.46, 0.88), glow);
-  inside.position.set(DOOR, 0.49, face + 0.045);
-  body.add(inside);
-  // The door is half open: its frame, two panels, and a knob.
-  sculpt().feel(0.4).box(0.03, 0.88, 0.02, 0, '#fff', DOOR, 0.49, face + 0.05).box(0.46, 0.03, 0.02, 0, '#fff', DOOR, 0.62, face + 0.05).feel(1).ball(0.028, 0.028, 0.028, '#ffc93f', DOOR + 0.17, 0.5, face + 0.075).done(body);
+  makeRoom(body);
+  const leaf = makeLeaf(body, glow);
   // The light of the windows falls on the pavement.
   shine(root, DOOR, 0.012, front + 0.75, 1.1, 1.3, '#ffb84d', 0.32, -PI / 2);
   shine(root, -0.42, 0.012, front + 0.62, 1.7, 1, '#ffb84d', 0.2, -PI / 2);
@@ -197,6 +268,10 @@ function makeHouse(path) {
 
   return {
     path, root, body, plaster,
+    /** Opens the door to the inside, from 0 to 1. */
+    turnDoor(open) {
+      leaf.rotation.y = -1.5 * open * open * (3 - 2 * open);
+    },
     /** Breaks the window, or makes it whole again. */
     smash(broken) {
       hole.visible = broken;

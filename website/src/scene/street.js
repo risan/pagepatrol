@@ -5,7 +5,7 @@ import { makeDust } from './dust.js';
 import { drop } from './kit.js';
 import { makeLoop } from './loop.js';
 import { makePatch } from './patch.js';
-import { DOOR, HOUSE, makeStage, PANE } from './stage.js';
+import { DOOR, HOUSE, makeStage, PANE, ROOM } from './stage.js';
 import { makeHammer, SHOULDERED, swing } from './tools.js';
 import { makeView } from './view.js';
 
@@ -18,6 +18,13 @@ const LANE = 1.65;
 const GAP = 0.56;
 const CROSS = 0.85;
 const SIZE = 0.92;
+/** A visitor walks to this depth in a house, and then this far to the side, behind the wall. */
+const INSIDE = HOUSE.front - 0.36;
+const ASIDE = 0.75;
+/** After this much of the way to the side, the door can close. */
+const CLEAR = 0.55;
+/** A door needs this long to open, less than a visitor needs to reach it. */
+const SWING = 0.4;
 /** The hammer hits this long after the start of a swing. */
 const HIT = 0.38;
 /** Where Patch stands to repair a window, from the middle of the house, and how far Patch turns to it. */
@@ -42,7 +49,7 @@ const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 export function startStreet({ canvas, labels }, sites, tell, broken) {
   const view = makeView(canvas);
   const { world, houses } = makeStage(sites);
-  houses.forEach((house) => Object.assign(house, { state: 'fine', shake: 0, door: house.x + DOOR }));
+  houses.forEach((house) => Object.assign(house, { state: 'fine', shake: 0, open: 0, door: house.x + DOOR }));
 
   const patch = makePatch();
   patch.root.scale.setScalar(SIZE);
@@ -56,6 +63,8 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   let nextVisitor = 0.4;
   let demo = 3.5;
   let crowd = [];
+  // Visitors in a house, until nobody can see them.
+  let guests = [];
   let bugs = [];
   let made = 0;
   const look = { x: 0, y: 0, toX: 0, toY: 0 };
@@ -193,9 +202,17 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     } else if (one.mode === 'enter') {
       one.z -= one.pace * dt;
       goal = PI;
-      if (one.z < HOUSE.front - 0.25) {
+      if (one.z < INSIDE) {
         tell.came(house.path);
-        float('+1', 'came', house.door, 1.35, HOUSE.front);
+        float('+1', 'came', house.door, 1.5, HOUSE.front);
+        one.mode = 'inside';
+        guests.push(one);
+        return false;
+      }
+    } else if (one.mode === 'inside') {
+      one.x -= one.pace * dt;
+      goal = PI * 1.5;
+      if (one.x < house.door - ASIDE) {
         drop(one.model.root);
         return false;
       }
@@ -212,13 +229,20 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     one.step += moved * 9;
     const swing = dt ? Math.sin(one.step) * clamp(moved / dt / one.pace, 0, 1) : 0;
     const { root, body, legs } = one.model;
-    root.position.set(one.x, 0, one.z);
+    // Up the step in front of the door.
+    root.position.set(one.x, ROOM.floor * clamp((0.12 - one.z) / 0.16, 0, 1), one.z);
     root.rotation.y = one.turn;
     body.position.y = 0.16 + Math.abs(swing) * 0.035;
     body.rotation.z = swing * 0.06;
     legs[0].rotation.x = swing * 0.7;
     legs[1].rotation.x = -swing * 0.7;
     return true;
+  }
+
+  function moveDoor(house, dt) {
+    const busy = crowd.some((one) => one.mode === 'enter' && one.house === house) || guests.some((one) => one.house === house && one.x > house.door - CLEAR);
+    house.open = clamp(house.open + (busy ? dt : -dt) / SWING, 0, 1);
+    house.turnDoor(house.open);
   }
 
   // ---- Bugs ----
@@ -453,7 +477,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       breakPage(houses[2]);
     }
 
+    guests = guests.filter((one) => moveVisitor(one, dt));
     crowd = crowd.filter((one) => moveVisitor(one, dt));
+    houses.forEach((house) => moveDoor(house, dt));
     bugs.forEach((bug) => moveBug(bug, dt));
     movePatch(dt);
     place.center = ease(place.center, middle(), 3, dt);
