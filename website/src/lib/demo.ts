@@ -199,19 +199,19 @@ export function line(values: number[], width: number, height: number, max: numbe
   return values.map((value, at) => `${at ? 'L' : 'M'}${(at * step).toFixed(1)} ${(height - (value / max) * height).toFixed(1)}`).join('');
 }
 
-/** Made-up visitors of the first screen: from where, from which website, and to which page. */
-export const guests = [
-  ['Tokyo', 'from Google', '/pricing'],
-  ['Bandung', 'from Hacker News', '/blog/hello'],
-  ['Berlin', 'direct', '/docs'],
-  ['Lagos', 'from ChatGPT', '/'],
-  ['São Paulo', 'from Reddit', '/blog/hello'],
-  ['Toronto', 'from Google', '/signup'],
-  ['Seoul', 'from GitHub', '/docs'],
-  ['Mumbai', 'from Claude', '/pricing'],
-  ['Oslo', 'from DuckDuckGo', '/'],
-  ['Nairobi', 'from a newsletter', '/signup'],
+/** Made-up visitors of the first screen: a city with its country, a website that they come from, and a page. */
+export const places = [
+  ['Tokyo', 'jp'], ['Osaka', 'jp'], ['Bandung', 'id'], ['Jakarta', 'id'], ['Berlin', 'de'], ['Lagos', 'ng'],
+  ['São Paulo', 'br'], ['Toronto', 'ca'], ['Seoul', 'kr'], ['Mumbai', 'in'], ['Oslo', 'no'], ['Nairobi', 'ke'],
+  ['Chicago', 'us'], ['Austin', 'us'], ['London', 'gb'], ['Paris', 'fr'], ['Madrid', 'es'], ['Utrecht', 'nl'],
+  ['Sydney', 'au'], ['Mexico City', 'mx'], ['Kraków', 'pl'], ['Malmö', 'se'], ['Cape Town', 'za'], ['Hanoi', 'vn'],
+  ['Istanbul', 'tr'], ['Rosario', 'ar'], ['Cairo', 'eg'], ['Porto', 'pt'], ['Bangkok', 'th'],
 ];
+export const origins = [
+  'from Google', 'from Google', 'direct', 'from Hacker News', 'from ChatGPT', 'from Reddit', 'from GitHub', 'from Claude',
+  'from DuckDuckGo', 'from a newsletter', 'from YouTube',
+];
+export const visitedPages = ['/', '/', '/pricing', '/blog/hello', '/docs', '/signup', '/about'];
 
 /** The websites of the street, with the visitors of today and the error that Patch finds there. */
 export const websites = [

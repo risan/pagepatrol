@@ -23,9 +23,11 @@ const disks = TONES.map((tone, at) => ({ tone, full: Math.min(1, SIZE / DISK - a
             </g>
             <path d="M20 72H138a5 5 0 0 1 5 5V162H15V77a5 5 0 0 1 5-5Z" fill="#fffdf6" />
             <path d="M15 77a5 5 0 0 1 5-5H138a5 5 0 0 1 5 5V84H15Z" fill="var(--tone)" fill-opacity=".45" />
+            <path d="M22 101.500H136M22 117.500H136M22 133.500H136" stroke="#9dbbe8" stroke-width="1.250" />
+            <text x="25" y="98">PagePatrol</text>
+            <text x="25" y="114">disk {at + 1} of {disks.length}</text>
             <path d="M5 146h6v8H5ZM147 146h6v8H147Z" fill="#17233f" fill-opacity=".5" />
           </svg>
-          <p><b>PagePatrol</b> <span>{at + 1} of {disks.length}</span></p>
           <i></i>
         </li>
       ))

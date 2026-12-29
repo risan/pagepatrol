@@ -1,14 +1,24 @@
 import * as T from 'three';
 import { moving } from '../lib/motion';
-import { makeBug, makePatch, makeVisitor } from './actors.js';
-import { drop, sculpt } from './kit.js';
+import { makeBug, makeVisitor } from './actors.js';
+import { makeDust } from './dust.js';
+import { drop } from './kit.js';
 import { makeLoop } from './loop.js';
-import { DOOR, HOUSE, makeStage } from './stage.js';
+import { makePatch } from './patch.js';
+import { DOOR, HOUSE, makeStage, PANE } from './stage.js';
+import { makeHammer, SHOULDERED, swing } from './tools.js';
 import { makeView } from './view.js';
 
 const AWAY = 17;
 const TILT = 0.235;
 const LANE = 1.15;
+const SIZE = 0.92;
+/** The hammer hits this long after the start of a swing. */
+const HIT = 0.38;
+/** Where Patch stands to repair a window, from the middle of the house. */
+const WORK = { x: -1.32, z: 0.42 };
+/** An error stays at least this long, so that there is time to read it. */
+const READ = 3.6;
 const PI = Math.PI;
 
 const between = (low, high) => low + Math.random() * (high - low);
@@ -18,8 +28,9 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
 /**
- * The street: each house is a website. Visitors go in, and Patch catches the bugs that come out. Times are in seconds.
- * `tell` hears what happens on a site: `came`, `broke`, `caught` and `fixed`. The sites in `broken` are broken already.
+ * The street: each house is a website. Visitors go in. A bug that breaks out of a window gets the hammer of Patch, and
+ * so does the window, until it is whole again. Times are in seconds. `tell` hears what happens on a site: `came`,
+ * `broke`, `caught` and `fixed`. The sites in `broken` are broken already.
  */
 export function startStreet({ canvas, labels }, sites, tell, broken) {
   const view = makeView(canvas);
@@ -27,18 +38,18 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   houses.forEach((house) => Object.assign(house, { state: 'fine', shake: 0, door: house.x + DOOR }));
 
   const patch = makePatch();
+  patch.root.scale.setScalar(SIZE);
   world.add(patch.root);
-  const dog = { x: houses[2].x + 1.6, z: LANE, y: 0, turn: 0.5, speed: 0, stride: 0, mode: 'look', at: 0, happy: 0 };
-
-  const puff = sculpt().feel(0, 0.2).ball(0.1, 0.1, 0.1, '#fff', 0, 0, 0).done();
-  puff.castShadow = false;
+  const hammer = makeHammer(patch.hands[0]);
+  hammer.root.visible = true;
+  const dust = makeDust(world);
+  const dog = { x: houses[2].x + 1.6, z: LANE, turn: 0.5, speed: 0, stride: 0, mode: 'look', at: 0, happy: 0 };
   let place;
   let clock = 0;
   let nextVisitor = 0.4;
   let demo = 3.5;
   let crowd = [];
   let bugs = [];
-  let puffs = [];
   let made = 0;
   const look = { x: 0, y: 0, toX: 0, toY: 0 };
 
@@ -88,15 +99,6 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     label.style.cssText = `left:${left}px;top:${top}px`;
     label.addEventListener('animationend', () => label.remove());
     labels.append(label);
-  }
-
-  function dust(x, y, z, amount) {
-    for (let i = 0; i < amount; i++) {
-      const model = puff.clone();
-      world.add(model);
-      const way = (i / amount) * PI * 2;
-      puffs.push({ model, x, y, z, vx: Math.cos(way) * between(0.6, 1.3), vz: Math.sin(way) * 0.6, vy: between(0.4, 1.3), age: 0, life: between(0.4, 0.7) });
-    }
   }
 
   // ---- Visitors ----
@@ -171,11 +173,14 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     house.state = 'broken';
     tell.broke(house.path);
     house.shake = 1;
-    house.glow.color.set('#b8483c');
-    dust(house.x - 0.4, 1, HOUSE.front + 0.2, 8);
+    house.broke = clock;
+    house.plaster.visible = false;
+    house.smash(true);
+    dust.puff(house.x + PANE.x, PANE.y, HOUSE.front + 0.2, 8);
+    dust.puff(house.x + PANE.x, PANE.y, HOUSE.front + 0.3, 6, true);
     const model = makeBug();
     world.add(model.root);
-    bugs.push({ model, house, x: house.x - 0.4, y: 1, z: HOUSE.front + 0.2, vy: 2.2, way: pick([-1, 1]), step: 0, mode: 'jump', turn: 0 });
+    bugs.push({ model, house, x: house.x + PANE.x, y: PANE.y, z: HOUSE.front + 0.2, vy: 2.6, way: pick([-1, 1]), step: 0, mode: 'jump', turn: 0 });
   }
 
   function moveBug(bug, dt) {
@@ -186,7 +191,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       if (bug.y <= 0) {
         bug.y = 0;
         bug.mode = 'run';
-        dust(bug.x, 0.05, bug.z, 4);
+        dust.puff(bug.x, 0.05, bug.z, 4);
       }
     } else if (bug.mode === 'run') {
       const { house } = bug;
@@ -197,15 +202,13 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       bug.x += bug.way * 0.9 * dt;
       bug.z = ease(bug.z, LANE + 0.1, 4, dt);
       bug.step += dt * 26;
-    } else if (clock - bug.since > 11) {
-      bug.wanted = true;
     }
 
     bug.turn = ease(bug.turn, bug.way * 1.1, 8, dt);
     const { root, body, legs } = bug.model;
     root.position.set(bug.x, bug.y, bug.z);
     root.rotation.y = bug.turn;
-    root.scale.set(1, bug.mode === 'flat' ? 0.16 : 1, 1);
+    root.scale.set(1.15, bug.mode === 'flat' ? 0.18 : 1.15, 1.15);
     body.rotation.z = Math.sin(bug.step) * 0.06;
     legs.forEach((leg, at) => {
       leg.rotation.x = Math.sin(bug.step + at * 2.1) * 0.5;
@@ -213,7 +216,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   }
 
   function caught(bug) {
-    Object.assign(bug, { mode: 'flat', y: 0, since: clock });
+    Object.assign(bug, { mode: 'flat', y: 0 });
     tell.caught(bug.house.path);
   }
 
@@ -221,10 +224,10 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     const { house } = bug;
     Object.assign(house, { state: 'fine', shake: 0.6, fixed: clock });
     house.plaster.visible = true;
-    house.glow.color.set('#fff');
+    house.smash(false);
     drop(bug.model.root);
     bugs = bugs.filter((one) => one !== bug);
-    float('Fixed!', 'came', house.x - 0.42, 1.7, HOUSE.front + 0.2);
+    float('Fixed!', 'came', house.x + PANE.x, 1.75, HOUSE.front + 0.2);
     tell.fixed(house.path);
   }
 
@@ -235,32 +238,37 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     dog.at = clock;
   }
 
-  function runTo(x, speed, dt) {
-    const way = x - dog.x;
-    if (Math.abs(way) <= speed * dt) {
-      dog.x = x;
-      dog.speed = 0;
+  /** Walks to a place on the pavement. True when Patch is there. */
+  function runTo(x, z, speed, dt) {
+    const [wayX, wayZ] = [x - dog.x, z - dog.z];
+    const far = Math.hypot(wayX, wayZ);
+    if (far <= speed * dt) {
+      Object.assign(dog, { x, z });
       return true;
     }
 
     dog.speed = speed;
-    dog.x += Math.sign(way) * speed * dt;
-    dog.goal = Math.sign(way) * 0.95;
+    dog.x += (wayX / far) * speed * dt;
+    dog.z += (wayZ / far) * speed * dt;
+    dog.goal = Math.sign(wayX) * 0.95;
     return false;
   }
 
   function movePatch(dt) {
     const age = clock - dog.at;
+    const before = age - dt;
     dog.speed = 0;
     dog.goal = 0.25;
+    dog.pose = {};
+    patch.reach(0, ...SHOULDERED);
 
-    if (['look', 'walk', 'proud'].includes(dog.mode)) {
-      // A bug that still runs comes first.
-      const next = bugs.find(({ mode }) => mode === 'run') ?? bugs.find(({ wanted }) => wanted);
+    if (dog.mode === 'look' || dog.mode === 'walk') {
+      // A bug that still runs comes first, and then the windows.
+      const next = bugs.find(({ mode }) => mode === 'run') ?? bugs.find(({ mode }) => mode === 'flat');
       if (next) {
         dog.bug = next;
-        go(next.wanted ? 'fix' : 'chase');
-        if (!next.wanted) {
+        go(next.mode === 'run' ? 'chase' : 'fix');
+        if (next.mode === 'run') {
           float('Woof!', 'woof', dog.x, 1.75, dog.z);
         }
       }
@@ -273,82 +281,75 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
         const near = stops.sort((one, other) => Math.abs(one - dog.x) - Math.abs(other - dog.x)).slice(0, 2);
         dog.to = pick(near) ?? place.center;
         go('walk');
-      } else if (dog.mode === 'walk' && runTo(dog.to, 0.8, dt)) {
+      } else if (dog.mode === 'walk' && runTo(dog.to, LANE, 0.9, dt)) {
         go('look');
       }
     } else if (dog.mode === 'chase') {
+      dog.pose = { alarm: 1 };
       const gap = bug.x - dog.x;
-      if (Math.abs(gap) < 1.15 && bug.mode === 'run') {
-        dog.from = dog.x;
-        dog.to = bug.x + bug.way * 0.35 - Math.sign(gap) * 0.3;
-        dog.goal = Math.sign(gap) * 0.95;
-        go('pounce');
+      if (Math.abs(gap) < 0.85) {
+        bug.mode = 'caught';
+        dog.way = Math.sign(gap) || 1;
+        go('bonk');
       } else {
-        runTo(bug.x, 3.3, dt);
+        runTo(bug.x, LANE, 3.3, dt);
       }
-    } else if (dog.mode === 'pounce') {
-      const t = Math.min(1, age / 0.48);
-      dog.x = dog.from + (dog.to - dog.from) * t;
-      dog.y = Math.sin(t * PI) * 0.75;
-      dog.goal = Math.sign(dog.to - dog.from) * 0.95;
-      if (t === 1) {
-        dog.y = 0;
-        bug.x = dog.x + Math.sign(dog.goal) * 0.4;
-        dust(bug.x, 0.05, bug.z, 10);
+    } else if (dog.mode === 'bonk') {
+      // The bug stops in front of the hammer.
+      dog.goal = dog.way * 1.25;
+      bug.x = ease(bug.x, dog.x + dog.way * 0.74, 12, dt);
+      dog.pose = swing(patch, hammer, age / HIT);
+      if (before < HIT && age >= HIT) {
+        dust.puff(bug.x, 0.1, bug.z + 0.2, 8, true);
+        float('Bonk!', 'woof', bug.x, 1.1, bug.z);
         caught(bug);
+      }
+
+      if (age > 0.95) {
+        go('look');
+      }
+    } else if (dog.mode === 'fix') {
+      const { house } = bug;
+      if (runTo(house.x + WORK.x, WORK.z, 2.4, dt) && clock - house.broke > READ) {
+        go('mend');
+      } else if (dog.speed === 0) {
+        dog.goal = 1.7;
+      }
+    } else if (dog.mode === 'mend') {
+      const { house } = bug;
+      const blow = Math.min(2, Math.floor(age / 0.55));
+      dog.goal = 1.75;
+      dog.pose = swing(patch, hammer, (age - blow * 0.55) / HIT, true);
+      for (let at = 0; at < 3; at++) {
+        const moment = at * 0.55 + HIT;
+        if (before < moment && age >= moment) {
+          house.shake = 0.5;
+          dust.puff(house.x + PANE.x, PANE.y, HOUSE.front + 0.25, 5, true);
+          if (at === 2) {
+            repair(bug);
+          }
+        }
+      }
+
+      if (age > 1.9) {
+        dog.happy = 1;
         go('proud');
       }
     } else if (dog.mode === 'proud') {
-      dog.happy = 1;
-    } else if (dog.mode === 'fix' && runTo(bug.house.x - 0.42, 2.4, dt)) {
-      go('patch');
-    } else if (dog.mode === 'patch') {
-      // Two hops, and the plaster is on.
-      dog.goal = 2.6;
-      dog.y = Math.abs(Math.sin(Math.min(1, age / 0.9) * PI * 2)) * 0.4;
-      if (age > 0.9) {
-        const { house } = bug;
-        dog.y = 0;
-        dog.happy = 1;
-        repair(bug);
-        // Patch steps aside, so that the plaster is in the picture.
-        const beside = house.x + 1.35;
-        dog.to = beside - place.center < place.half - 0.6 ? beside : house.x - 1.5;
-        go('walk');
+      // Patch looks at you.
+      dog.goal = 0.2;
+      if (age > 1.1) {
+        go('look');
       }
     }
 
-    dog.happy = Math.max(0, dog.happy - dt * 0.5);
+    dog.happy = Math.max(0, dog.happy - dt * 0.7);
     dog.turn = ease(dog.turn, dog.goal, 10, dt);
-    dog.stride += dog.speed * dt * 7.5;
-    dog.run = ease(dog.run ?? 0, dog.speed > 0 ? 1 : 0, 12, dt);
-  }
-
-  function posePatch() {
-    const { root, body, legs, tail, head, looks, mouth, ears, cap } = patch;
-    const swing = Math.sin(dog.stride) * dog.run;
-    const fast = clamp(dog.speed / 3, 0, 1);
-    const sniff = dog.mode === 'look' && (clock - dog.at) % 2.6 > 1.3 ? 1 : 0;
-    root.position.set(dog.x, dog.y, dog.z);
-    root.rotation.y = dog.turn;
-    body.position.y = Math.abs(swing) * (0.03 + fast * 0.06) + (dog.happy > 0.1 && !dog.y ? Math.abs(Math.sin(clock * 9)) * 0.05 * dog.happy : 0);
-    body.rotation.x = dog.y > 0.05 && dog.mode === 'pounce' ? -0.25 : -Math.sin(dog.stride * 2) * 0.03 * dog.run;
-    // The legs across from each other move together.
-    legs.forEach((leg, at) => {
-      leg.rotation.x = dog.mode === 'pounce' ? (at < 2 ? -0.9 : 0.8) : swing * (at === 0 || at === 3 ? 1 : -1) * (0.55 + fast * 0.3);
-    });
-    tail.rotation.z = Math.sin(clock * (dog.happy ? 20 : 7)) * (0.25 + dog.happy * 0.45);
-    head.rotation.y = -dog.turn * 0.35;
-    head.rotation.z = sniff ? ease(head.rotation.z, 0.16, 6, 1 / 60) : ease(head.rotation.z, 0, 6, 1 / 60);
-    head.rotation.x = Math.sin(clock * 1.7) * 0.02;
-    ears.forEach((ear, at) => {
-      ear.rotation.z = (at ? 1 : -1) * (0.05 + Math.abs(swing) * (0.15 + fast * 0.5) + dog.y * 0.9);
-    });
-    cap.position.y = 0.27 + dog.y * 0.12;
-    mouth.scale.y = dog.happy > 0.1 || fast > 0.5 ? 1.15 : 0.85;
-    const blink = clock % 3.4 < 0.13 || (dog.mode === 'proud' && clock - dog.at < 1.6);
-    looks.open.visible = !blink;
-    looks.shut.visible = blink;
+    dog.stride += (dog.speed * dt * 5.4) / SIZE;
+    patch.root.position.set(dog.x, 0, dog.z);
+    patch.root.rotation.y = dog.turn;
+    const sniff = dog.mode === 'look' && age % 2.6 > 1.3 ? 0.7 : 0;
+    patch.move(dt, clock, { lookX: sniff - dog.turn * 0.4, happy: dog.happy, ...dog.pose, stride: dog.stride, run: clamp(dog.speed / 1.5, 0, 1) });
   }
 
   // ---- One step ----
@@ -374,21 +375,8 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     bugs.forEach((bug) => moveBug(bug, dt));
     movePatch(dt);
 
-    puffs = puffs.filter((one) => {
-      one.age += dt;
-      one.vy -= 2.2 * dt;
-      one.x += one.vx * dt;
-      one.y = Math.max(0.05, one.y + one.vy * dt);
-      one.z += one.vz * dt;
-      one.model.position.set(one.x, one.y, one.z);
-      one.model.scale.setScalar(Math.max(0.01, 1 - one.age / one.life));
-      if (one.age < one.life) {
-        return true;
-      }
-
-      world.remove(one.model);
-      return false;
-    });
+    dust.move(dt);
+    houses.forEach((house) => house.moveGlass(dt));
 
     for (const house of houses) {
       house.shake = Math.max(0, house.shake - dt * 1.4);
@@ -407,7 +395,6 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   function draw() {
     aim();
-    posePatch();
     view.draw(world);
   }
 
@@ -419,13 +406,10 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
         bug.z = LANE + 0.1;
         caught(bug);
       }
-
-      if (bug.wanted) {
-        repair(bug);
-      }
     });
+
     if (dog.mode !== 'walk') {
-      dog.y = 0;
+      dog.z = LANE;
       go('look');
     }
 
@@ -433,8 +417,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       house.shake = 0;
       house.body.rotation.z = house.state === 'fine' ? 0 : 0.045;
     });
-    puffs.forEach(({ model }) => world.remove(model));
-    puffs = [];
+    dust.clear();
     labels.replaceChildren();
     tick(0);
     draw();
@@ -494,9 +477,14 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   return {
     breakSite,
+    /** Repairs a house at once, for a street that does not move. */
     fix(path) {
-      bugs.find(({ house }) => house.path === path).wanted = true;
-      play();
+      const bug = bugs.find(({ house }) => house.path === path);
+      if (bug) {
+        repair(bug);
+        go('look');
+        play();
+      }
     },
   };
 }

@@ -3,6 +3,7 @@ import { group, picture, sculpt } from './kit.js';
 
 const PI = Math.PI;
 const CHROME = '#d5deec';
+const BUTTON = { x: 1.62, y: 0.8 };
 
 /** A hand counter with four number wheels. Its lower edge is at 0, and its front at z = 0. */
 export function makeCounter() {
@@ -18,10 +19,14 @@ export function makeCounter() {
     .box(0.13, 0.97, 0.12, 0.05, CHROME, -1.055, 0.98, 0.06)
     .box(0.13, 0.97, 0.12, 0.05, CHROME, 1.055, 0.98, 0.06)
     // The knob on the side, that sets it back to zero.
-    .rod(0.09, 0.09, 0.2, CHROME, 1.45, 0.98, -0.35, 0, 0, PI / 2)
-    .rod(0.2, 0.2, 0.15, '#ffc93f', 1.58, 0.98, -0.35, 0, 0, PI / 2)
-    .rod(0.13, 0.13, 0.02, '#e39f16', 1.66, 0.98, -0.35, 0, 0, PI / 2)
-    .rod(0.23, 0.26, 0.09, CHROME, -0.72, 1.64, -0.36)
+    .rod(0.09, 0.09, 0.2, CHROME, -1.45, 0.98, -0.35, 0, 0, PI / 2)
+    .rod(0.2, 0.2, 0.15, '#ffc93f', -1.58, 0.98, -0.35, 0, 0, PI / 2)
+    .rod(0.13, 0.13, 0.02, '#e39f16', -1.66, 0.98, -0.35, 0, 0, PI / 2)
+    // The lower part with the button, at the height of Patch's paw.
+    .feel(0.75)
+    .box(0.74, 0.8, 0.7, 0.2, '#2a62d8', BUTTON.x - 0.05, 0.4, -0.4)
+    .feel(1)
+    .rod(0.23, 0.26, 0.09, CHROME, BUTTON.x, BUTTON.y + 0.02, -0.36)
     .feel(0)
     .box(2.05, 0.8, 0.02, 0, '#101a33', 0, 0.98, 0.035)
     .done(root);
@@ -31,7 +36,7 @@ export function makeCounter() {
   }
   screws.done(root);
 
-  const plunger = group(root, -0.72, 1.62, -0.36);
+  const plunger = group(root, BUTTON.x, BUTTON.y, -0.36);
   sculpt().feel(1).rod(0.09, 0.09, 0.3, CHROME, 0, 0.1, 0).feel(0.8).rod(0.24, 0.27, 0.13, '#ff7f69', 0, 0.28, 0).ball(0.24, 0.07, 0.24, '#ff917d', 0, 0.345, 0).done(plunger);
 
   // One picture with all digits goes around each wheel.
@@ -87,7 +92,12 @@ export function makeCounter() {
 
   return {
     root,
-    plunger,
+    /** The top of the button, for the paw. */
+    top: { x: BUTTON.x, y: BUTTON.y + 0.41, z: -0.36 },
+    /** How far the button is down, from 0 to 1. */
+    push(down) {
+      plunger.position.y = BUTTON.y - down * 0.17;
+    },
     /** Turns the wheels towards the number. The wheels on the left turn only when they must. */
     show(count, rate) {
       wheels.forEach((wheel, at) => {

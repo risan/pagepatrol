@@ -1,0 +1,16 @@
+---
+/** The title bar of a window, with its three buttons on the right side, as in the year 2001. */
+interface Props {
+  title: string;
+  heading?: boolean;
+}
+
+const { title, heading } = Astro.props;
+const Title = heading ? 'h3' : 'b';
+---
+
+<div class="xp-bar">
+  <slot />
+  <Title>{title}</Title>
+  <span class="xp-keys" aria-hidden="true"><i></i><i></i><i></i></span>
+</div>

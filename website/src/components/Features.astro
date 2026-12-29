@@ -1,10 +1,12 @@
 ---
-/** All features as four houses of the street, one for each part of PagePatrol. */
+/** All features in four windows, one for each part of PagePatrol. */
 import Icon, { type IconName } from './Icon.astro';
+import WindowBar from './WindowBar.astro';
 
-const houses: { name: string; tone: string; items: [IconName, string, string][] }[] = [
+const parts: { name: string; icon: IconName; tone: string; items: [IconName, string, string][] }[] = [
   {
     name: 'Who came',
+    icon: 'visitors',
     tone: 'traffic',
     items: [
       ['visitors', 'Visits', 'visitors, views, bounce rate, and time on page'],
@@ -17,6 +19,7 @@ const houses: { name: string; tone: string; items: [IconName, string, string][] 
   },
   {
     name: 'What broke',
+    icon: 'issues',
     tone: 'errors',
     items: [
       ['issues', 'Issues', 'the same error many times is one item'],
@@ -29,6 +32,7 @@ const houses: { name: string; tone: string; items: [IconName, string, string][] 
   },
   {
     name: 'It tells you',
+    icon: 'bell',
     tone: 'news',
     items: [
       ['calendar', 'Weekly report', 'an email each Monday'],
@@ -41,6 +45,7 @@ const houses: { name: string; tone: string; items: [IconName, string, string][] 
   },
   {
     name: 'All yours',
+    icon: 'program',
     tone: 'yours',
     items: [
       ['program', 'One program', 'no database server, and nothing else to install'],
@@ -54,11 +59,11 @@ const houses: { name: string; tone: string; items: [IconName, string, string][] 
 ];
 ---
 
-<div class="houses">
+<div class="feature-windows">
   {
-    houses.map(({ name, tone, items }) => (
-      <section class={`house ${tone}`}>
-        <div class="roof"><i></i><i></i><i></i><h3>{name}</h3></div>
+    parts.map(({ name, icon: sign, tone, items }) => (
+      <section class={`feature-window xp ${tone}`}>
+        <WindowBar title={name} heading><Icon name={sign} /></WindowBar>
         <ul>
           {items.map(([icon, title, text]) => (
             <li>
@@ -67,6 +72,7 @@ const houses: { name: string; tone: string; items: [IconName, string, string][] 
             </li>
           ))}
         </ul>
+        <p class="status-bar">{items.length} features</p>
       </section>
     ))
   }
