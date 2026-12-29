@@ -165,7 +165,8 @@ export function makePatch() {
   });
 
   const ears = [-1, 1].map((side) => {
-    const ear = group(head, side * 0.335, 0.2, -0.03);
+    // Well in front of the side of the head: two surfaces at almost the same depth would blink.
+    const ear = group(head, side * 0.335, 0.2, 0.12);
     clay()
       .add([0.1, 0.075, 0.085], CORAL, [side * 0.03, 0, 0])
       .add([0.082, 0.17, 0.125], CORAL, [side * 0.1, -0.13, 0.01], { turn: [0, 0, side * 0.28], soft: 0.09 })
@@ -197,7 +198,7 @@ export function makePatch() {
     .done(cap);
 
   // What moves softly from one pose to the next.
-  const now = { x: 0, y: 0, up: 0, happy: 0, run: 0, shut: 0 };
+  const now = { x: 0, y: 0, up: 0, happy: 0, run: 0, shut: 0, pant: 0 };
   const [from, bend, to] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
 
   /** Two bones of a fixed length, as one curve. The middle goes out to `out`. */
@@ -285,7 +286,12 @@ export function makePatch() {
       });
       cap.position.y = 0.275 + now.up * 0.03 + Math.abs(swing) * 0.008;
       tail.rotation.z = Math.sin(clock * (now.happy > 0.3 ? 19 : 6.5)) * (0.25 + now.happy * 0.4);
-      tongue.rotation.x = Math.sin(clock * 3.1) * 0.05;
+      // Patch pants: the tongue goes out and in, and swings with the steps.
+      now.pant += dt * (10 + now.run * 5);
+      const pant = Math.sin(now.pant) * 0.5 + 0.5;
+      const out = 0.35 + now.run * 0.2 + now.happy * 0.25;
+      tongue.scale.set(1 - pant * 0.06, 1, 0.92 + out * 0.45 + pant * 0.34);
+      tongue.rotation.set(0.02 + out * 0.3 + pant * 0.3, Math.sin(clock * 1.7) * 0.12 + swing * 0.3, Math.sin(clock * 1.7) * 0.08);
     },
   };
 }

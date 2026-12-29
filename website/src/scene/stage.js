@@ -275,7 +275,7 @@ function tree(parts, x, z, size, color, tip) {
 /** Small things at the edge of the pavement, where nobody walks: a letter box and a water post. */
 function furniture(world, amount, middle) {
   const between = (at) => (at - middle + 0.5) * STEP;
-  const KERB = 1.53;
+  const KERB = 2.33;
   const parts = sculpt().feel(0.6);
   parts.rod(0.075, 0.1, 0.34, '#e2402c', between(0) + 0.05, 0.17, KERB).ball(0.08, 0.07, 0.08, '#ff5c47', between(0) + 0.05, 0.35, KERB).rod(0.035, 0.035, 0.26, '#ffc93f', between(0) + 0.05, 0.24, KERB, 0, 0, PI / 2).rod(0.12, 0.12, 0.04, '#b52f1f', between(0) + 0.05, 0.02, KERB);
   if (amount > 3) {
@@ -318,18 +318,18 @@ export function makeStage(paths) {
     .feel(0, 0.25)
     .box(wide, 0.3, 5.6, 0, '#2f8f74', 0, -0.17, -3)
     .feel(0, 0.18)
-    .box(wide, 0.3, 1.9, 0, '#dfe0ea', 0, -0.15, 0.75)
-    .box(wide, 0.3, 0.14, 0, '#eef1f8', 0, -0.13, 1.72)
-    .box(wide, 0.3, 4, 0, '#2b3a63', 0, -0.28, 3.7)
+    .box(wide, 0.3, 2.7, 0, '#dfe0ea', 0, -0.15, 1.15)
+    .box(wide, 0.3, 0.14, 0, '#eef1f8', 0, -0.13, 2.52)
+    .box(wide, 0.3, 4, 0, '#2b3a63', 0, -0.28, 4.5)
     .done(world).castShadow = false;
   // The joints of the pavement, and the line on the road.
   const lines = sculpt();
   for (let x = -14; x <= 14; x += 0.7) {
-    lines.box(0.025, 0.012, 1.86, 0, '#a7b0cb', x, 0.002, 0.72);
+    lines.box(0.025, 0.012, 2.66, 0, '#a7b0cb', x, 0.002, 1.12);
   }
-  lines.box(wide, 0.012, 0.025, 0, '#a7b0cb', 0, 0.002, 0.72);
+  lines.box(wide, 0.012, 0.025, 0, '#a7b0cb', 0, 0.002, 0.6).box(wide, 0.012, 0.025, 0, '#a7b0cb', 0, 0.002, 1.35);
   for (let x = -13; x <= 13; x += 1.6) {
-    lines.box(0.8, 0.012, 0.08, 0, '#ffd65c', x, -0.122, 2.6);
+    lines.box(0.8, 0.012, 0.08, 0, '#ffd65c', x, -0.122, 3.4);
   }
   lines.done(world).castShadow = false;
 

@@ -11,7 +11,12 @@ import { makeView } from './view.js';
 
 const AWAY = 17;
 const TILT = 0.235;
-const LANE = 1.15;
+/** Visitors have a lane for each direction, and Patch has one in front of them. */
+const LANES = { '-1': 0.33, 1: 0.87 };
+const LANE = 1.65;
+/** The room between two visitors, and beside Patch, when one of them goes across the lanes. */
+const GAP = 0.56;
+const CROSS = 0.85;
 const SIZE = 0.92;
 /** The hammer hits this long after the start of a swing. */
 const HIT = 0.38;
@@ -45,7 +50,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   const hammer = makeHammer(patch.hands[0]);
   hammer.root.visible = true;
   const dust = makeDust(world);
-  const dog = { x: houses[2].x + 1.6, z: LANE, turn: 0.5, speed: 0, stride: 0, mode: 'look', at: 0, happy: 0 };
+  const dog = { x: houses[2].x + 1.6, z: LANE, turn: 0.5, speed: 0, stride: 0, mode: 'look', at: 0, past: 0, happy: 0 };
   let place;
   let clock = 0;
   let nextVisitor = 0.4;
@@ -64,7 +69,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     const unit = small ? width / 7 : clamp(width / 14.6, 66, 118);
     // On a phone the middle is between two houses, so that three doors are in the picture.
     const home = small ? DOOR : 0;
-    place = { width, height, unit, home, center: place?.center ?? home, half: width / unit / 2, ground: unit * 1.02 };
+    place = { width, height, unit, home, center: place?.center ?? home, half: width / unit / 2, ground: unit * 1.2 };
     view.resize(width, height, unit);
     view.camera.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * unit * AWAY)));
     view.camera.aspect = width / height;
@@ -113,27 +118,77 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   // ---- Visitors ----
 
+  /** Lets a visitor in from a side of the picture, when there is room. */
   function addVisitor() {
+    const way = pick([-1, 1]);
+    const x = place.center - way * (place.half + 0.5);
+    if ([dog, ...crowd].every((one) => Math.abs(one.x - x) > CROSS)) {
+      addAt(x, way, pick(inView()));
+    }
+  }
+
+  function addAt(x, way, house) {
     const model = makeVisitor(made++);
-    const side = Math.random() < 0.5 ? -1 : 1;
+    const lane = LANES[way];
     world.add(model.root);
-    crowd.push({ model, x: place.center + side * (place.half + between(0.4, 1)), z: between(0.25, 0.85), house: pick(inView()), mode: 'walk', pace: between(0.7, 0.95), step: between(0, 6), turn: -side * 1.2, since: 0 });
+    crowd.push({ model, x, z: lane, lane, way, house, mode: 'walk', pace: between(0.7, 0.95), speed: 0, step: between(0, 6), turn: way * 1.2, since: 0 });
+  }
+
+  /** The way across the lanes that Patch keeps free, or needs now. */
+  const crossing = () => (dog.z < LANE || dog.cross ? dog.x : null);
+  const isFree = (x) => !crowd.some((one) => Math.abs(one.x - x) < CROSS - 0.001);
+
+  /** How far a visitor can go: to the one in front, to somebody who goes to a door, or to the way of Patch. */
+  function roomFor(one) {
+    let room = 9;
+    const stop = (x, gap) => {
+      const far = (x - one.x) * one.way;
+      // Who is between the two already walks on, out of the way.
+      if (far > gap - 0.001) {
+        room = Math.min(room, far - gap);
+      }
+    };
+    const patchAt = crossing();
+    if (patchAt !== null) {
+      stop(patchAt, CROSS);
+    }
+
+    for (const other of crowd) {
+      if (other !== one && (other.mode === 'enter' ? other.lane >= one.lane && other.z > one.lane - GAP : other.lane === one.lane)) {
+        stop(other.x, GAP);
+      }
+    }
+
+    return Math.max(0, room);
   }
 
   function moveVisitor(one, dt) {
-    const { house } = one;
-    let goal = 0;
-    let moves = true;
-    if (one.mode === 'walk') {
-      const way = Math.sign(house.door - one.x);
-      one.x += way * one.pace * dt;
-      goal = way * 1.2;
-      if (Math.abs(house.door - one.x) < one.pace * dt * 1.5) {
-        one.mode = house.state === 'fine' ? 'enter' : 'stuck';
+    const { house, way } = one;
+    const [oldX, oldZ] = [one.x, one.z];
+    let goal = way * 1.2;
+    if (one.mode === 'walk' || one.mode === 'leave') {
+      const room = roomFor(one);
+      one.speed = ease(one.speed, one.pace * clamp(room / 0.2, 0, 1), 14, dt);
+      one.x += way * Math.min(one.speed * dt, room);
+      const left = (house.door - one.x) * way;
+      if (one.mode === 'walk' && left <= 0) {
+        one.x = house.door;
+        one.mode = house.state === 'fine' ? 'door' : 'stuck';
         one.since = clock;
         if (one.mode === 'stuck') {
           float('?', 'ask', one.x, 1.05, one.z);
         }
+      } else if ((one.x - place.center) * way > place.half + 0.6) {
+        drop(one.model.root);
+        return false;
+      }
+    } else if (one.mode === 'door') {
+      // The way to the door goes across the other lane.
+      goal = PI;
+      if (!crowd.some((other) => other !== one && other.lane <= one.lane && Math.abs(other.x - one.x) < GAP - 0.001)) {
+        one.mode = 'enter';
+      } else if (clock - one.since > 2) {
+        one.mode = 'leave';
       }
     } else if (one.mode === 'enter') {
       one.z -= one.pace * dt;
@@ -144,25 +199,18 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
         drop(one.model.root);
         return false;
       }
-    } else if (one.mode === 'stuck') {
-      moves = false;
+    } else {
       goal = 0;
       if (clock - one.since > 1.1) {
         one.mode = 'leave';
-        one.way = one.x > place.center ? 1 : -1;
-      }
-    } else {
-      one.x += one.way * one.pace * dt;
-      goal = one.way * 1.2;
-      if (Math.abs(one.x - place.center) > place.half + 0.6) {
-        drop(one.model.root);
-        return false;
+        one.speed = 0;
       }
     }
 
+    const moved = Math.abs(one.x - oldX) + Math.abs(one.z - oldZ);
     one.turn = ease(one.turn, goal, 9, dt);
-    one.step += moves ? one.pace * dt * 9 : 0;
-    const swing = moves ? Math.sin(one.step) : 0;
+    one.step += moved * 9;
+    const swing = dt ? Math.sin(one.step) * clamp(moved / dt / one.pace, 0, 1) : 0;
     const { root, body, legs } = one.model;
     root.position.set(one.x, 0, one.z);
     root.rotation.y = one.turn;
@@ -205,7 +253,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     if (bug.mode === 'jump') {
       bug.vy -= 9 * dt;
       bug.y += bug.vy * dt;
-      bug.z = Math.min(LANE, bug.z + 1.9 * dt);
+      bug.z = Math.min(LANE, bug.z + 2.3 * dt);
       if (bug.y <= 0) {
         bug.y = 0;
         bug.mode = 'run';
@@ -220,6 +268,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       bug.x += bug.way * 0.9 * dt;
       bug.z = ease(bug.z, LANE + 0.1, 4, dt);
       bug.step += dt * 26;
+    } else if (bug.mode === 'flat') {
+      // Out of the way of Patch.
+      bug.z = ease(bug.z, LANE + 0.5, 6, dt);
     }
 
     bug.turn = ease(bug.turn, bug.way * 1.1, 8, dt);
@@ -254,28 +305,37 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   function go(mode) {
     dog.mode = mode;
     dog.at = clock;
+    dog.past = 0;
   }
 
-  /** Walks to a place on the pavement. True when Patch is there. */
+  /** Walks along the own lane, or straight across the lanes of the visitors. True when Patch is there. */
   function runTo(x, z, speed, dt) {
-    const [wayX, wayZ] = [x - dog.x, z - dog.z];
-    const far = Math.hypot(wayX, wayZ);
-    if (far <= speed * dt) {
-      Object.assign(dog, { x, z });
+    const along = Math.abs(x - dog.x) > 0.001;
+    if (along && dog.z === LANE) {
+      const step = Math.min(speed * dt, Math.abs(x - dog.x));
+      dog.speed = speed;
+      dog.goal = Math.sign(x - dog.x) * 0.95;
+      dog.x += Math.sign(x - dog.x) * step;
+      return false;
+    }
+
+    const to = along ? LANE : z;
+    if (dog.z === to) {
       return true;
     }
 
-    dog.speed = speed;
-    dog.x += (wayX / far) * speed * dt;
-    dog.z += (wayZ / far) * speed * dt;
-    dog.goal = Math.sign(wayX) * 0.95;
+    dog.speed = 2;
+    dog.goal = to < dog.z ? WORK.turn : 0.2;
+    dog.z = to < dog.z ? Math.max(to, dog.z - 2 * dt) : Math.min(to, dog.z + 2 * dt);
     return false;
   }
 
   function movePatch(dt) {
     const age = clock - dog.at;
-    const before = age - dt;
+    const before = dog.past;
+    dog.past = age;
     dog.speed = 0;
+    dog.cross = false;
     dog.goal = 0.25;
     dog.pose = {};
     patch.reach(0, ...SHOULDERED);
@@ -305,7 +365,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     } else if (dog.mode === 'chase') {
       dog.pose = { alarm: 1 };
       const gap = bug.x - dog.x;
-      if (Math.abs(gap) < 0.85) {
+      if (dog.z === LANE && Math.abs(gap) < 0.85) {
         bug.mode = 'caught';
         dog.way = Math.sign(gap) || 1;
         go('bonk');
@@ -328,10 +388,14 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       }
     } else if (dog.mode === 'fix') {
       const { house } = bug;
-      if (runTo(house.x + WORK.x, WORK.z, 2.4, dt) && clock - house.broke > READ) {
-        go('mend');
-      } else if (dog.speed === 0) {
+      const x = house.x + WORK.x;
+      const ready = dog.z === LANE && Math.abs(x - dog.x) < 0.001;
+      // The visitors keep the way free first.
+      dog.cross = ready && clock - house.broke > READ - 0.8;
+      if (ready && !(dog.cross && isFree(x))) {
         dog.goal = WORK.turn;
+      } else if (runTo(x, WORK.z, 2.4, dt) && clock - house.broke > READ) {
+        go('mend');
       }
     } else if (dog.mode === 'mend') {
       const { house } = bug;
@@ -422,13 +486,14 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   function still() {
     bugs.forEach((bug) => {
       if (bug.mode !== 'flat') {
-        bug.z = LANE + 0.1;
         caught(bug);
       }
+
+      bug.z = LANE + 0.5;
     });
 
+    dog.z = LANE;
     if (dog.mode !== 'walk') {
-      dog.z = LANE;
       go('look');
     }
 
@@ -472,12 +537,19 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   const beam = new T.Raycaster();
   const wall = new T.Plane(new T.Vector3(0, 0, 1), 0);
+  /** Where the beam goes through the plane at this depth. */
+  const beamAt = (z) => {
+    wall.constant = -z;
+    return beam.ray.intersectPlane(wall, new T.Vector3());
+  };
   canvas.addEventListener('click', (event) => {
     const box = canvas.getBoundingClientRect();
     beam.setFromCamera(new T.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2), view.camera);
-    const at = beam.ray.intersectPlane(wall, new T.Vector3());
-    if (Math.abs(at.x - dog.x) < 0.5 && at.y < 1.2) {
+    const near = beamAt(dog.z);
+    const at = beamAt(0);
+    if (Math.abs(near.x - dog.x) < 0.5 && near.y > 0 && near.y < 1.5) {
       dog.happy = 1;
+      labels.querySelector('.woof')?.remove();
       float('Woof!', 'woof', dog.x, 1.75, dog.z);
     } else if (at.y > 0 && at.y < 2.4) {
       breakPage(houses.find(({ x }) => Math.abs(at.x - x) < HOUSE.width / 2));
@@ -494,9 +566,10 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   measure();
   // The first picture already has visitors on their way.
-  [-4.6, -1.4, 1.9, 4.9].forEach((x, at) => {
-    addVisitor();
-    Object.assign(crowd[at], { x: place.center + (x * place.half) / 7.3, turn: at % 2 ? 0.6 : -0.6 });
+  [-4.6, -1.4, 1.9, 4.9].forEach((share) => {
+    const x = place.center + (share * place.half) / 7.3;
+    const house = pick(inView().filter(({ door }) => Math.abs(door - x) > 0.5));
+    addAt(x, Math.sign(house.door - x), house);
   });
   tick(0.016);
   broken.forEach((path) => breakPage(houses.find((house) => house.path === path)));

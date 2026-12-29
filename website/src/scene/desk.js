@@ -17,7 +17,7 @@ const COLORS = ['#e11d48', '#7c3aed', '#0b7a53', '#c2410c', '#1d4ed8', '#be1e8c'
 /** How deep the window is. Patch and the counter stand on its top. */
 const DEEP = 1.25;
 /** Where the name of a visitor starts, from the pointer. */
-const LABEL = 0.34;
+const LABEL = 0.26;
 /** So many visitors can wait for a free place. */
 const QUEUE = 12;
 /** The steps of a repair, in seconds. */
@@ -207,7 +207,7 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
   function areas(wide) {
     const { frame, small, text, right, home, w } = place;
     const title = spot(word);
-    const rows = [0, 0.3, 0.6].map((down) => title.y - title.h - down);
+    const rows = [0, 0.38, 0.76].map((down) => title.y - title.h - down);
     const beside = [
       { side: -1, from: frame.x + 0.24, to: text[0] - wide - LABEL - 0.1, rows, aside: LABEL },
       { side: 1, from: text[1] + 0.15, to: Math.min(right - 1.3, w - wide - LABEL - 0.06), rows, aside: LABEL },
@@ -234,12 +234,10 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     const used = guests.map(({ color }) => color);
     const color = pick(COLORS.filter((one) => !used.includes(one))) ?? pick(COLORS);
     const model = makePointer(color);
-    model.scale.setScalar(small ? 0.9 : 1.15);
+    model.scale.setScalar(small ? 0.8 : 0.65);
     world.add(model);
-    label.style.setProperty('--tone', color);
-    label.hidden = false;
     const one = {
-      model, color, label, side, edge, counted, lane, aside,
+      model, color, label, side, edge, counted, lane, row, aside,
       spots: Array.from({ length: pick([1, 2, 2, 3]) }, () => ({ x: between(from, to), y: row })),
       x: edge + side * between(1.2, 2.2), y: row + between(-1.2, 1.2), z: 0.5,
       vx: 0, vy: 0, wait: 0, click: 9, hurry: between(0.7, 1.5), exit: between(-1.5, 1.5),
@@ -271,7 +269,9 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     const stiff = (one.spots.length ? 11 : 5) * one.hurry;
     const push = 2 * Math.sqrt(stiff);
     one.vx += ((goal.x - one.x) * stiff - one.vx * push) * dt;
-    one.vy += ((goal.y - one.y) * stiff - one.vy * push) * dt;
+    // It finds its row early, and then comes along it.
+    const rise = one.spots.length ? 3 : 1;
+    one.vy += ((goal.y - one.y) * stiff * rise - one.vy * push * Math.sqrt(rise)) * dt;
     one.vx = clamp(one.vx, -7, 7);
     one.x += one.vx * dt;
     one.y += one.vy * dt;
@@ -294,7 +294,9 @@ export function startDesk({ canvas, labels, browser, bar, word, bark }, first) {
     one.model.position.set(one.x, one.y, one.z - dip * 0.17);
     one.model.rotation.set(-0.28 - dip * 0.15 - one.vy * 0.04, clamp(one.vx * 0.09, -0.6, 0.6), clamp(-one.vx * 0.05, -0.35, 0.35));
     const { unit } = place;
-    one.label.style.transform = `translate(${((one.x + one.aside) * unit).toFixed(1)}px, ${((-one.y + 0.5) * unit).toFixed(1)}px)`;
+    // The name shows only in its own row, so that it never covers another one.
+    one.label.hidden = Math.abs(one.y - one.row) > 0.03;
+    one.label.style.transform = `translate(${((one.x + one.aside) * unit).toFixed(1)}px, ${((-one.y + 0.16) * unit).toFixed(1)}px)`;
     if (one.spots.length || Math.abs(one.x - one.edge) < 1.6 || (one.edge - one.x) * one.side > 0) {
       return true;
     }
