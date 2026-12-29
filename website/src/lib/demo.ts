@@ -213,3 +213,12 @@ export function line(values: number[], width: number, height: number, max: numbe
   const step = width / (values.length - 1);
   return values.map((value, at) => `${at ? 'L' : 'M'}${(at * step).toFixed(1)} ${(height - (value / max) * height).toFixed(1)}`).join('');
 }
+
+/** The error that Patch finds on each page of the street. */
+export const caught = {
+  '/': { type: 'ChunkLoadError', message: 'Loading chunk 7 failed', file: 'src/main.ts:12' },
+  '/pricing': { type: 'RangeError', message: 'Invalid currency code', file: 'src/lib/price.ts:9' },
+  '/signup': { type: 'TypeError', message: issues[0].message, file: 'src/pages/Signup.vue:48' },
+  '/blog/hello': { type: 'SyntaxError', message: 'Unexpected end of JSON input', file: 'src/lib/post.ts:31' },
+  '/docs': { type: 'ReferenceError', message: 'search is not defined', file: 'src/pages/Docs.vue:22' },
+};

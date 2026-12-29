@@ -38,11 +38,6 @@
   height: 100%;
 }
 
-/* The patrol is the picture of the first screen, so the ticks behind it stay quiet. */
-.hero .field {
-  opacity: 0.6;
-}
-
 .head {
   max-width: 44rem;
   margin-bottom: 2rem;
@@ -67,9 +62,24 @@
 .hero {
   position: relative;
   overflow: hidden;
-  padding-block: 2rem 2.5rem;
-  background: var(--cream);
+  padding-top: 5rem;
+  background: linear-gradient(#142043, #223a78 24rem, #4a5fa8 36rem);
+  color: #fff;
   text-align: center;
+}
+
+/* A few stars. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 26rem;
+  background-image:
+    radial-gradient(1.5px 1.5px at 40px 60px, #fff, transparent), radial-gradient(1px 1px at 170px 190px, #cfdcff, transparent),
+    radial-gradient(1.5px 1.5px at 290px 110px, #ffe9a8, transparent), radial-gradient(1px 1px at 350px 260px, #fff, transparent),
+    radial-gradient(1px 1px at 90px 300px, #cfdcff, transparent), radial-gradient(1px 1px at 230px 20px, #fff, transparent);
+  background-size: 400px 320px;
+  mask-image: linear-gradient(#000 40%, transparent);
 }
 
 h1 {
@@ -78,16 +88,15 @@ h1 {
 
 .mark-traffic,
 .mark-errors {
-  background: linear-gradient(transparent 68%, var(--mark) 68%, var(--mark) 92%, transparent 92%);
   white-space: nowrap;
 }
 
 .mark-traffic {
-  --mark: #bcd6fb;
+  color: #9cc7ff;
 }
 
 .mark-errors {
-  --mark: #ffc3b6;
+  color: #ff9f8c;
 }
 
 .lead {
@@ -101,375 +110,253 @@ h1 {
   margin-top: 1.25rem;
 }
 
-/* The patrol: one row of pages, the road below them, and one lane for each kind of report. */
+/* The street of Patch. The canvas is as wide as the window, and the page's buttons stand on the road. */
 
-.round {
-  --label: 8.5rem;
-  --page: 10.5rem;
-  --road: 4rem;
-  --lane: 4.75rem;
+.street {
+  /* The size of one unit in the 3D world. It matches measure() in scene/main.js. */
+  --unit: clamp(66px, 100vw / 14.6, 118px);
 
   position: relative;
-  display: grid;
-  grid-template-columns: var(--label) repeat(5, minmax(0, 1fr));
-  grid-template-rows: var(--page) var(--road) var(--lane) var(--lane);
-  margin-top: 2rem;
-  isolation: isolate;
-}
-
-.lane {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  grid-column: 1 / -1;
-  padding-left: 1rem;
-  border-radius: var(--radius);
   text-align: left;
-  line-height: var(--line-ui);
 }
 
-.lane b {
-  font-family: var(--font-title);
-  font-size: var(--text-lg);
-  font-weight: 400;
-}
-
-.lane span {
-  font-size: var(--text-sm);
-}
-
-.who-lane {
-  grid-row: 3;
-  background: var(--traffic-soft);
-  color: var(--traffic);
-}
-
-.what-lane {
-  grid-row: 4;
-  background: var(--error-soft);
-  color: var(--error);
-}
-
-.stops {
-  display: grid;
-  grid-column: 2 / -1;
-  grid-row: 1 / -1;
-  grid-template-columns: subgrid;
-  grid-template-rows: subgrid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The road. */
-.stops::before {
-  content: '';
-  grid-column: 1 / -1;
-  grid-row: 2;
-  align-self: center;
-  margin-inline: -0.5rem;
-  border-top: 3px dashed #cdbd8f;
-}
-
-.stop {
-  display: grid;
-  grid-row: 1 / -1;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: subgrid;
-  justify-items: center;
-}
-
-/* Everything of one stop stands in its one column. */
-.stop > * {
-  grid-column: 1;
-}
-
-/* One row for all, in the order of the pages. */
-.stop:nth-child(1) {
-  grid-column: 1;
-}
-
-.stop:nth-child(2) {
-  grid-column: 2;
-}
-
-.stop:nth-child(3) {
-  grid-column: 3;
-}
-
-.stop:nth-child(4) {
-  grid-column: 4;
-}
-
-.stop:nth-child(5) {
-  grid-column: 5;
-}
-
-.sheet {
+.scene {
   position: relative;
-  z-index: 1;
-  grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  width: min(100% - 1.25rem, 10.5rem);
-  height: 8.5rem;
-  border: 1.5px solid #cfd5e4;
-  border-radius: 10px;
+  height: calc(var(--unit) * 4.75);
+  margin-top: 0.75rem;
+  /* A still picture, until the 3D street is there. It stays in browsers that cannot draw it. */
+  background: url('/street.webp') center bottom / auto 100% no-repeat;
+}
+
+.street[data-ready] .scene {
+  background: none;
+}
+
+.street:not([data-ready]) button {
+  visibility: hidden;
+}
+
+.scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.float {
+  position: absolute;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius);
   background: #fff;
-  box-shadow: 0 8px 20px -14px rgb(23 35 63 / 45%);
-  transition:
-    transform 0.4s,
-    box-shadow 0.4s;
+  color: var(--ink);
+  font: 700 var(--text-sm) / var(--line-ui) var(--font-text);
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  animation: float 1.5s ease-out forwards;
 }
 
-.chrome {
-  display: flex;
-  gap: 4px;
-  padding: 7px 9px;
-  border-bottom: 1px solid var(--line);
+.float.came {
+  background: var(--traffic);
+  color: #fff;
 }
 
-.chrome i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #cfd5e4;
+.float.ask {
+  background: var(--error);
+  color: #fff;
 }
 
-.body {
-  display: grid;
-  flex: 1;
-  gap: 7px;
-  align-content: start;
-  padding: 11px;
-}
-
-.body i {
-  height: 7px;
-  border-radius: 3px;
-  background: var(--soft-2);
-}
-
-[data-kind='home'] .body i:first-child {
-  height: 38px;
-  background: #dde3f2;
-}
-
-[data-kind='home'] .body i:last-child {
-  width: 40%;
-  height: 14px;
+.float.woof {
   background: var(--butter-2);
 }
 
-[data-kind='plans'] .body {
-  grid-template-columns: repeat(3, 1fr);
-  align-content: stretch;
+@keyframes float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.7);
+  }
+
+  15%,
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -100%);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%);
+  }
 }
 
-[data-kind='plans'] .body i {
-  height: auto;
-}
-
-[data-kind='plans'] .body i:nth-child(2) {
-  background: var(--butter);
-}
-
-[data-kind='plans'] .body i:nth-child(4) {
-  display: none;
-}
-
-[data-kind='form'] .body i:nth-child(-n + 3) {
-  height: 15px;
-  border: 1px solid #cfd5e4;
-  background: #fff;
-}
-
-[data-kind='form'] .body i:first-child {
-  width: 45%;
-  height: 7px;
-  border: 0;
-  background: var(--soft-2);
-}
-
-[data-kind='form'] .body i:last-child {
-  width: 55%;
-  height: 17px;
-  background: var(--error-2);
-}
-
-[data-kind='post'] .body i:first-child {
-  width: 75%;
-  height: 12px;
-  background: #c9d1e8;
-}
-
-[data-kind='post'] .body i:last-child {
-  width: 60%;
-}
-
-[data-kind='docs'] .body {
-  grid-template-columns: 2.25rem 1fr;
-  grid-auto-rows: 7px;
-}
-
-[data-kind='docs'] .body i:first-child {
-  grid-row: span 4;
-  height: auto;
-  background: #dde3f2;
-}
-
-.broken .sheet {
-  border: 2px solid var(--error);
-  rotate: -2.5deg;
-}
-
-.flag {
+.caught {
   position: absolute;
-  top: -0.75rem;
-  right: -0.75rem;
-  display: grid;
-  width: 2.25rem;
-  height: 2.25rem;
-  place-items: center;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: var(--error);
-  color: #fff;
-}
-
-.now .sheet {
-  transform: translateY(-4px);
-  box-shadow: 0 14px 30px -12px rgb(160 120 0 / 45%);
-}
-
-.path {
-  grid-row: 1;
-  align-self: end;
-  z-index: 1;
-  margin-bottom: 0.1rem;
-  font: 600 var(--text-xs) / var(--line-ui) var(--font-code);
-}
-
-.stop::before {
-  content: '';
-  grid-row: 2;
-  grid-column: 1;
-  place-self: center;
-  z-index: 1;
-  width: 14px;
-  height: 14px;
-  border: 3px solid #cdbd8f;
-  border-radius: 50%;
-  background: var(--cream);
-}
-
-.who,
-.what {
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  top: 0;
+  left: 50%;
+  width: min(25rem, 100% - 2rem);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(10 18 45 / 45%);
+  color: var(--ink);
+  font-size: var(--text-sm);
   line-height: var(--line-ui);
+  transform: translateX(-50%);
+  animation: caught 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
-.who {
-  grid-row: 3;
-  color: var(--traffic);
+@keyframes caught {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(1rem) scale(0.94);
+  }
 }
 
-.who b {
-  font-size: var(--text-lg);
+.caught p + p {
+  margin-top: 0.25rem;
 }
 
-.spark {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 1.25rem;
-}
-
-.spark i {
-  width: 7px;
-  border-radius: 2px 2px 0 0;
-  background: var(--traffic-2);
-}
-
-.what {
-  grid-row: 4;
+.caught-top [data-type] {
   color: var(--error);
 }
 
-.what b {
-  font-size: var(--text-lg);
+.caught .new {
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--radius-s);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: var(--text-xs);
 }
 
-.what span {
+.caught code {
+  overflow-wrap: anywhere;
+}
+
+.caught .caught-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.street button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  border-radius: var(--radius);
+  font: 600 var(--text-md) / var(--line-ui) var(--font-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.street button:active {
+  translate: 0 2px;
+}
+
+.street button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.street [data-fix] {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  background: var(--butter-2);
+  color: var(--ink);
   font-size: var(--text-sm);
 }
 
-.fine {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--muted);
+.street [data-fix]:focus-visible {
+  outline-color: var(--ink);
 }
 
-.fine svg {
-  color: var(--good);
-}
-
-.broken .what {
-  margin-block: 0.4rem;
-  align-self: stretch;
-  justify-self: center;
-  width: min(100% - 1.25rem, 10.5rem);
-  border-radius: var(--radius);
-  background: var(--error);
+.controls {
+  background: #1c2a52;
   color: #fff;
 }
 
-/* The patrol itself, with the light of its lamp on the page above. */
-.walker {
-  position: absolute;
-  top: calc(var(--page) + var(--road) / 2);
-  left: calc(var(--label) + (100% - var(--label)) * (var(--at) + 0.5) / 5);
-  width: 0;
-  height: 0;
-  transition: left 0.9s ease-in-out;
-}
-
-.walker img {
-  position: absolute;
-  z-index: 2;
-  width: 52px;
-  height: 52px;
-  max-width: none;
-  translate: -50% -50%;
-  filter: drop-shadow(0 6px 8px rgb(23 35 63 / 30%));
-}
-
-.beam {
-  position: absolute;
-  z-index: 0;
-  bottom: 0;
-  left: -7.5rem;
-  width: 15rem;
-  height: calc(var(--page) + var(--road) / 2 + 0.5rem);
-  background: linear-gradient(to top, #ffd65c, rgb(255 214 92 / 45%) 70%, rgb(255 214 92 / 0%));
-  clip-path: polygon(0 0, 100% 0, 54% 100%, 46% 100%);
-}
-
-.round-note {
+.controls .wrap {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-top: 0.75rem;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-align: left;
+  justify-content: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.controls .send {
+  background: #9cc7ff;
+  color: var(--ink);
+}
+
+.controls .break {
+  background: #ff9f8c;
+  color: var(--ink);
+}
+
+.controls .send:hover {
+  background: #bcd9ff;
+}
+
+.controls .break:hover {
+  background: #ffbdaf;
+}
+
+.tally {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 500;
+}
+
+.tally.came {
+  margin-right: 1rem;
+}
+
+.tally.broke {
+  margin-left: 1rem;
+}
+
+.tally b {
+  display: inline-block;
+  font: 400 var(--text-xl) / 1 var(--font-title);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.came b {
+  color: #9cc7ff;
+}
+
+.broke b {
+  color: #ff9f8c;
+}
+
+.bump {
+  animation: bump 0.3s ease-out;
+}
+
+@keyframes bump {
+  40% {
+    transform: translateY(-4px) scale(1.12);
+  }
+}
+
+.street #motion {
+  width: 2.75rem;
+  margin-left: 1rem;
+  padding: 0;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
 }
 
 [data-still] #motion .pause,
@@ -477,245 +364,61 @@ html:not([data-still]) #motion .play {
   display: none;
 }
 
-#motion {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid #d9ceb0;
-  border-radius: var(--radius);
-  background: #fff;
-  color: var(--ink);
-  font: 600 var(--text-xs) / var(--line-ui) var(--font-text);
-  cursor: pointer;
-}
-
-/* On a narrow screen the patrol walks down, and the two lanes stand side by side. */
-@media (max-width: 52rem) {
-  .round {
-    --road: 2.75rem;
-    --head: 2.25rem;
-    --row: 5rem;
-
-    grid-template-columns: var(--road) 6.75rem minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: var(--head) repeat(5, var(--row));
-    column-gap: 0.25rem;
-    margin-top: 1.5rem;
+@media (max-width: 760px) {
+  .street {
+    --unit: calc(100vw / 7);
   }
 
-  .lane {
-    grid-row: 1 / -1;
-    justify-content: flex-start;
-    padding: 0.35rem 0 0;
-    text-align: center;
+  .scene {
+    height: calc(var(--unit) * 5.4);
   }
 
-  .lane b {
+  .controls .wrap {
+    display: grid;
+    grid-template: 'came broke broke' 'send break motion' / 1fr 1fr auto;
+    gap: 0.5rem;
+  }
+
+  .controls .send {
+    grid-area: send;
+  }
+
+  .controls .break {
+    grid-area: break;
+  }
+
+  .street button {
+    padding-inline: 0.5rem;
     font-size: var(--text-sm);
   }
 
-  .lane span {
-    display: none;
-  }
-
-  .who-lane {
-    grid-column: 3;
-  }
-
-  .what-lane {
-    grid-column: 4;
-  }
-
-  .stops {
-    grid-column: 1 / -1;
-    grid-row: 2 / -1;
-  }
-
-  .stops::before {
-    grid-column: 1;
-    grid-row: 1 / -1;
-    justify-self: center;
-    align-self: stretch;
+  .tally.came,
+  .tally.broke,
+  .street #motion {
     margin: 0;
-    border-top: 0;
-    border-left: 3px dashed #cdbd8f;
   }
 
-  .stop:nth-child(n) {
-    grid-column: 1 / -1;
-    grid-row: calc(var(--row) + 1);
-    grid-template-columns: subgrid;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  .stop:nth-child(1) {
-    grid-row: 1;
-  }
-
-  .stop:nth-child(2) {
-    grid-row: 2;
-  }
-
-  .stop:nth-child(3) {
-    grid-row: 3;
-  }
-
-  .stop:nth-child(4) {
-    grid-row: 4;
-  }
-
-  .stop:nth-child(5) {
-    grid-row: 5;
-  }
-
-  .stop::before {
-    grid-row: 1 / -1;
-    grid-column: 1;
-  }
-
-  .stop > .sheet {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-    width: 4.5rem;
-    height: 3.25rem;
-    border-radius: 6px;
-  }
-
-  .now .sheet {
-    transform: none;
-  }
-
-  .chrome {
-    padding: 3px 5px;
-  }
-
-  .chrome i {
-    width: 4px;
-    height: 4px;
-  }
-
-  .body {
-    gap: 3px;
-    padding: 5px;
-    overflow: hidden;
-  }
-
-  .body i,
-  [data-kind] .body i:nth-child(n) {
-    height: 4px;
-  }
-
-  [data-kind='home'] .body i:first-child {
-    height: 14px;
-  }
-
-  [data-kind='plans'] .body i:nth-child(n) {
-    height: auto;
-  }
-
-  [data-kind='docs'] .body {
-    grid-template-columns: 1rem 1fr;
-    grid-auto-rows: 4px;
-  }
-
-  [data-kind='docs'] .body i:first-child {
-    height: auto;
-  }
-
-  .flag {
-    top: -0.5rem;
-    right: -0.5rem;
-    width: 1.5rem;
-    height: 1.5rem;
-  }
-
-  .flag svg {
-    width: 0.875rem;
-  }
-
-  .stop > .path {
-    grid-column: 2;
-    grid-row: 2;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .stop > .who {
-    grid-column: 3;
-    grid-row: 1 / -1;
-  }
-
-  .stop > .what {
-    grid-column: 4;
-    grid-row: 1 / -1;
-  }
-
-  .broken .what {
-    margin-block: 0.5rem;
-    width: calc(100% - 0.5rem);
-  }
-
-  .walker {
-    top: calc(var(--head) + var(--row) * (var(--at) + 0.5));
-    left: calc(var(--road) / 2);
-    transition: top 0.9s ease-in-out;
-  }
-
-  .walker img {
-    width: 40px;
-    height: 40px;
-  }
-
-  .beam {
-    top: -2.5rem;
-    bottom: auto;
-    left: 0;
-    width: 8rem;
-    height: 5rem;
-    background: linear-gradient(to right, #ffd65c, rgb(255 214 92 / 45%) 70%, rgb(255 214 92 / 0%));
-    clip-path: polygon(0 42%, 100% 0, 100% 100%, 0 58%);
-  }
-}
-
-/* The smallest phones. */
-@media (max-width: 23rem) {
-  .round {
-    --road: 2rem;
-
-    grid-template-columns: var(--road) 5.25rem minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .walker img {
-    width: 32px;
-    height: 32px;
-  }
-
-  .stop > .sheet {
-    width: 4rem;
-  }
-
-  .who b,
-  .what b {
+  .tally {
+    justify-content: center;
+    gap: 0.375rem;
     font-size: var(--text-sm);
   }
 
-  .what span {
-    font-size: 0.6875rem;
+  .tally b {
+    font-size: var(--text-lg);
   }
 
-  .fine {
-    flex-direction: column;
-    gap: 0;
+  .tally.came {
+    grid-area: came;
   }
 
-  .spark i {
-    width: 5px;
+  .tally.broke {
+    grid-area: broke;
+    justify-content: flex-start;
   }
 
-  .lane b {
-    font-size: var(--text-xs);
+  .street #motion {
+    grid-area: motion;
   }
 }
 
@@ -1967,16 +1670,4 @@ details p {
   .dash-site {
     margin-right: auto;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-play]) .walker,
-  html:not([data-play]) .sheet {
-    transition: none;
-  }
-}
-
-[data-still] .walker,
-[data-still] .sheet {
-  transition: none;
 }

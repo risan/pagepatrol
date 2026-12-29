@@ -14,7 +14,7 @@ import '../styles/home.css';
 import Copy from '../components/Copy.astro';
 import Errors from '../components/Errors.astro';
 import Field from '../components/Field.astro';
-import Patrol from '../components/Patrol.astro';
+import Street from '../components/Street.astro';
 import Traffic from '../components/Traffic.astro';
 import Page from '../layouts/Page.astro';
 import { number, report, site } from '../lib/demo';
@@ -90,20 +90,19 @@ const data = {
 };
 ---
 
-<Page title={title} description={description} data={data}>
+<Page title={title} description={description} data={data} night>
   <section class="hero">
-    <Field />
     <div class="wrap">
       <h1>Know <span class="mark-traffic">who visits</span>, and <span class="mark-errors">what breaks</span></h1>
       <p class="lead">
         PagePatrol is analytics and error tracking for your own websites. It is one small program on your own server.
       </p>
       <p class="actions">
-        <a class="button" href="#setup">Set it up</a>
+        <a class="button sun" href="#setup">Set it up</a>
         <a class="button quiet" href="/docs/">Read the docs</a>
       </p>
-      <Patrol />
     </div>
+    <Street />
   </section>
 
   <section class="band part traffic" id="traffic">

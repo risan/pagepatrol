@@ -9,9 +9,11 @@ interface Props {
   data?: object;
   /** The 404 page: not for search engines, and counted as a missing page. */
   missing?: boolean;
+  /** The header stands on the evening sky of the home page. */
+  night?: boolean;
 }
 
-const { title, description, data, missing = false } = Astro.props;
+const { title, description, data, missing = false, night = false } = Astro.props;
 const url = new URL(Astro.url.pathname, Astro.site).href;
 const image = new URL('/og.png', Astro.site).href;
 const inDocs = Astro.url.pathname.startsWith('/docs/');
@@ -31,7 +33,7 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" href="/sitemap-index.xml" />
-    <meta name="theme-color" content="#fcf6e8" />
+    <meta name="theme-color" content={night ? '#142043' : '#fcf6e8'} />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="PagePatrol" />
@@ -64,7 +66,7 @@ const inDocs = Astro.url.pathname.startsWith('/docs/');
   </head>
   <body>
     <a class="skip" href="#main">Skip to the content</a>
-    <header class="top">
+    <header class:list={['top', { night }]}>
       <div class="wrap">
         <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />PagePatrol</a>
         <nav aria-label="Main">

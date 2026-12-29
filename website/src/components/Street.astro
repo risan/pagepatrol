@@ -1,0 +1,50 @@
+---
+/** A street of pages in 3D. Visitors go in, and Patch, the patrol dog, catches the bugs that come out. */
+import { BugIcon, PauseIcon, PlayIcon, UsersIcon } from '@lucide/astro';
+import { caught, periods } from '../lib/demo';
+
+const today = periods[0].days.at(-1);
+---
+
+<div class="street" id="street" data-errors={JSON.stringify(caught)} data-nosnippet>
+  <div class="scene">
+    <canvas data-canvas aria-hidden="true"></canvas>
+    <div class="labels" data-labels aria-hidden="true"></div>
+    <div class="caught" data-card hidden>
+      <p class="caught-top"><b class="new">New</b> <b data-type></b> <span>on <code data-path></code></span></p>
+      <p data-message></p>
+      <p class="caught-file"><code data-file></code> <button type="button" data-fix>Fix it</button></p>
+    </div>
+    <p class="unseen" data-status aria-live="polite"></p>
+  </div>
+  <div class="controls">
+    <div class="wrap">
+      <p class="tally came"><b data-visitors>{today}</b> <span>visitors today</span></p>
+      <button type="button" class="send" data-crowd><UsersIcon size={20} aria-hidden="true" /> Send a crowd</button>
+      <button type="button" class="break" data-break><BugIcon size={20} aria-hidden="true" /> Break a page</button>
+      <p class="tally broke"><b data-open>0</b> <span data-open-name>open errors</span></p>
+      <button type="button" id="motion" aria-label="Pause motion">
+        <PauseIcon class="pause" size={18} aria-hidden="true" />
+        <PlayIcon class="play" size={18} aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { onMotion, toggleMotion } from '../lib/motion';
+
+  const street = document.querySelector<HTMLElement>('#street')!;
+  const button = document.querySelector<HTMLButtonElement>('#motion')!;
+  button.addEventListener('click', toggleMotion);
+  onMotion((on) => button.setAttribute('aria-label', on ? 'Pause motion' : 'Play motion'));
+
+  // The 3D code is large, so it loads after the text of the page.
+  const font = getComputedStyle(document.documentElement).getPropertyValue('--font-code');
+  Promise.all([import('../scene/main.js'), document.fonts.load(`600 50px ${font}`).catch(() => {})])
+    .then(([{ startStreet }]) => startStreet(street, JSON.parse(street.dataset.errors!)))
+    .catch((error) => {
+      console.error(error);
+      street.toggleAttribute('data-flat', true);
+    });
+</script>
