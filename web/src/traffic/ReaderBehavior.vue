@@ -218,7 +218,6 @@ const outboundColumns: GridColumn<Breakdown['outbound'][number]>[] = [
     </ReaderCard>
     <ReaderCard
       id="outbound-links"
-      class="tone-yellow"
       :unavailable="tagged"
       title="Outbound links"
       :icon="ExternalLinkIcon"

@@ -42,7 +42,7 @@ function openProject(siteId: string): void {
 </script>
 
 <template>
-  <section class="panel projects-card" aria-labelledby="projects-heading">
+  <section class="panel projects-card tone-coral" aria-labelledby="projects-heading">
     <h2 id="projects-heading" class="section-title"><PanelsTopLeftIcon aria-hidden="true" />Projects</h2>
     <AnalyticsGrid
       :rows="rows"
