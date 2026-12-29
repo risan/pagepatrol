@@ -1124,7 +1124,7 @@ html:not([data-still]) #motion .play {
 }
 
 .site-came {
-  grid-area: came;
+  grid-area: came / came / came / button;
 }
 
 .site-came svg,
@@ -1161,9 +1161,9 @@ html:not([data-still]) #motion .play {
 .sites .site-work {
   display: none;
   grid-area: came / came / came / button;
+  align-self: center;
   justify-self: start;
-  margin-block: -0.5rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0 0.5rem;
   border-radius: var(--radius);
   background: var(--butter-2);
   font-size: var(--text-xs);
