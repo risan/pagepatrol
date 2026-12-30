@@ -191,9 +191,8 @@ fn peak(data: &Breakdown) -> Option<Insight> {
     let highest = value(bucket);
     let others = points.iter().enumerate().filter(|(other, _)| *other != index).map(|(_, point)| value(point));
     let typical = median(others.collect());
-    let base = typical.max(1.0);
 
-    if highest < 10 || (highest as f64) < 2.0 * base {
+    if highest < 10 || (highest as f64) < 2.0 * typical.max(1.0) {
         return None;
     }
 
@@ -205,7 +204,7 @@ fn peak(data: &Breakdown) -> Option<Insight> {
     let detail = if typical == 0.0 {
         format!("a typical {unit} had none")
     } else {
-        format!("{} a typical {unit}", times(highest as f64 / base))
+        format!("{} a typical {unit}", times(highest as f64 / typical))
     };
     let figure = if by_visitors { format!("{} visitors", number(highest)) } else { views(highest) };
     let name = bucket_name(&bucket.point.bucket, data.series.granularity, data.period == Period::All);
@@ -244,11 +243,12 @@ fn ai_assistants(data: &Breakdown) -> Option<Insight> {
         Some(top) => format!("Most from {}", top.name),
         None => "Readers from AI chats".to_string(),
     };
-    let mut detail = format!("{} of views", percent(share(channel.views, external)));
-
-    if data.period != Period::All && channel.previous_views > 0 && channel.previous_views < channel.views {
-        detail += &format!(", up from {}", number(channel.previous_views));
-    }
+    let is_up = data.period != Period::All && channel.previous_views > 0 && channel.previous_views < channel.views;
+    let detail = if is_up {
+        format!("up from {}", number(channel.previous_views))
+    } else {
+        format!("{} of external views", percent(share(channel.views, external)))
+    };
 
     Some(insight("ai_assistants", Tone::Good, "AI assistants").of(name).with(views(channel.views), detail))
 }
@@ -280,24 +280,29 @@ fn scrolled(data: &Breakdown) -> impl Iterator<Item = (&PageRow, f64)> {
     data.pages.iter().filter(|page| page.scroll_views >= 10).filter_map(|page| Some((page, page.avg_scroll_depth?)))
 }
 
-fn scroll_note(note: Insight, page: &PageRow, depth: f64) -> Insight {
+fn scroll_note(data: &Breakdown, note: Insight, page: &PageRow, depth: f64) -> Insight {
     let figure = format!("{} deep", percent(depth / 100.0));
+    // In the report of one page, the average is the page itself.
+    let detail = match data.summary.totals.avg_scroll_depth.filter(|_| data.page.is_none()) {
+        Some(average) => format!("{} on average", percent(average / 100.0)),
+        None => format!("across {}", views(page.scroll_views)),
+    };
 
-    note.of_page(&page.slug, &page.path).with(figure, format!("average of {}", views(page.scroll_views)))
+    note.of_page(&page.slug, &page.path).with(figure, detail)
 }
 
 fn read_to_end(data: &Breakdown) -> Option<Insight> {
     let deep = scrolled(data).filter(|(_, depth)| at_least(*depth, 75.0));
     let (page, depth) = largest(deep, |(_, depth)| *depth)?;
 
-    Some(scroll_note(insight("read_to_end", Tone::Good, "Deep scrolling"), page, depth))
+    Some(scroll_note(data, insight("read_to_end", Tone::Good, "Deep scrolling"), page, depth))
 }
 
 fn early_dropoff(data: &Breakdown) -> Option<Insight> {
     let short = scrolled(data).filter(|(_, depth)| *depth < 35.0);
     let (page, depth) = largest(short, |(_, depth)| -depth)?;
 
-    Some(scroll_note(insight("early_dropoff", Tone::Bad, "Short scrolls"), page, depth))
+    Some(scroll_note(data, insight("early_dropoff", Tone::Bad, "Short scrolls"), page, depth))
 }
 
 fn channel_shift(data: &Breakdown) -> Option<Insight> {
@@ -319,13 +324,13 @@ fn channel_shift(data: &Breakdown) -> Option<Insight> {
     }
 
     let (tone, label, from) = if now > before {
-        (Tone::Good, "More visits", "up from")
+        (Tone::Good, "Bigger share", "up from")
     } else {
-        (Tone::Neutral, "Fewer visits", "down from")
+        (Tone::Neutral, "Smaller share", "down from")
     };
     let note = insight("channel_shift", tone, label).of(capitalized(channel_name(channel)));
 
-    Some(note.with(format!("{} of views", percent(now)), format!("{from} {}", percent(before))))
+    Some(note.with(format!("{} of external views", percent(now)), format!("{from} {}", percent(before))))
 }
 
 fn fading_page(data: &Breakdown, previous_pages: &[TopPage]) -> Option<Insight> {
@@ -422,21 +427,20 @@ fn best_time(data: &Breakdown) -> Option<Insight> {
         return None;
     }
 
-    let mut by_day = [0; 7];
-    let mut by_hour = [0; 24];
+    let mut week = [[0; 24]; 7];
 
     for row in &data.hours {
-        by_day[row.day] += row.views;
-        by_hour[row.hour] += row.views;
+        week[row.day][row.hour] += row.views;
     }
 
-    if by_day.iter().sum::<i64>() < 50 {
+    if week.iter().flatten().sum::<i64>() < 50 {
         return None;
     }
 
-    let day = largest(0..7, |day| by_day[*day] as f64)?;
-    let hours = |start: &usize| (0..BEST_TIME_HOURS).map(|hour| by_hour[(start + hour) % 24]).sum::<i64>() as f64;
-    let start = largest(0..24, hours)?;
+    let day = largest(0..7, |day| week[*day].iter().sum::<i64>() as f64)?;
+    // Only hours of that day: the busiest hours of the whole week can be quiet on it.
+    let hours = |start: &usize| week[day][*start..start + BEST_TIME_HOURS].iter().sum::<i64>() as f64;
+    let start = largest(0..=24 - BEST_TIME_HOURS, hours)?;
     let hours = format!("{start:02}:00–{:02}:00", (start + BEST_TIME_HOURS) % 24);
     let note = insight("best_time", Tone::Neutral, "Best time to publish").of(DAYS[day]);
 
@@ -474,6 +478,8 @@ mod tests {
             (format!("{} | {} | {} | {}", note.label, note.name, note.figure, note.detail).as_str(), note.tone),
             (words, tone)
         );
+        // `row` makes the slug out of the path, and only pages have a path as their name.
+        assert_eq!(note.page.as_deref(), note.name.starts_with('/').then(|| note.name.trim_matches('/')));
     }
 
     fn with_points(visitors: &[i64]) -> Breakdown {
@@ -508,6 +514,12 @@ mod tests {
             "Busiest day | Wed, Jun 3 | 10 visitors | a typical day had none",
         );
 
+        assert_note(
+            peak(&with_points(&[0, 1, 10])),
+            Tone::Good,
+            "Busiest day | Wed, Jun 3 | 10 visitors | 20.0× a typical day",
+        );
+
         for quiet in [&[0, 9][..], &[19, 10, 10], &[50]] {
             assert!(peak(&with_points(quiet)).is_none(), "{quiet:?}");
         }
@@ -536,10 +548,13 @@ mod tests {
         data.summary.totals.external_views = 48;
         data.channels =
             vec![ChannelRow { channel: Channel::Ai, views: 12, previous_views: 2, ..ChannelRow::default() }];
+        assert_note(ai_assistants(&data), Tone::Good, "AI assistants | Most from ChatGPT | 12 views | up from 2");
+
+        data.channels[0].previous_views = 0;
         assert_note(
             ai_assistants(&data),
             Tone::Good,
-            "AI assistants | Most from ChatGPT | 12 views | 25% of views, up from 2",
+            "AI assistants | Most from ChatGPT | 12 views | 25% of external views",
         );
 
         data.referrers[1].views = 4;
@@ -553,7 +568,6 @@ mod tests {
 
         data.pages = vec![row("/a/", 60, 45), row("/b/", 24, 12), row("/c/", 10, 0)];
         assert_note(rising_page(&data), Tone::Good, "Rising page | /b/ | 24 views | up from 12");
-        assert_eq!(rising_page(&data).unwrap().page.as_deref(), Some("b"));
         data.pages.remove(1);
         assert_note(rising_page(&data), Tone::Good, "Rising page | /c/ | 10 views | none in the previous 30 days");
 
@@ -587,8 +601,9 @@ mod tests {
         data.pages =
             vec![read("/a/", 74.9, 34.9), read("/b/", 10.0, 35.0), read("/c/", 10.0, 74.0), read("/d/", 125.0, 80.4)];
         assert_note(deep_read(&data), Tone::Good, "Read closely | /d/ | 2m 05s | 2.5× the average, #4 by views");
-        assert_note(read_to_end(&data), Tone::Good, "Deep scrolling | /d/ | 80% deep | average of 10 views");
-        assert_note(early_dropoff(&data), Tone::Bad, "Short scrolls | /a/ | 35% deep | average of 10 views");
+        assert_note(read_to_end(&data), Tone::Good, "Deep scrolling | /d/ | 80% deep | across 10 views");
+        data.summary.totals.avg_scroll_depth = Some(56.1);
+        assert_note(early_dropoff(&data), Tone::Bad, "Short scrolls | /a/ | 35% deep | 56% on average");
 
         data.pages.pop();
         data.pages.remove(0);
@@ -620,14 +635,18 @@ mod tests {
         data.summary.totals = Totals { external_views: 100, views: 100, ..Totals::default() };
         data.previous.external_views = 100;
         data.channels = vec![channel(Channel::Search, 45, 35, 30.0), channel(Channel::Ai, 5, 14, 61.0)];
-        assert_note(channel_shift(&data), Tone::Good, "More visits | Search | 45% of views | up from 35%");
+        assert_note(channel_shift(&data), Tone::Good, "Bigger share | Search | 45% of external views | up from 35%");
         assert_note(
             channel_gap(&data),
             Tone::Neutral,
             "Read longest | From AI assistants | 1m 01s | only 30s from search",
         );
         data.channels = vec![channel(Channel::Direct, 20, 50, 90.0), channel(Channel::Search, 45, 36, 30.0)];
-        assert_note(channel_shift(&data), Tone::Neutral, "Fewer visits | Direct visits | 20% of views | down from 50%");
+        assert_note(
+            channel_shift(&data),
+            Tone::Neutral,
+            "Smaller share | Direct visits | 20% of external views | down from 50%",
+        );
         assert!(channel_gap(&data).is_none());
 
         let device = |name: &str, seconds| Device {
@@ -654,13 +673,14 @@ mod tests {
         let hour = |day, hour, views| HourRow { day, hour, views };
 
         data.tz_offset = -210;
-        data.hours = vec![hour(1, 23, 20), hour(1, 0, 20), hour(4, 10, 10)];
+        // 10:00 is the busiest hour of the week, but it is quiet on the busiest day.
+        data.hours = vec![hour(1, 23, 20), hour(1, 0, 2), hour(3, 10, 14), hour(4, 10, 14)];
         assert_note(
             best_time(&data),
             Tone::Neutral,
-            "Best time to publish | Tuesdays | 22:00–01:00 | most views, UTC−3:30",
+            "Best time to publish | Tuesdays | 21:00–00:00 | most views, UTC−3:30",
         );
-        data.hours[2].views = 9;
+        data.hours[2].views = 13;
         assert!(best_time(&data).is_none());
     }
 

@@ -157,13 +157,11 @@ button.note:focus-visible {
 }
 
 strong {
-  overflow: hidden;
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
   line-height: 21px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 b {
