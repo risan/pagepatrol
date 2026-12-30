@@ -34,7 +34,8 @@
   one answer of the server: Overview, Pages, Engagement, Sources and Visitors (PR #13, squash `8af75f6`). The database copy
   from before it is `/var/lib/pagepatrol/before-2026-12-30-sidebar.db`.
 - 2026-12-30: uptime checks, and a homepage that shows them (PR #16, squash `ce81d99`). App and website are live. The first
-  migration, `schema/002.sql`, only adds. The version before works with it, so going back needs no restore. The database copy
+  migration, `schema/002.sql`, only adds. The version before works with it, so going back needs no restore: build and install the app from
+  `3e76e01`, and publish `website/` from it too. The database copy
   from before it is `/var/lib/pagepatrol/before-2026-12-30-uptime.db`. Codex reviewed it in three rounds: 39 findings, 34 fixed.
 - Decision of the owner, 2026-12-30: uptime checks are off until the owner chooses a website. They stay off for the owner's own
   websites, because these are static Cloudflare Workers.

@@ -663,3 +663,26 @@ async fn an_email_that_it_is_up_again_also_tells_about_the_outages_before() {
     rounds(&test, 60).await;
     assert!(test.emails().is_empty());
 }
+
+#[tokio::test]
+async fn a_failed_email_that_it_is_up_again_does_not_shorten_the_pause() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let Mailer::Fake { fail, .. } = &test.app.mailer else { unreachable!() };
+
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    rounds(&test, 3).await;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+    server.answers("200 OK");
+    fail.store(true, Ordering::SeqCst);
+    rounds(&test, 1).await;
+    fail.store(false, Ordering::SeqCst);
+
+    // Down again until 29 minutes after the first email.
+    server.answers("500 Oops");
+    rounds(&test, 28).await;
+    assert!(test.emails().is_empty());
+    rounds(&test, 1).await;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+}
