@@ -171,16 +171,23 @@ it('lets nobody change an issue before the server confirmed what is shown', asyn
 });
 
 it('keeps the period between Traffic and Errors', async () => {
+  const period = () => document.querySelector<HTMLElement>('.period-button')!;
   await openApp('/dashboard?site=site-1&period=30d');
-  await until(() => expect(link('30d')).toBeDefined());
+  await until(() => expect(period().textContent).toContain('Last 30 days'));
   link('Errors').click();
   await until(() => expect(text()).toContain('last 30 days'));
   expect(calls.some(({ url }) => url === '/dashboard/api/errors/analytics?days=30&project_id=1')).toBe(true);
 
-  link('90d').click();
+  period().click();
+  await until(() => expect(link('Last 90 days')).toBeDefined());
+  // The errors have no other periods, and no calendar.
+  expect(link('All time')).toBeUndefined();
+  expect(button('Custom dates')).toBeUndefined();
+  link('Last 90 days').click();
   await until(() => expect(text()).toContain('last 90 days'));
-  link('Traffic').click();
-  await until(() => expect(link('90d').getAttribute('aria-current')).toBe('page'));
+  expect(link('Last 90 days')).toBeUndefined();
+  link('Overview').click();
+  await until(() => expect(period().textContent).toContain('Last 90 days'));
 });
 
 it('shows no names of the last login after a log out or an expired one', async () => {

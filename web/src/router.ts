@@ -8,7 +8,7 @@ export const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
-      path: '/dashboard',
+      path: '/dashboard/:view(pages|engagement|sources|visitors)?',
       name: 'traffic',
       component: () => import('./traffic/TrafficPage.vue'),
       meta: { title: 'Traffic' },

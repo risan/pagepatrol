@@ -392,7 +392,7 @@ footer {
 small {
   display: block;
 }
-@media (max-width: 960px) {
+@media (max-width: 899px) {
   .finder,
   .finder.expanded {
     flex: 1;

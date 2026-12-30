@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ChevronLeftIcon,
@@ -12,6 +12,7 @@ import {
   BugIcon,
 } from '@lucide/vue';
 import { api, errorText } from '../api';
+import PeriodPicker from '../components/PeriodPicker.vue';
 import { dialogIsOpen, refreshWhenStale } from '../resource';
 import {
   BREAKDOWN_FILTER_KEYS,
@@ -27,35 +28,29 @@ import {
   queryString,
   siteQuery,
 } from '../dashboard-data';
-import { capitalize, countOf, countryName, formatNumber, PERIOD_WORDS } from '../format';
+import { countOf, countryName, formatNumber } from '../format';
 import { ALL_SITES } from '../shared/all-sites';
 import { CHANNEL_LABELS } from '../shared/channels';
 import type { Breakdown, Period } from '../shared/types';
 import { entryOfQuery, reloadWorkspace, sites, trafficQuery } from '../workspace';
-import Acquisition from './Acquisition.vue';
 import CopyReport from './CopyReport.vue';
-import CustomDates from './CustomDates.vue';
 import Engagement from './Engagement.vue';
-import LazyAudience from './LazyAudience.vue';
 import MissingPages from './MissingPages.vue';
 import Overview from './Overview.vue';
 import PageFinder from './PageFinder.vue';
+import Pages from './Pages.vue';
 import Projects from './Projects.vue';
-import ReaderBehavior from './ReaderBehavior.vue';
 import type { Filters } from './saved-filters';
 import SavedFilters from './SavedFilters.vue';
-import Stats from './Stats.vue';
+import Sources from './Sources.vue';
+import { viewOf } from './views';
+
+// The globe, the map and the flags are the heaviest part of the report.
+const Visitors = defineAsyncComponent(() => import('./Visitors.vue'));
 
 const route = useRoute();
 const router = useRouter();
-const periods: { key: Period; label: string }[] = [
-  { key: '24h', label: '24h' },
-  { key: '7d', label: '7d' },
-  { key: '30d', label: '30d' },
-  { key: '90d', label: '90d' },
-  { key: '12mo', label: '12mo' },
-  { key: 'all', label: 'All' },
-];
+const periods: Period[] = ['24h', '7d', '30d', '90d', '12mo', 'all'];
 type ReportFilterKey = (typeof BREAKDOWN_FILTER_KEYS)[number];
 
 const filterLabels: Record<ReportFilterKey, string> = {
@@ -93,6 +88,7 @@ const liveCount = ref<{ url: string; live: number | null } | null>(null);
 const liveSequence = createRequestSequence();
 let liveTimer: number | null = null;
 
+const view = computed(() => viewOf(route.params));
 const reportQuery = computed(() => trafficQuery(route.query));
 // Only the count for the filters in the address, never the one of the report shown before.
 const live = computed(() => (liveCount.value?.url === buildLiveUrl(reportQuery.value) ? liveCount.value.live : null));
@@ -142,7 +138,8 @@ const noReportData = computed(() =>
 const prevStep = computed(() => data.value && stepPeriod(data.value, route.query, -1, new Date(currentTime.value)));
 const nextStep = computed(() => data.value && stepPeriod(data.value, route.query, 1, new Date(currentTime.value)));
 const reportRange = computed(() => {
-  if (!data.value) {
+  // All time starts long before the first visit.
+  if (!data.value || data.value.period === 'all') {
     return '';
   }
 
@@ -426,27 +423,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="#topbar-period">
-    <nav v-if="activeSite" class="period-tabs" aria-label="Report period">
-      <RouterLink
-        v-for="period in periods"
-        :key="period.key"
-        class="period-tab"
-        :to="{
-          query: patchQuery(route.query, { period: period.key, days: null, from: null, to: null, back: null }),
-        }"
-        :aria-current="currentPeriod === period.key ? 'page' : undefined"
-        :title="capitalize(PERIOD_WORDS[period.key].now)"
-      >
-        {{ period.label }}
-      </RouterLink>
-      <CustomDates :data="data" :selected="currentPeriod === 'custom'" @apply="updateFilter" />
-    </nav>
-  </Teleport>
-  <Teleport to="#topbar-live">
+  <Teleport to="#live-count">
     <span
       v-if="live !== null"
-      class="online-status topbar-live-status"
+      class="online-status"
       :data-zero="live === 0"
       :aria-label="`${countOf(live, 'visitor')} online in the last five minutes`"
       title="Visitors in the last five minutes"
@@ -454,9 +434,78 @@ onBeforeUnmount(() => {
     >
       <span class="online-dot" aria-hidden="true" />
       <span class="tabular-nums">{{ formatNumber(live) }}</span>
-      <span>live</span>
+      <span>online now</span>
     </span>
   </Teleport>
+
+  <!-- It stays while the page scrolls, so the reader always sees what the numbers are about. -->
+  <div v-if="activeSite && !appOnly" class="report-bar">
+    <h1 class="page-title">{{ view.label }}<span class="sr-only"> of {{ activeSite.title }}</span></h1>
+    <div class="date-steps">
+      <button
+        v-if="currentPeriod !== 'all'"
+        type="button"
+        aria-label="Previous period"
+        title="Previous period"
+        class="tool-button"
+        :disabled="loading || !prevStep"
+        @click="prevStep && updateFilter(prevStep)"
+      >
+        <ChevronLeftIcon :size="16" />
+      </button>
+      <PeriodPicker
+        :periods="periods"
+        :current="currentPeriod"
+        :range="reportRange"
+        :past="Boolean(route.query.back)"
+        :data="data"
+        @apply="updateFilter"
+      />
+      <button
+        v-if="currentPeriod !== 'all'"
+        type="button"
+        aria-label="Next period"
+        title="Next period"
+        class="tool-button"
+        :disabled="loading || !nextStep"
+        @click="nextStep && updateFilter(nextStep)"
+      >
+        <ChevronRightIcon :size="16" />
+      </button>
+    </div>
+    <div v-if="data" class="report-actions">
+      <PageFinder :key="'pages:' + data.site" :data="data" @filter="updateFilter" />
+      <SavedFilters :key="data.site" :site="data.site" :describe="describeFilters" @apply="applyFilters" />
+      <CopyReport />
+      <button
+        class="btn refresh-button"
+        :aria-label="updatedAt ? `Refresh. Updated ${updatedAt}` : 'Refresh'"
+        type="button"
+        title="Load the newest numbers"
+        @click="loadBreakdown()"
+      >
+        <RefreshCwIcon class="icon-14" aria-hidden="true" />
+        <span>{{ updatedAt || 'Refresh' }}</span>
+      </button>
+    </div>
+    <div v-if="reportFilters.length > 0" class="filter-chips" aria-label="Active filters">
+      <span v-for="filter in reportFilters" :key="filter.key" class="filter-chip">
+        <span class="filter-chip-label">{{ filter.label }}</span>
+        <button
+          class="filter-chip-clear"
+          type="button"
+          :aria-label="`Clear ${filterLabels[filter.key].toLowerCase()} filter`"
+          :title="`Clear ${filterLabels[filter.key].toLowerCase()} filter`"
+          @click="clearFilter(filter)"
+        >
+          <XIcon class="icon-13" aria-hidden="true" />
+        </button>
+      </span>
+      <button class="filter-reset" type="button" @click="clearAllFilters">
+        <FunnelXIcon :size="14" aria-hidden="true" />Clear all
+      </button>
+    </div>
+  </div>
 
   <div v-if="loadError" class="error-panel mb-3" role="alert">
     <p>{{ loadError }}</p>
@@ -500,84 +549,6 @@ onBeforeUnmount(() => {
   </div>
 
   <template v-else-if="data">
-    <h1 class="sr-only">{{ activeSite?.title }} statistics</h1>
-    <div class="report-meta" aria-label="Report details">
-      <div class="date-tools">
-        <div class="date-steps" :class="{ single: data.period === 'all' }">
-          <button
-            type="button"
-            v-if="data.period !== 'all'"
-            aria-label="Previous period"
-            title="Previous period"
-            class="tool-button"
-            :disabled="loading || !prevStep"
-            @click="prevStep && updateFilter(prevStep)"
-          >
-            <ChevronLeftIcon :size="16" />
-          </button>
-          <CustomDates :data="data" :label="reportRange" :selected="currentPeriod === 'custom'" @apply="updateFilter" />
-          <button
-            type="button"
-            v-if="data.period !== 'all'"
-            aria-label="Next period"
-            title="Next period"
-            class="tool-button"
-            :disabled="loading || !nextStep"
-            @click="nextStep && updateFilter(nextStep)"
-          >
-            <ChevronRightIcon :size="16" />
-          </button>
-        </div>
-        <CopyReport />
-      </div>
-      <div class="report-actions">
-        <PageFinder :key="'pages:' + data.site" :data="data" @filter="updateFilter" />
-        <SavedFilters :key="data.site" :site="data.site" :describe="describeFilters" @apply="applyFilters" />
-      </div>
-      <div class="report-meta-status">
-        <span
-          v-if="live !== null"
-          class="online-status report-live-status"
-          :data-zero="live === 0"
-          :aria-label="`${countOf(live, 'visitor')} online in the last five minutes`"
-          title="Visitors in the last five minutes"
-          aria-live="polite"
-        >
-          <span class="online-dot" aria-hidden="true" />
-          <span class="tabular-nums">{{ formatNumber(live) }}</span>
-          <span>live</span>
-        </span>
-        <button
-          class="btn refresh-button"
-          :aria-label="updatedAt ? `Refresh. Updated ${updatedAt}` : 'Refresh'"
-          type="button"
-          title="Load the newest numbers"
-          @click="loadBreakdown()"
-        >
-          <RefreshCwIcon class="icon-14" aria-hidden="true" />
-          <span><span v-if="updatedAt" class="age-label">Updated </span>{{ updatedAt || 'Refresh' }}</span>
-        </button>
-      </div>
-    </div>
-
-    <div v-if="reportFilters.length > 0" class="filter-chips" aria-label="Active filters">
-      <span v-for="filter in reportFilters" :key="filter.key" class="filter-chip">
-        <span class="filter-chip-label">{{ filter.label }}</span>
-        <button
-          class="filter-chip-clear"
-          type="button"
-          :aria-label="`Clear ${filterLabels[filter.key].toLowerCase()} filter`"
-          :title="`Clear ${filterLabels[filter.key].toLowerCase()} filter`"
-          @click="clearFilter(filter)"
-        >
-          <XIcon class="icon-13" aria-hidden="true" />
-        </button>
-      </span>
-      <button class="filter-reset" type="button" @click="clearAllFilters">
-        <FunnelXIcon :size="14" aria-hidden="true" />Clear all
-      </button>
-    </div>
-
     <div v-if="loading" class="loading-inline" role="status" aria-live="polite">
       <RefreshCwIcon class="loading-spinner icon-14" aria-hidden="true" />
       <span>Updating report…</span>
@@ -598,8 +569,13 @@ onBeforeUnmount(() => {
         @click.capture="holdWhileLoading"
         @keydown.capture="holdWhileLoading"
       >
-        <Projects v-if="data.projects" :data="data" :rows="data.projects" @select="selectSite" />
-        <MissingPages :data="data" />
+        <Projects
+          v-if="view.key === 'overview' && data.projects"
+          :data="data"
+          :rows="data.projects"
+          @select="selectSite"
+        />
+        <MissingPages v-if="view.key === 'pages'" :data="data" />
       </div>
     </template>
 
@@ -612,13 +588,17 @@ onBeforeUnmount(() => {
       @click.capture="holdWhileLoading"
       @keydown.capture="holdWhileLoading"
     >
-      <Stats :data="data" @filter="updateFilter" />
-      <Overview :data="data" :loading="loading" @filter="updateFilter" />
-      <Projects v-if="data.projects" :data="data" :rows="data.projects" @select="selectSite" />
-      <Acquisition :data="data" @filter="updateFilter" />
-      <Engagement :data="data" @filter="updateFilter" />
-      <ReaderBehavior :data="data" @filter="updateFilter" />
-      <LazyAudience :data="data" @filter="updateFilter" />
+      <Overview
+        v-if="view.key === 'overview'"
+        :data="data"
+        :loading="loading"
+        @filter="updateFilter"
+        @select="selectSite"
+      />
+      <Pages v-else-if="view.key === 'pages'" :data="data" @filter="updateFilter" />
+      <Engagement v-else-if="view.key === 'engagement'" :data="data" @filter="updateFilter" />
+      <Sources v-else-if="view.key === 'sources'" :data="data" @filter="updateFilter" />
+      <Visitors v-else :data="data" @filter="updateFilter" />
     </div>
   </template>
 </template>

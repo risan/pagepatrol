@@ -666,7 +666,7 @@ function categoryLabel(key: GroupKey, name: string): string {
 
 <template>
   <section class="audience-section" aria-label="Audience">
-    <div class="report-grid">
+    <div class="places">
       <figure class="panel audience-card audience-map-card" aria-labelledby="audience-map-title">
         <div class="map-header">
           <div class="audience-card-heading">
@@ -1071,6 +1071,28 @@ function categoryLabel(key: GroupKey, name: string): string {
   color: var(--muted);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 760px) {
+  .places {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .places > :first-child {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1320px) {
+  .places {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .audience-breakdown-grid {

@@ -10,22 +10,9 @@ const blog = site('site-2', 'example.org');
 
 let answers: Record<string, (url: URL) => Answer>;
 let calls: Call[];
-/** Like the real one, it says what is near the screen only when a test says so. */
-let scrollDown: () => void;
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
-        scrollDown = () => seen([{ isIntersecting: true }]);
-      }
-
-      observe() {}
-      disconnect() {}
-    },
-  );
   answers = {
     '/me': () => ({ public_url: '' }),
     '/sites': () => ({ sites: [shop, blog] }),
@@ -43,6 +30,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const page = {
+  visitors: 1,
+  views: 1,
+  timed_views: 0,
+  scroll_views: 0,
+  previous_views: 0,
+  likes: 0,
+  avg_engaged_seconds: null,
+  avg_scroll_depth: null,
+  reading_views: 0,
+  completed_reads: 0,
+};
 const views = () => document.querySelector('.dashboard-stack')?.textContent ?? '';
 const reports = () => calls.filter(({ url }) => url.includes('/breakdown?'));
 const query = () => router.currentRoute.value.query;
@@ -125,38 +124,84 @@ it('keeps the focus on a filter while its numbers load, but no action of the old
 it('holds the actions of an empty report too, while another one loads', async () => {
   answers['/breakdown'] = () =>
     breakdown('all', 0, { missing: [{ path: '/old', source: null, hits: 1 }], missing_hits: 1 });
-  await openApp('/dashboard?site=all');
+  await openApp('/dashboard/pages?site=all');
   await until(() => expect(text()).toContain('No page views in this period'));
   const data = () => document.querySelector<HTMLElement>('.dashboard-stack [aria-label="View data"]')!;
   answers['/breakdown'] = () => new Promise(() => {});
-  await router.push('/dashboard?site=all&period=30d');
+  await router.push('/dashboard/pages?site=all&period=30d');
   await until(() => expect(document.querySelector('.dashboard-stack[aria-busy="true"]')).not.toBeNull());
   data().click();
   await new Promise((resolve) => setTimeout(resolve));
   expect(document.querySelector('dialog')).toBeNull();
 });
 
-it('writes one of a thing in the singular', async () => {
-  await openApp('/dashboard?site=site-1');
-  await until(() =>
-    expect(document.querySelector('[aria-label="1 visitor online in the last five minutes"]')).not.toBeNull(),
-  );
-  scrollDown();
-  await until(() => expect(text()).toContain('1 page view'));
-  // "0 of 1 page views" is right.
-  expect(text()).not.toMatch(/(?<!of )\b1 (page )?views\b/);
-});
+it.each(['', '/pages', '/engagement', '/sources', '/visitors'])(
+  'writes one of a thing in the singular on "%s"',
+  async (view) => {
+    await openApp(`/dashboard${view}?site=site-1`);
+    await until(() =>
+      expect(document.querySelector('[aria-label="1 visitor online in the last five minutes"]')).not.toBeNull(),
+    );
+    await until(() => expect(document.querySelector('.dashboard-stack .panel')).not.toBeNull());
+    // "0 of 1 page views" is right.
+    expect(text()).not.toMatch(/(?<!of )\b1 (page )?views\b/);
+  },
+);
 
-it('loads the audience section only near the screen, and then names each city for a screen reader', async () => {
+it('names each city for a screen reader', async () => {
   answers['/breakdown'] = () => breakdown('site-1', 1, { cities: [{ city: 'London', country: 'GB', views: 1 }] });
-  await openApp('/dashboard?site=site-1');
-  await until(() => expect(document.querySelector('.audience-slot')).not.toBeNull());
-  expect(document.querySelector('.audience-slot')!.children).toHaveLength(0);
-  scrollDown();
+  await openApp('/dashboard/visitors?site=site-1');
   await until(() => expect(text()).toContain('London'));
-  const labels = [...document.querySelectorAll('.audience-slot button')].map((item) => item.getAttribute('aria-label'));
+  const labels = [...document.querySelectorAll('.panel button')].map((item) => item.getAttribute('aria-label'));
   expect(labels.filter((label) => label?.includes('London'))).not.toHaveLength(0);
   expect(labels.join(' ')).not.toContain('GB:London');
+});
+
+it('shows all pages of the report from one answer, and keeps the period and the filters', async () => {
+  await openApp('/dashboard?site=site-1&period=30d&device=Mobile');
+  await until(() => expect(text()).toContain('What stands out'));
+
+  for (const [name, card] of [
+    ['Pages', 'Page transitions'],
+    ['Engagement', 'Reading completion'],
+    ['Sources', 'Campaigns'],
+    ['Visitors', 'Top countries'],
+    ['Overview', 'Top sources'],
+  ]) {
+    link(name).click();
+    await until(() => expect(views()).toContain(card));
+    expect(query()).toEqual({ site: 'site-1', period: '30d', device: 'Mobile' });
+    expect(document.querySelector('.side-nav [aria-current="page"]')!.textContent!.trim()).toBe(name);
+    expect(document.title).toBe(`${name} · example.com · PagePatrol`);
+  }
+
+  expect(router.currentRoute.value.path).toBe('/dashboard');
+  expect(reports()).toHaveLength(1);
+});
+
+it('stays on the page of the report when a filter changes', async () => {
+  answers['/breakdown'] = () => breakdown('site-1', 1, { pages: [{ ...page, slug: 'about', path: '/about' }] });
+  await openApp('/dashboard/engagement?site=site-1');
+  await until(() => expect(button('Filter to /about')).toBeDefined());
+  button('Filter to /about').click();
+  await until(() => expect(query().page).toBe('about'));
+  expect(router.currentRoute.value.path).toBe('/dashboard/engagement');
+});
+
+it('leads from the short lists of the overview to a filter', async () => {
+  const channel = { visitors: 1, views: 1, timed_views: 0, avg_engaged_seconds: null, previous_views: 0 };
+  answers['/breakdown'] = () =>
+    breakdown('site-1', 1, {
+      channels: [
+        { ...channel, channel: 'internal' },
+        { ...channel, channel: 'search' },
+      ],
+    });
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(button('Search')).toBeDefined());
+  expect(document.querySelectorAll('.top-list li')).toHaveLength(1);
+  button('Search').click();
+  await until(() => expect(query().channel).toBe('search'));
 });
 
 it('hides the point of the chart when the mouse leaves after a click, and keeps the one that was tapped', async () => {
@@ -177,7 +222,7 @@ it('hides the point of the chart when the mouse leaves after a click, and keeps 
 });
 
 it('shows one tooltip for all cells of the heatmap', async () => {
-  await openApp('/dashboard?site=site-1');
+  await openApp('/dashboard/visitors?site=site-1');
   await until(() => expect(document.querySelector('[data-heat-cell="0-9"]')).not.toBeNull());
   const tooltip = () => document.querySelector('.heatmap-tooltip')?.textContent?.trim();
   document.querySelector('[data-heat-cell="0-9"]')!.dispatchEvent(new PointerEvent('pointerenter'));
@@ -189,6 +234,8 @@ it('shows one tooltip for all cells of the heatmap', async () => {
 
 it('loads the calendar when it opens, with the dates of the report, and applies them', async () => {
   await openApp('/dashboard?site=site-1');
+  await until(() => expect(text()).toContain('Dec 24–25, 2026'));
+  document.querySelector<HTMLElement>('.period-button')!.click();
   await until(() => expect(button('Custom dates')).toBeDefined());
   button('Custom dates').click();
   await until(() => expect(button('Apply dates')).toBeDefined());

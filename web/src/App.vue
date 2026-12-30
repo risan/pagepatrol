@@ -3,14 +3,18 @@ import { TooltipProvider } from 'reka-ui';
 import { watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import Shell from './Shell.vue';
+import { viewOf } from './traffic/views';
 import { entryOfQuery, trafficQuery } from './workspace';
 
 const route = useRoute();
 
 watch(
-  () => (route.name === 'traffic' && entryOfQuery(trafficQuery(route.query))?.site?.domain) || route.meta.title,
-  (title) => {
-    document.title = [title, 'PagePatrol'].filter(Boolean).join(' · ');
+  () =>
+    route.name === 'traffic'
+      ? [viewOf(route.params).label, entryOfQuery(trafficQuery(route.query))?.site?.domain]
+      : [route.meta.title],
+  (titles) => {
+    document.title = [...titles, 'PagePatrol'].filter(Boolean).join(' · ');
   },
 );
 </script>
