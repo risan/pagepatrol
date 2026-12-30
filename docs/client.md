@@ -6,7 +6,7 @@ into your app.
 ## Add it to your app
 
 **1. Copy the client into your app.** It is not on npm. Run this in the folder of PagePatrol, and commit the new files
-with your app. Run it again to update: **Sites** marks the apps whose last error came from an old client.
+with your app. Run it again to update: **Sites** marks the apps that sent reports only from an old client.
 
 ```sh
 cd client && npm ci
