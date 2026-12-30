@@ -76,6 +76,8 @@ impl TestApp {
         .unwrap();
 
         config.data_dir = dir.path().to_path_buf();
+        // No test leaves this machine.
+        config.online_addresses = Vec::new();
         change(&mut config);
 
         let clock = Arc::new(AtomicI64::new(START));

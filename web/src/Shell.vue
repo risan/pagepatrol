@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
-import { AlarmClockIcon, BugIcon, ChartSplineIcon, LogOutIcon, PanelsTopLeftIcon, RefreshCwIcon } from '@lucide/vue';
+import {
+  ActivityIcon,
+  AlarmClockIcon,
+  BugIcon,
+  ChartSplineIcon,
+  LogOutIcon,
+  PanelsTopLeftIcon,
+  RefreshCwIcon,
+} from '@lucide/vue';
 import { api, errorText } from './api';
 import { siteQuery } from './dashboard-data';
 import SiteSelect from './SiteSelect.vue';
@@ -17,8 +25,9 @@ const logoutError = ref('');
 const content = ref<HTMLElement>();
 
 const errorsLink = { name: 'errors', label: 'Errors', icon: BugIcon, pages: ['errors', 'issue'] };
-/** These two are about all sites and apps, whatever the picker says. */
+/** These are about all sites and apps, whatever the picker says. */
 const generalLinks = [
+  { name: 'uptime', label: 'Uptime', icon: ActivityIcon, pages: ['uptime'] },
   { name: 'jobs', label: 'Jobs', icon: AlarmClockIcon, pages: ['jobs'] },
   { name: 'sites', label: 'Sites', icon: PanelsTopLeftIcon, pages: ['sites', 'assistants'] },
 ];

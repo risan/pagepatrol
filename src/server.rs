@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::app::Shared;
 use crate::db::{set_state, state};
 use crate::http::cut_body;
-use crate::{assets, auth, backup, errors, http, mcp, traffic};
+use crate::{assets, auth, backup, errors, http, mcp, traffic, uptime};
 
 /// Hard caps on what is read into memory. The rest of a larger body is not read. Every handler has a lower limit of its
 /// own, so it refuses the first part of such a body too, in the form that its clients expect.
@@ -28,6 +28,7 @@ fn owner_api() -> Router<Shared> {
     Router::new()
         .route("/me", get(auth::me))
         .merge(traffic::admin_routes())
+        .merge(uptime::admin_routes())
         .nest("/errors", errors::admin_routes())
         // A route and not a fallback: the page's own `/dashboard/{*path}` would win from a fallback.
         .route("/{*path}", any(|| async { http::error(StatusCode::NOT_FOUND, "Not found") }))
@@ -130,10 +131,12 @@ pub async fn run_due(app: &Shared, last_hour: &mut i64) {
         return;
     }
 
+    let uptime_is_done = uptime::daily(app);
     let salts_are_gone = traffic::daily(app);
 
     if backup::daily(app).await
         && salts_are_gone
+        && uptime_is_done
         && let Err(error) = app.db.write(|tx| set_state(tx, DONE, &day))
     {
         eprintln!("daily work: {error}");

@@ -5,7 +5,7 @@ import { router } from './router';
 import { closeApp, openApp } from './testing/app';
 import { breakdown, issue, issueList, project, site } from './testing/data';
 import { button, fakeApi, link, text, until, type Answer, type Call } from './testing/dom';
-import { entries } from './workspace';
+import { entries, reloadWorkspace } from './workspace';
 
 const shop = site('site-1', 'example.com');
 
@@ -159,6 +159,80 @@ it('lets nobody stop watching a job before the server confirmed the list', async
   button('Stop watching', dialog()!).click();
   await until(() => expect(dialog()).toBeNull());
   expect(button('Stop watching backup')).toBeUndefined();
+});
+
+it('shows which website is down and why, and one that never answered without an alarm', async () => {
+  const checked = {
+    id: 'site-1',
+    name: 'Shop',
+    domain: 'example.com',
+    address: 'https://example.com/',
+    status: 'down',
+    checked_at: Date.now(),
+    down_since: Date.now() - 6 * 60_000,
+    reason: 'Answered with error 503',
+    ms: 80,
+    ms_7d: 90,
+    uptime_7d: 0.9995,
+    uptime_30d: 1,
+    uptime_90d: 1,
+    uptime_12mo: 0.5,
+    days: [{ day: 20_800, up: 1434, down: 6, up_ms: 1434 * 90 }],
+    weeks: [],
+  };
+  const waiting = {
+    ...checked,
+    id: 'site-2',
+    name: 'New',
+    status: 'waiting',
+    down_since: null,
+    reason: null,
+    days: [],
+  };
+  const all = answers['/sites'];
+  answers['/uptime'] = () => ({ today: 20_800, sites: [checked, waiting], outages: [] });
+  answers['/sites'] = () => ({ sites: [] });
+  await openApp('/dashboard/uptime');
+  await until(() => expect(text()).toContain('1 website is down now.'));
+  expect(text()).toContain('for 6m. Answered with error 503');
+  expect(text()).toContain('99.95%');
+  expect(text()).toContain('No answer yet');
+  expect(document.querySelector('svg.strip')!.getAttribute('aria-label')).toBe('Last 90 days: 1 day with downtime');
+
+  // It was added in another tab, so this page does not know its settings yet.
+  button('Settings for Shop').click();
+  await until(() => expect(text()).toContain('The settings could not be opened.'));
+  answers['/sites'] = all;
+  button('Settings for Shop').click();
+  await until(() => expect(dialog()?.textContent).toContain('Check that this site is up'));
+
+  // It is removed there, so its row goes away too.
+  answers['/sites'] = () => ({ sites: [] });
+  answers['/uptime'] = () => ({ today: 20_800, sites: [waiting], outages: [] });
+  await reloadWorkspace();
+  await until(() => expect(text()).not.toContain('is down now'));
+  expect(dialog()).toBeNull();
+});
+
+it('checks only the websites that the owner chose', async () => {
+  const other = { id: 'site-1', name: 'Shop', domain: 'example.com', status: 'off', days: [], weeks: [] };
+  answers['/uptime'] = () => ({ today: 20_800, sites: [other], outages: [] });
+  await openApp('/dashboard/uptime');
+  await until(() => expect(text()).toContain('No website is checked now.'));
+  expect(document.querySelector('svg.strip')).toBeNull();
+
+  answers['/uptime'] = () => ({
+    today: 20_800,
+    sites: [{ ...other, status: 'waiting', uptime_90d: 0.9, uptime_12mo: 0.8 }],
+    outages: [],
+  });
+  button('Shop').click();
+  await until(() => expect(text()).toContain('No answer yet'));
+  expect(calls.find(({ method }) => method === 'PATCH')!.body).toEqual({ id: 'site-1', uptime: true });
+  expect(text()).toContain('90.00%');
+  button('12 months').click();
+  await until(() => expect(text()).toContain('80.00%'));
+  expect(document.querySelector('svg.strip')!.getAttribute('aria-label')).toContain('Last 12 months');
 });
 
 it('lets nobody change an issue before the server confirmed what is shown', async () => {

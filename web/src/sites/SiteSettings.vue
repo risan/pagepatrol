@@ -16,6 +16,8 @@ const emit = defineEmits<{ saved: [] }>();
 const editedName = ref<string>();
 const editedPopular = ref<boolean>();
 const editedPublicStats = ref<boolean>();
+const editedUptime = ref<boolean>();
+const editedUptimeAddress = ref<string>();
 const name = computed({
   get: () => editedName.value ?? props.site.name,
   set: (value) => {
@@ -32,6 +34,18 @@ const publicStats = computed({
   get: () => editedPublicStats.value ?? props.site.public_stats === 1,
   set: (value) => {
     editedPublicStats.value = value;
+  },
+});
+const uptime = computed({
+  get: () => editedUptime.value ?? props.site.uptime === 1,
+  set: (value) => {
+    editedUptime.value = value;
+  },
+});
+const uptimeAddress = computed({
+  get: () => editedUptimeAddress.value ?? props.site.uptime_address,
+  set: (value) => {
+    editedUptimeAddress.value = value;
   },
 });
 const removing = ref(false);
@@ -56,6 +70,8 @@ async function load(): Promise<void> {
   editedName.value = undefined;
   editedPopular.value = undefined;
   editedPublicStats.value = undefined;
+  editedUptime.value = undefined;
+  editedUptimeAddress.value = undefined;
   ready.value = true;
 }
 
@@ -104,7 +120,9 @@ async function send(method: 'PATCH' | 'DELETE', body: object): Promise<void> {
 }
 
 async function save() {
-  if ([editedName, editedPopular, editedPublicStats].every(({ value }) => value === undefined)) {
+  const edits = [editedName, editedPopular, editedPublicStats, editedUptime, editedUptimeAddress];
+
+  if (edits.every(({ value }) => value === undefined)) {
     emit('saved');
     return;
   }
@@ -113,6 +131,9 @@ async function save() {
     name: editedName.value,
     popular: editedPopular.value,
     public_stats: editedPublicStats.value,
+    uptime: editedUptime.value,
+    // Without the checks its field is hidden, so nobody could correct a wrong one. An empty one is right: it can take a secret away.
+    uptime_address: uptime.value || !editedUptimeAddress.value ? editedUptimeAddress.value : undefined,
   });
 }
 
@@ -128,6 +149,25 @@ async function remove() {
       <label
         >Name <input ref="nameInput" v-model.trim="name" type="text" maxlength="64" autocomplete="off" required
       /></label>
+      <label class="switch">
+        <input v-model="uptime" type="checkbox" />
+        <span>
+          Check that this site is up
+          <small>Once a minute. You get an email when it is down, and one when it is up again.</small>
+        </span>
+      </label>
+      <label v-if="uptime">
+        Address to check
+        <input
+          v-model.trim="uptimeAddress"
+          type="text"
+          maxlength="500"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="The home page, or a path such as /health"
+        />
+      </label>
       <label class="switch">
         <input v-model="publicStats" type="checkbox" />
         <span>

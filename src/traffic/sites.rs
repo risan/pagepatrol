@@ -12,7 +12,7 @@ use super::{Answer, Problem, read_object, text};
 use crate::app::{App, Shared};
 use crate::http::json;
 
-const COLUMNS: &str = "id, name, domain, created_at, popular, public_stats";
+const COLUMNS: &str = "id, name, domain, created_at, popular, public_stats, uptime, uptime_address";
 
 #[derive(Debug, Serialize)]
 pub struct Site {
@@ -24,6 +24,9 @@ pub struct Site {
     pub popular: i64,
     /// 1 when the public statistics page is on.
     pub public_stats: i64,
+    /// 1 when the website is checked each minute.
+    pub uptime: i64,
+    pub uptime_address: String,
 }
 
 impl Site {
@@ -35,6 +38,8 @@ impl Site {
             created_at: row.get(3)?,
             popular: row.get(4)?,
             public_stats: row.get(5)?,
+            uptime: row.get(6)?,
+            uptime_address: row.get(7)?,
         })
     }
 }
@@ -104,6 +109,9 @@ fn insert(tx: &Transaction, domain: &str, name: &str, now: i64) -> rusqlite::Res
     );
 
     if let Some(site) = tx.query_row(&restore, [domain, name], Site::read).optional()? {
+        // Version 1 of the database removed a site without this.
+        crate::uptime::start_over(tx, &site.id, now)?;
+
         return Ok(Some(site));
     }
 
@@ -175,18 +183,42 @@ pub async fn change(State(app): State<Shared>, request: Request<Body>) -> Answer
     };
     let popular = flag("popular", "Invalid public list setting")?;
     let public_stats = flag("public_stats", "Invalid public page setting")?;
+    let uptime = flag("uptime", "Invalid uptime setting")?;
+    let uptime_address = match body.get("uptime_address") {
+        None => None,
+        Some(value) => {
+            let address = value.as_str().and_then(|text| crate::uptime::clean_address(&site.domain, text));
 
-    if name.is_none() && popular.is_none() && public_stats.is_none() {
+            Some(address.ok_or_else(|| {
+                Problem::wrong("Enter a path such as /health, or a full address such as https://example.com/health")
+            })?)
+        }
+    };
+
+    let is_same = name.is_none() && popular.is_none() && public_stats.is_none();
+
+    if is_same && uptime.is_none() && uptime_address.is_none() {
         return Err(Problem::wrong("Nothing to change"));
     }
 
     // NULL leaves a value as it is, so an old dashboard tab cannot bring back a setting it did not change.
     let sql = format!(
         "UPDATE sites SET name = COALESCE(?2, name), popular = COALESCE(?3, popular),
-          public_stats = COALESCE(?4, public_stats)
+          public_stats = COALESCE(?4, public_stats), uptime = COALESCE(?5, uptime),
+          uptime_address = COALESCE(?6, uptime_address)
         WHERE id = ?1 AND removed_at IS NULL RETURNING {COLUMNS}"
     );
-    let site = app.db.write(|tx| tx.query_row(&sql, params![site.id, name, popular, public_stats], Site::read))?;
+    let now = app.now();
+    let site = app.db.write(|tx| {
+        let changed =
+            tx.query_row(&sql, params![site.id, name, popular, public_stats, uptime, uptime_address], Site::read)?;
+
+        if (changed.uptime, &changed.uptime_address) != (site.uptime, &site.uptime_address) {
+            crate::uptime::start_over(tx, &site.id, now)?;
+        }
+
+        Ok(changed)
+    })?;
 
     Ok(json(StatusCode::OK, &json!({ "site": site })))
 }
@@ -201,13 +233,14 @@ pub async fn remove(State(app): State<Shared>, request: Request<Body>) -> Answer
         return Err(Problem::wrong(format!("Type {} to remove this site", site.domain)));
     }
 
-    let now = sql_time(app.now());
+    let now = app.now();
 
     app.db.write(|tx| {
         tx.execute(
             "UPDATE sites SET removed_at = ?2, popular = 0, public_stats = 0 WHERE id = ?1 AND removed_at IS NULL",
-            [&site.id, &now],
-        )
+            [&site.id, &sql_time(now)],
+        )?;
+        crate::uptime::start_over(tx, &site.id, now)
     })?;
 
     Ok(json(StatusCode::OK, &json!({ "ok": true })))

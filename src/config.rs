@@ -9,6 +9,8 @@ pub const DEFAULT_DATA_DIR: &str = "/var/lib/pagepatrol";
 const DEFAULT_MAX_DB_MB: u64 = 1024;
 /// As in the old PagePulse: this website calls the older routes without its name.
 const DEFAULT_SITE: &str = "risanb.com";
+/// Of two companies, so that one of them can be down.
+const ONLINE_ADDRESSES: [&str; 2] = ["https://one.one.one.one/", "https://dns.google/"];
 
 #[derive(Clone)]
 pub struct Smtp {
@@ -36,6 +38,8 @@ pub struct Config {
     pub default_site: String,
     /// None: no emails.
     pub smtp: Option<Smtp>,
+    /// Asked when websites do not answer, to tell that from no internet here. Only tests change it.
+    pub online_addresses: Vec<String>,
 }
 
 impl Config {
@@ -72,6 +76,7 @@ impl Config {
             max_db_bytes: max_db_mb << 20,
             default_site: or(get("DEFAULT_SITE"), DEFAULT_SITE),
             smtp: smtp(&get)?,
+            online_addresses: ONLINE_ADDRESSES.map(String::from).to_vec(),
         })
     }
 }

@@ -28,6 +28,8 @@ const props = withDefaults(
     scope?: string;
     pageSize?: number;
     fixedPageSize?: boolean;
+    /** For rows that refresh by themselves: they must not take the reader back to the first page. */
+    keepPage?: boolean;
     rowFill?: (row: TData) => number;
     /** For a list that the server searches, sorts and cuts: `rows` is one page of it, and `change` asks for another. */
     remote?: GridRemote;
@@ -102,6 +104,7 @@ const table = useTable({
   manualFiltering: !!props.remote,
   manualSorting: !!props.remote,
   manualPagination: !!props.remote,
+  autoResetPageIndex: !props.keepPage,
   initialState: {
     globalFilter: props.initialSearch,
     sorting: props.initialSort,
@@ -138,7 +141,15 @@ const activeSortDesc = computed(() => activeSort.value?.desc ?? true);
 
 watch(
   () => props.rows,
-  () => table.firstPage(),
+  () => {
+    if (props.keepPage) {
+      const lastPage = Math.max(0, Math.ceil(filteredCount.value / currentPageSize.value) - 1);
+
+      table.setPageIndex(Math.min(pageIndex.value, lastPage));
+    } else {
+      table.firstPage();
+    }
+  },
 );
 
 let searchTimer: number | undefined;

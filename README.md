@@ -1,11 +1,12 @@
 # PagePatrol
 
-Web analytics and error tracking in one small program, for your own websites and apps, on your own server.
+Web analytics, uptime checks and error tracking in one small program, for your own websites and apps, on your own server.
 
 - **Traffic:** views, visitors, sources, countries, devices, reading time, likes and button clicks. No cookies.
 - **Errors:** errors of your apps, grouped into issues, with source maps, releases, alerts by email, and a watch on
   scheduled jobs.
-- **One dashboard** for both, on a computer and on a phone.
+- **Uptime:** a check once a minute of the websites that you choose, with an email when one is down.
+- **One dashboard** for all of it, on a computer and on a phone.
 - **AI assistants** such as Claude can read the numbers and the errors at `/mcp`.
 
 It is one binary of a few megabytes and one SQLite file. It needs no other program, and only a few megabytes of memory.
@@ -72,6 +73,7 @@ More in [Errors in apps](docs/client.md).
 - [Tracking](docs/tracking.md): the script, button clicks, missing pages, campaigns, and likes
 - [Errors in apps](docs/client.md): the error client and source maps
 - [Scheduled jobs](docs/jobs.md): an email when a job does not run
+- [Uptime](docs/uptime.md): an email when a website is down
 - [Dashboard](docs/dashboard.md): periods, filters, and issues
 - [AI assistants](docs/mcp.md): ask Claude or ChatGPT about your websites
 - [Metrics and privacy](docs/metrics.md): what each number means, and what is stored

@@ -110,7 +110,8 @@ async fn serve_until_stopped(config: Config, io: &mut Io) -> Result<Lease, Strin
     let router = crate::server::router(app.clone(), &work);
     let _ = writeln!(io.stderr, "pagepatrol listening on {}", app.config.listen);
 
-    work.tracker().spawn(crate::server::schedule(app, shutdown.clone()));
+    work.tracker().spawn(crate::server::schedule(app.clone(), shutdown.clone()));
+    work.tracker().spawn(crate::uptime::watch(app, shutdown.clone()));
     serve(work, listener, router, ServerOptions::default(), shutdown).await;
 
     Ok(lease)

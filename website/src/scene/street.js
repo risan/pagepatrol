@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { moving } from '../lib/motion';
+import { CHECKS, goOn, pauseOf } from '../lib/outage';
 import { makeBug, makeVisitor } from './actors.js';
 import { makeDust } from './dust.js';
 import { drop } from './kit.js';
@@ -29,6 +30,8 @@ const SWING = 0.4;
 const HIT = 0.38;
 /** Where Patch stands to repair a window, from the middle of the house, and how far Patch turns to it. */
 const WORK = { x: -0.84, z: 0.15, turn: 2.75 };
+/** Where Patch stands to knock on a door, and the place on the door, from the middle of the house. One knock is a check. */
+const KNOCK = { x: DOOR - 0.42, y: 0.78, every: 0.95 };
 /** An error stays at least this long, so that there is time to read it. */
 const READ = 3.6;
 /** And this long, in milliseconds, when nothing moves. */
@@ -43,10 +46,11 @@ const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 
 /**
  * The street: each house is a website. Visitors go in. A bug that breaks out of a window gets the hammer of Patch, and
- * so does the window, until it is whole again. Times are in seconds. `tell` hears what happens on a site: `came`,
- * `broke`, `caught` and `fixed`. The sites in `broken` are broken already.
+ * so does the window, until it is whole again. In a house that is down the lights are out, and Patch knocks on its door.
+ * Times are in seconds. `tell` hears what happens on a site: `came`, `broke`, `caught`, `fixed`, `dark`, `checked`,
+ * `down` and `up`. The sites in `broken` are that already, and `off` has the outages that began before.
  */
-export function startStreet({ canvas, labels }, sites, tell, broken) {
+export function startStreet({ canvas, labels }, sites, tell, broken, off) {
   const view = makeView(canvas);
   const { world, houses } = makeStage(sites);
   houses.forEach((house) => Object.assign(house, { state: 'fine', shake: 0, open: 0, door: house.x + DOOR }));
@@ -61,11 +65,14 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   let place;
   let clock = 0;
   let nextVisitor = 0.4;
-  let demo = 3.5;
+  // The stories that play once by themselves.
+  let demo = [[3.5, () => cutPower(houses[1])], [19, () => breakPage(houses[2])]];
   let crowd = [];
   // Visitors in a house, until nobody can see them.
   let guests = [];
   let bugs = [];
+  // The houses without light.
+  let cuts = [];
   let made = 0;
   const look = { x: 0, y: 0, toX: 0, toY: 0 };
 
@@ -87,7 +94,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   /** The picture moves aside when the broken house or Patch does not fit in it. */
   function middle() {
     const bug = bugs.includes(dog.bug) ? dog.bug : bugs[0];
-    const [left, right] = bug ? [bug.house.x - 1.7, bug.house.x + 1.5] : [dog.x - 0.7, dog.x + 0.7];
+    const cut = cuts.includes(dog.cut) ? dog.cut : cuts[0];
+    const house = (dog.mode === 'hurry' || dog.mode === 'knock' ? cut : (bug ?? cut))?.house;
+    const [left, right] = house ? [house.x - 1.7, house.x + 1.5] : [dog.x - 0.7, dog.x + 0.7];
     return clamp(place.home, right - place.half, left + place.half);
   }
 
@@ -194,7 +203,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       if (house.state !== 'fine') {
         one.mode = 'stuck';
         one.since = clock;
-        float('?', 'ask', one.x, 1.05, one.z);
+        float('?', 'alert', one.x, 1.05, one.z);
       } else if (!crowd.some((other) => other !== one && other.lane <= one.lane && Math.abs(other.x - one.x) < GAP - 0.001)) {
         one.mode = 'enter';
         // When the house leans, its visitor leans with it.
@@ -326,6 +335,49 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     tell.fixed(house.path);
   }
 
+  // ---- Houses that are down ----
+
+  function cutPower(house, done = 0) {
+    if (!house || house.state !== 'fine') {
+      return;
+    }
+
+    house.state = 'dark';
+    house.power(false);
+    if (!done) {
+      tell.dark(house.path);
+    }
+
+    const cut = { house, site: house.path, done };
+    cuts.push(cut);
+    goOnAlone(cut);
+  }
+
+  /** While the scene runs, the knocks of Patch do this. */
+  function goOnAlone(cut) {
+    setTimeout(() => {
+      if (cuts.includes(cut)) {
+        if (!update()) {
+          next(cut);
+          still();
+        }
+
+        goOnAlone(cut);
+      }
+    }, pauseOf(cut));
+  }
+
+  function next(cut) {
+    const { house } = cut;
+    goOn(cut, tell);
+    if (cut.done > CHECKS + 1) {
+      house.state = 'fine';
+      house.power(true);
+      cuts = cuts.filter((one) => one !== cut);
+      float('Up again!', 'came', house.door, 1.75, HOUSE.front + 0.2);
+    }
+  }
+
   // ---- Patch ----
 
   function go(mode) {
@@ -375,6 +427,10 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
         if (next.mode === 'run') {
           float('Woof!', 'woof', dog.x, 1.75, dog.z);
         }
+      } else if (cuts.length) {
+        dog.cut = cuts[0];
+        go('hurry');
+        float('Woof!', 'woof', dog.x, 1.75, dog.z);
       }
     }
 
@@ -443,6 +499,46 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
         dog.happy = 1;
         go('proud');
       }
+    } else if (dog.mode === 'hurry') {
+      const x = dog.cut.house.x + KNOCK.x;
+      const ready = dog.z === LANE && Math.abs(x - dog.x) < 0.001;
+      dog.cross = ready;
+      if (ready && !isFree(x)) {
+        dog.goal = WORK.turn;
+      } else if (runTo(x, WORK.z, 3, dt)) {
+        go('knock');
+        // Some of the checks can be done already.
+        dog.past = Math.min(dog.cut.done, CHECKS) * KNOCK.every;
+        dog.at -= dog.past;
+      }
+    } else if (dog.mode === 'knock') {
+      const { house } = dog.cut;
+      const last = (CHECKS - 1) * KNOCK.every + HIT;
+      if (age < last + 0.45) {
+        const blow = Math.min(CHECKS - 1, Math.floor(age / KNOCK.every));
+        dog.goal = WORK.turn;
+        dog.pose = swing(patch, hammer, (age - blow * KNOCK.every) / HIT, spot.set(house.door, KNOCK.y, HOUSE.front + 0.07));
+      }
+
+      for (let at = dog.cut.done; at < CHECKS; at++) {
+        const moment = at * KNOCK.every + HIT;
+        if (before < moment && age >= moment) {
+          float('Knock!', 'woof', house.door + 0.1, 1.3 + at * 0.12, HOUSE.front + 0.2);
+          next(dog.cut);
+        }
+      }
+
+      if (dog.cut.done === CHECKS && age >= last + 0.6) {
+        labels.querySelectorAll('.woof').forEach((label) => label.remove());
+        float('Email sent', 'alert', dog.x, 1.75, dog.z);
+        next(dog.cut);
+      }
+
+      if (age > last + READ) {
+        next(dog.cut);
+        dog.happy = 1;
+        go('proud');
+      }
     } else if (dog.mode === 'proud') {
       // Patch looks at you.
       dog.goal = 0.2;
@@ -473,10 +569,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       nextVisitor = between(1.1, 2.1);
     }
 
-    // The story plays once by itself. After that, a visitor of the page decides.
-    if (demo !== null && clock > demo) {
-      demo = null;
-      breakPage(houses[2]);
+    // After these stories, a visitor of the page decides.
+    if (demo.length && clock > demo[0][0]) {
+      demo.shift()[1]();
     }
 
     guests = guests.filter((one) => moveVisitor(one, dt));
@@ -492,7 +587,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
     for (const house of houses) {
       house.shake = Math.max(0, house.shake - dt * 1.4);
-      const lean = house.state === 'fine' ? 0 : 0.045;
+      const lean = house.state === 'broken' ? 0.045 : 0;
       house.body.rotation.z = ease(house.body.rotation.z, lean, 8, dt) + Math.sin(clock * 38) * 0.012 * house.shake;
       if (house.plaster.visible) {
         const age = clock - house.fixed;
@@ -529,7 +624,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
     houses.forEach((house) => {
       house.shake = 0;
-      house.body.rotation.z = house.state === 'fine' ? 0 : 0.045;
+      house.body.rotation.z = house.state === 'broken' ? 0.045 : 0;
     });
     dust.clear();
     labels.replaceChildren();
@@ -537,6 +632,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
       // Patch waits beside the house that broke last.
       dog.bug = bugs.at(-1);
       dog.x = dog.bug.house.x - 1;
+    } else if (cuts.length) {
+      dog.cut = cuts.at(-1);
+      dog.x = dog.cut.house.x + KNOCK.x;
     }
 
     place.center = middle();
@@ -546,15 +644,15 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     draw();
   }
 
-  /** The scene stops, so Patch ends the work at once. */
+  /** The scene stops, so Patch ends the repairs at once. A website that is down goes on without Patch. */
   function rest() {
     bugs.forEach(repair);
     still();
   }
 
-  /** The visitor asked for something, so the story does not play by itself any more. */
+  /** The visitor asked for something, so no story plays by itself any more. */
   function play() {
-    demo = null;
+    demo = [];
     if (!update()) {
       still();
     }
@@ -562,6 +660,11 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
 
   function breakSite(path) {
     breakPage(houses.find((house) => house.path === path));
+    play();
+  }
+
+  function turnOff(path) {
+    cutPower(houses.find((house) => house.path === path));
     play();
   }
 
@@ -603,6 +706,7 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
   });
   tick(0.016);
   broken.forEach((path) => breakPage(houses.find((house) => house.path === path)));
+  off.forEach(({ site, done }) => cutPower(houses.find((house) => house.path === site), done));
   still();
   const update = makeLoop({ element: canvas, view, measure, tick, draw, rest });
   new ResizeObserver(() => {
@@ -616,5 +720,5 @@ export function startStreet({ canvas, labels }, sites, tell, broken) {
     }
   }).observe(canvas);
 
-  return { breakSite };
+  return { breakSite, turnOff };
 }

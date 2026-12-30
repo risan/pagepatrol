@@ -1,10 +1,10 @@
 ---
 /**
  * The first screen is a page in a window that Patch watches. Pointers come in and are counted. A bug can break the
- * window, and Patch repairs it.
+ * window, and Patch repairs it. Between the two lists, websites answer their checks.
  */
-import { ArrowRightIcon, BugIcon, CheckIcon, ChevronDownIcon, GlobeIcon, HouseIcon, MousePointer2Icon, PauseIcon, PlayIcon, RotateCwIcon, TriangleAlertIcon, UsersIcon } from '@lucide/astro';
-import { origins, periods, places, visitedPages } from '../lib/demo';
+import { ActivityIcon, ArrowRightIcon, BugIcon, CheckIcon, ChevronDownIcon, GlobeIcon, HouseIcon, MousePointer2Icon, PauseIcon, PlayIcon, RotateCwIcon, TriangleAlertIcon, UsersIcon } from '@lucide/astro';
+import { origins, periods, places, visitedPages, websites } from '../lib/demo';
 import WindowBar from './WindowBar.astro';
 
 const today = periods[0].days.at(-1);
@@ -31,11 +31,11 @@ const flag = (code: string) => `/flags/${code}.svg`;
     </div>
     <div class="browser-page">
       <h1>
-        Know who visits, and what{' '}
+        Know who visits, what is down, <br />and what{' '}
         <span class="unseen">breaks</span><span class="breaks" data-word aria-hidden="true">{[...'breaks'].map((letter) => <i>{letter}</i>)}</span>
       </h1>
       <p class="lead">
-        PagePatrol is analytics and error tracking for your own websites. It is one small program on your own server.
+        PagePatrol is analytics, uptime checks, and error tracking. It is one small program on your own server.
       </p>
       <p class="actions">
         <a class="button" href="#setup">Set it up</a>
@@ -53,6 +53,19 @@ const flag = (code: string) => `/flags/${code}.svg`;
           {
             [6, 4, 0].map((at) => (
               <li><b><img src={flag(places[at][1])} alt="" width="20" height="20" /> {places[at][0]}</b> <span>{origins[at]}</span> <code>{visitedPages[at]}</code></li>
+            ))
+          }
+        </ul>
+      </section>
+      <section class="log up">
+        <div class="log-head">
+          <span class="tile"><ActivityIcon size={20} color="#14704c" aria-hidden="true" /></span>
+          <h2>What is up</h2> <p>checked every minute</p>
+        </div>
+        <ul data-checks>
+          {
+            websites.slice(0, 3).map(({ domain, answer }) => (
+              <li><b>{domain}</b> <span class="beats" aria-hidden="true">{Array.from({ length: 12 }, () => <i></i>)}</span> <code data-ms={answer}>{answer} ms</code></li>
             ))
           }
         </ul>
@@ -76,7 +89,7 @@ const flag = (code: string) => `/flags/${code}.svg`;
     <div class="status-bar">
       <p class="page-fine" aria-hidden="true"><CheckIcon size={14} stroke-width={3} /> Done</p>
       <p class="page-error" aria-hidden="true"><TriangleAlertIcon size={16} fill="#ffd65c" /> Error on page</p>
-      <p>These visitors are made up. You are the real one.</p>
+      <p>These visitors and websites are made up. You are the real one.</p>
       <button type="button" id="motion" hidden><PauseIcon class="pause" size={14} aria-hidden="true" /><PlayIcon class="play" size={14} aria-hidden="true" /> <span>Pause motion</span></button>
     </div>
   </div>
@@ -274,6 +287,24 @@ const flag = (code: string) => `/flags/${code}.svg`;
       wait();
     }, 900 + Math.random() ** 2 * 4600);
   })();
+
+  // One check after the other, faster than in the real one.
+  const checks = [...$('checks').children];
+  let turn = 0;
+  setInterval(() => {
+    if (!shown || !moving() || document.hidden) {
+      return;
+    }
+
+    const row = checks[turn++ % checks.length];
+    const beats = row.querySelector('.beats')!;
+    const beat = beats.firstElementChild!;
+    const answer = row.querySelector<HTMLElement>('[data-ms]')!;
+    beat.className = '';
+    beats.append(beat);
+    beat.className = 'new-beat';
+    answer.textContent = `${Number(answer.dataset.ms) + Math.round((Math.random() - 0.5) * 24)} ms`;
+  }, 1300);
 
   const motion = document.querySelector<HTMLButtonElement>('#motion')!;
   motion.hidden = false;

@@ -89,7 +89,7 @@ function paper() {
   return wallpaper;
 }
 
-/** The room behind the door. Only its inner sides are drawn, in the light of a lamp. */
+/** The room behind the door. Only its inner sides are drawn, in the light of a lamp. Returns what turns the lamp on or off. */
 function makeRoom(body) {
   const wide = 1.45;
   const high = 1.4;
@@ -100,6 +100,8 @@ function makeRoom(body) {
   const room = new T.Mesh(new T.BoxGeometry(wide, high, deep), [...sides, back]);
   room.position.set(HOUSE.width / 2 - 0.06 - wide / 2, ROOM.floor + 0.002 + high / 2, HOUSE.front - ROOM.wall - deep / 2);
   body.add(room);
+  const lights = [...sides, back].map((material) => ({ material, color: material.color.clone() }));
+  return (on) => lights.forEach(({ material, color }) => material.color.copy(color).multiplyScalar(on ? 1 : 0.13));
 }
 
 /** The door itself. It turns on its right side, a little inside the wall, so that the open door is out of the way. */
@@ -229,11 +231,13 @@ function makeHouse(path) {
   parts.done(body);
 
   panel(body, 1.34, 0.23, address(path), { bright: true, x: -0.4, y: high + 0.2, z: front + 0.202 });
-  makeRoom(body);
+  const lightRoom = makeRoom(body);
   const leaf = makeLeaf(body, glow);
   // The light of the windows falls on the pavement.
-  shine(root, DOOR, 0.012, front + 0.75, 1.1, 1.3, '#ffb84d', 0.32, -PI / 2);
-  shine(root, -0.42, 0.012, front + 0.62, 1.7, 1, '#ffb84d', 0.2, -PI / 2);
+  const light = [
+    shine(root, DOOR, 0.012, front + 0.75, 1.1, 1.3, '#ffb84d', 0.32, -PI / 2),
+    shine(root, -0.42, 0.012, front + 0.62, 1.7, 1, '#ffb84d', 0.2, -PI / 2),
+  ];
 
   // Plants beside the door.
   const plants = sculpt().feel(0, 0.25).box(1.12, 0.17, 0.26, 0.03, '#a9694b', -0.44, 0.09, front + 0.2).box(1.18, 0.05, 0.31, 0.02, '#c27f5d', -0.44, 0.18, front + 0.2).feel(0, 0.5);
@@ -274,6 +278,12 @@ function makeHouse(path) {
     /** Opens the door to the inside, from 0 to 1. */
     turnDoor(open) {
       leaf.rotation.y = (-PI / 2) * open * open * (3 - 2 * open);
+    },
+    /** All light in the house, on or off. */
+    power(on) {
+      glow.color.set(on ? '#fff' : '#2b3560');
+      lightRoom(on);
+      light.forEach((mesh) => (mesh.visible = on));
     },
     /** Breaks the window, or makes it whole again. */
     smash(broken) {

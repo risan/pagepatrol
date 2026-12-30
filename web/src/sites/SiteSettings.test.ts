@@ -53,6 +53,47 @@ it('sends only what the owner changed, and nothing without a change', async () =
   expect(changes()).toEqual([['PATCH', { id: 'site-1', name: 'Store' }]]);
 });
 
+it('sends the uptime settings, also an address that is empty again', async () => {
+  answerChange(() => ({ ok: true }));
+  const address = () => document.querySelector<HTMLInputElement>('input[placeholder*="/health"]')!;
+  const toggle = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(address()).toBeNull();
+  toggle().click();
+  await until(() => expect(address()).not.toBeNull());
+  type(address(), '/health');
+  type(address(), '');
+  button('Save').click();
+  await until(() => expect(saved).toHaveBeenCalledTimes(1));
+  // The answers of this test still have the checks off.
+  await until(() => expect(address()).toBeNull());
+  toggle().click();
+  await until(() => expect(address()).not.toBeNull());
+  type(address(), 'not an address');
+  toggle().click();
+  await until(() => expect(address()).toBeNull());
+  button('Save').click();
+  await until(() => expect(saved).toHaveBeenCalledTimes(2));
+  expect(changes()).toEqual([
+    ['PATCH', { id: 'site-1', uptime: true, uptime_address: '' }],
+    ['PATCH', { id: 'site-1', uptime: false }],
+  ]);
+});
+
+it('empties the address to check when the checks are switched off with it', async () => {
+  answerChange(() => ({ ok: true }));
+  const address = () => document.querySelector<HTMLInputElement>('input[placeholder*="/health"]')!;
+  const toggle = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  toggle().click();
+  await until(() => expect(address()).not.toBeNull());
+  type(address(), '/health?key=secret');
+  type(address(), '');
+  toggle().click();
+  await until(() => expect(address()).toBeNull());
+  button('Save').click();
+  await until(() => expect(saved).toHaveBeenCalledTimes(1));
+  expect(changes()).toEqual([['PATCH', { id: 'site-1', uptime: false, uptime_address: '' }]]);
+});
+
 it('shows what the server has after a failed change', async () => {
   answerChange(() => Response.json({ error: 'Try later' }, { status: 500 }));
   type(nameInput(), 'Store');

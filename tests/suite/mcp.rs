@@ -73,7 +73,7 @@ async fn reading_tools_are_marked_as_such() {
 
     writing.sort();
     assert_eq!(writing, ["add_site", "create_project", "ignore_issue", "link_fix", "resolve_issue"]);
-    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 19);
+    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 20);
 }
 
 #[tokio::test]
@@ -148,4 +148,39 @@ async fn a_section_that_is_asked_for_twice_is_there() {
 
     assert!(!is_error);
     assert_eq!(report["pages"], json!([]));
+}
+
+#[tokio::test]
+async fn get_uptime_tells_when_a_website_went_down() {
+    let test = connected().await;
+
+    test.app
+        .db
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO sites (id, name, domain, created_at, uptime, uptime_address)
+                   VALUES ('a.com', 'A', 'a.com', '', 1, '/up?key=secret');
+                 INSERT INTO monitors (site, checked_at, good_at, ms, failures, reason)
+                   VALUES ('a.com', 1781092800000, 1781092000000, 80, 3, 'Answered with error 503');
+                 INSERT INTO outages (site, started_at, reason) VALUES ('a.com', 1781092680000, 'Answered with error 503');",
+            )
+        })
+        .unwrap();
+
+    let (text, is_error) = tool(&test, "get_uptime", json!({})).await;
+    let answer: Value = serde_json::from_str(&text).unwrap();
+
+    assert!(!is_error && !text.contains("secret"), "{text}");
+    assert_eq!(answer["sites"][0]["status"], "down");
+    assert_eq!(answer["sites"][0]["down_since"], "2026-06-10T11:58:00Z");
+    assert_eq!(answer["outages"][0]["ended_at"], Value::Null);
+    assert!(!tool(&test, "list_sites", json!({})).await.0.contains("secret"));
+
+    // A website that comes back has its old settings.
+    test.app.db.write(|tx| tx.execute("UPDATE sites SET removed_at = '2026-01-01 00:00:00'", [])).unwrap();
+
+    let (text, is_error) = tool(&test, "add_site", json!({ "domain": "a.com" })).await;
+
+    assert!(!is_error && text.contains("a.com") && !text.contains("secret"), "{text}");
+    assert_eq!(test.sql("SELECT COUNT(*) FROM sites WHERE uptime_address LIKE '%secret%' AND removed_at IS NULL"), 1);
 }

@@ -1119,15 +1119,18 @@ dependencies = [
  "mimalloc",
  "rmcp",
  "rusqlite",
+ "rustls",
  "schemars",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "tower",
  "url",
+ "webpki-roots",
 ]
 
 [[package]]

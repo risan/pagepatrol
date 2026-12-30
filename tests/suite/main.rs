@@ -13,3 +13,4 @@ mod traffic_collect;
 mod traffic_emails;
 mod traffic_reports;
 mod traffic_seed;
+mod uptime;

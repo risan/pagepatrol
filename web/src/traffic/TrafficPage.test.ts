@@ -228,7 +228,9 @@ it('has the same pages in the tabs of a phone, and the sections in its bar', asy
   expect(places('.view-tabs')).toEqual(
     ['', '/pages', '/engagement', '/sources', '/visitors'].map((view) => '/dashboard' + view),
   );
-  expect(places('.phone-nav')).toEqual(['', '/errors', '/jobs', '/sites'].map((view) => '/dashboard' + view));
+  expect(places('.phone-nav')).toEqual(
+    ['', '/errors', '/uptime', '/jobs', '/sites'].map((view) => '/dashboard' + view),
+  );
   expect([current('.side-nav'), current('.view-tabs'), current('.phone-nav')]).toEqual([
     'Sources',
     'Sources',

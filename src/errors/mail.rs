@@ -1,6 +1,8 @@
-//! The texts of the emails about errors. Anyone with a public key chooses the captured text in them, and mail clients turn
-//! even bare domains and addresses into links. In the text part brackets prevent that, in the HTML part an invisible
-//! space does.
+//! The texts of the emails about errors, late jobs and websites that are down. Anyone with a public key chooses the
+//! captured text in them, and mail clients turn even bare domains and addresses into links. In the text part brackets
+//! prevent that, in the HTML part an invisible space does.
+
+use std::collections::HashSet;
 
 use jiff::Timestamp;
 
@@ -442,6 +444,71 @@ pub fn compose_jobs(config: &Config, jobs: &[LateJob]) -> Email {
         html: html_page(
             &format!("{}: {}", safe(&jobs[0].name, 100), facts(&jobs[0])),
             &format!("<strong>{count} did not run</strong>, or did not end well, in {}", safe(&place, 100)),
+            &rows.join("\n"),
+        ),
+    }
+}
+
+pub struct Outage {
+    pub id: i64,
+    pub domain: String,
+    pub started_at: i64,
+    pub ended_at: Option<i64>,
+    pub reason: String,
+}
+
+/// Such as "2 hours 5 minutes": the largest unit and the next one.
+fn duration(ms: i64) -> String {
+    let minutes = (ms / 60_000).max(1);
+    let units = [(minutes / 1440, "day"), (minutes / 60 % 24, "hour"), (minutes % 60, "minute")];
+    let first = units.iter().position(|(count, _)| *count > 0).unwrap_or(2);
+    let parts = units.iter().skip(first).take(2).filter(|(count, _)| *count > 0);
+
+    parts.map(|(count, unit)| quantity(*count, unit)).collect::<Vec<_>>().join(" ")
+}
+
+/// The email about websites that are down, or about those that are up again. There is at least one, and all are of one
+/// kind.
+pub fn compose_outages(config: &Config, outages: &[Outage]) -> Email {
+    let first = &outages[0];
+    // One website can have several short outages in one email.
+    let websites: HashSet<&str> = outages.iter().map(|outage| outage.domain.as_str()).collect();
+    let (place, verb) = match websites.len() {
+        1 => (one_line(&first.domain), "is"),
+        number => (quantity(number as i64, "website"), "are"),
+    };
+    let what = match first.ended_at {
+        Some(_) => format!("{verb} up again"),
+        None => format!("{verb} down"),
+    };
+    let url = page_url(config, "uptime");
+    let facts = |outage: &Outage| match outage.ended_at {
+        Some(ended_at) => format!(
+            "Was down for {}, from {} to {}",
+            duration(ended_at - outage.started_at),
+            time(config, outage.started_at),
+            time(config, ended_at)
+        ),
+        None => format!("Down since {}", time(config, outage.started_at)),
+    };
+    let mut text = Vec::new();
+    let mut rows = Vec::new();
+
+    for outage in outages {
+        let link = url.as_ref().map_or(String::new(), |url| format!("\n  {url}"));
+        let html =
+            [Some(facts(outage)), Some(outage.reason.clone()), url.as_ref().map(|url| html_link(url, "Open uptime"))];
+
+        text.push(format!("{}\n  {} | {}{link}", plain(&outage.domain, 253), facts(outage), outage.reason));
+        rows.push(html_row(&safe(&outage.domain, 253), &joined(html, " &middot; ")));
+    }
+
+    Email {
+        subject: format!("{place} {what}"),
+        text: format!("{}\n", text.join("\n\n")),
+        html: html_page(
+            &format!("{}. {}", facts(first), first.reason),
+            &format!("<strong>{} {what}</strong>", safe(&place, 253)),
             &rows.join("\n"),
         ),
     }

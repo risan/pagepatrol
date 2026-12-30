@@ -15,9 +15,9 @@ import Street from '../components/Street.astro';
 import Visit from '../components/Visit.astro';
 import Page from '../layouts/Page.astro';
 
-const title = 'PagePatrol: analytics and error tracking for your own websites';
+const title = 'PagePatrol: analytics, uptime, and error tracking for your websites';
 const description =
-  'See who visits your websites and what breaks in them. Web analytics and error tracking in one small program on your own server. Open source, no cookies.';
+  'See who visits your websites, when one is down, and what breaks. Analytics, uptime checks, and error tracking in one small program on your own server.';
 
 // The same visitor on three days. The codes are made up.
 const codes = [
@@ -66,7 +66,7 @@ const data = {
   <section class="night" id="websites">
     <div class="wrap head">
       <h2>One patrol for all your websites</h2>
-      <p>Add as many websites as you like. Each one has its own report, and one report shows them all.</p>
+      <p>Each website has its own report, and one report shows them all. Patch also checks the ones that you choose, every minute. Turn one off, and see what happens.</p>
     </div>
     <Street />
   </section>
@@ -85,7 +85,7 @@ const data = {
     <div class="wrap ask">
       <div>
         <h2>Or ask your assistant</h2>
-        <p>Claude, ChatGPT, and other assistants can read your numbers and your errors. You approve each one with your password, on your own PagePatrol page.</p>
+        <p>Claude, ChatGPT, and other assistants can read your numbers, your uptime, and your errors. You approve each one with your password, on your own PagePatrol page.</p>
         <p class="more"><a href="/docs/mcp/">Connect an assistant <ArrowRightIcon size={16} aria-hidden="true" /></a></p>
       </div>
       <Assistant />
@@ -95,8 +95,8 @@ const data = {
   <section class="band cream" id="small">
     <div class="wrap">
       <div class="head">
-        <h2>Two tools on six floppy disks</h2>
-        <p>Analytics and error tracking are one program. You copy one file to your server, and it writes one database file.</p>
+        <h2>Three tools on six floppy disks</h2>
+        <p>Analytics, uptime checks, and error tracking are one program. You copy one file to your server, and it writes one database file.</p>
       </div>
       <Disks />
     </div>
@@ -183,7 +183,7 @@ const data = {
           <summary>What can’t PagePatrol do?</summary>
           <p>
             It does not recognize people who come back on another day. It has no funnels, no performance traces, and no
-            session replay. One person with one password uses the dashboard. The error client is for JavaScript; other
+            session replay. It checks your websites from one place, your own server. One person with one password uses the dashboard. The error client is for JavaScript; other
             programs can use <a href="/docs/api/#send-errors">the HTTP API</a>. If you need more, choose a larger product.
           </p>
         </details>
@@ -206,6 +206,13 @@ const data = {
           <p>
             The script is about 2 KB, and the browser loads it in the background. A normal visit sends two small requests:
             one at the start and one at the end.
+          </p>
+        </details>
+        <details>
+          <summary>Does it check all my websites?</summary>
+          <p>
+            Only the ones that you choose. A check is one normal request a minute. PagePatrol cannot write to you when its own
+            server is down, so let a free service from outside <a href="/docs/uptime/#who-watches-pagepatrol">watch that one</a>.
           </p>
         </details>
         <details>
