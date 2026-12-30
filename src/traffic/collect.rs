@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 
 use super::sites::{Site, find};
 use super::sources::{Channel, classify, tagged_channel};
-use super::time::{day, iso, sql_time};
+use super::time::{MINUTE, day, iso, sql_time};
 use super::{Answer, Problem, agent, read_object, text};
 use crate::app::{App, Shared};
 use crate::assets;
@@ -424,7 +424,12 @@ fn view_id(ingest: &Ingest) -> Result<i64, Problem> {
 
 async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer {
     let ingest = Ingest::read(&app, request, "views", VIEWS_PER_MINUTE, false).await?;
-    let id = view_id(&ingest)?;
+    // Who leaves before the answer to the view has no id yet, and names the path of a view that just came.
+    let path = ingest.text("path").and_then(text::path);
+    let id = match view_id(&ingest) {
+        Err(problem) if path.is_none() => return Err(problem),
+        id => id.ok(),
+    };
     // NaN becomes 0.
     let engaged_ms = text::round(ingest.number("engaged_ms").clamp(0.0, MAX_ENGAGED_MS));
     let scroll_depth = match ingest.body.get("scroll_depth") {
@@ -452,8 +457,22 @@ async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer
               lcp_ms = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?6, lcp_ms), COALESCE(lcp_ms, ?6)),
               inp_ms = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?7, inp_ms), COALESCE(inp_ms, ?7)),
               cls = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?8, cls), COALESCE(cls, ?8))
-            WHERE id = ?3 AND site = ?4 AND visitor_hash = ?5 AND type = 'view'",
-            params![engaged_ms, scroll_depth, id, ingest.site.id, ingest.visitor(tx, now)?, lcp, inp, cls],
+            WHERE id = COALESCE(?3, (
+                SELECT MAX(id) FROM events
+                WHERE visitor_hash = ?5 AND site = ?4 AND type = 'view' AND path = ?9 AND created_at >= ?10
+              )) AND site = ?4 AND visitor_hash = ?5 AND type = 'view'",
+            params![
+                engaged_ms,
+                scroll_depth,
+                id,
+                ingest.site.id,
+                ingest.visitor(tx, now)?,
+                lcp,
+                inp,
+                cls,
+                path,
+                sql_time(now - MINUTE),
+            ],
         )
     })?;
 

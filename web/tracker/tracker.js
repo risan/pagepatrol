@@ -146,12 +146,18 @@
     };
 
     var report = function (view) {
-      if (view.id && view.pending) {
+      // A reader can leave before the server told the id of the view, above all on a slow connection. Then the path has to
+      // do. An id of null means that the view is not counted, such as one of the owner.
+      if (view.pending && (view.id || (view.id === undefined && document.visibilityState === 'hidden'))) {
         view.pending.id = view.id;
+        view.pending.path = view.id ? undefined : view.path;
         if (send('/api/v1/engagement', view.pending)) {
           view.sentMs = view.pending.engaged_ms;
           view.sentScroll = view.pending.scroll_depth === undefined ? -1 : view.pending.scroll_depth;
-          view.pending = null;
+          // Without an id it goes again when the id comes, because the server may not have found the view.
+          if (view.id) {
+            view.pending = null;
+          }
         }
       }
     };
@@ -160,78 +166,32 @@
     // reads them, from the entries that it kept since the page began to load. Returns a function for the newest numbers.
     var measureSpeed = function () {
       var numbers = {};
-      var drains = [];
+      var observer = null;
       var began = 0;
       var hiddenAt = document.visibilityState === 'hidden' ? 0 : Infinity;
-      var watch = function (type, read) {
-        try {
-          if (PerformanceObserver.supportedEntryTypes.indexOf(type) < 0) {
-            return false;
-          }
+      var answers = {};
+      var jumps = null;
+      var sum = 0;
+      var first = 0;
+      var last = 0;
 
-          var observer = new PerformanceObserver(function (list) {
-            list.getEntries().forEach(read);
-          });
-          observer.observe({ type: type, buffered: true, durationThreshold: 40 });
-          drains.push(function (stop) {
-            // Without the speed, the reading time must still be sent.
-            try {
-              observer.takeRecords().forEach(read);
-              if (stop) {
-                observer.disconnect();
-              }
-            } catch {}
-          });
-          return true;
-        } catch {}
-      };
-
-      try {
-        // A page that was prepared before it was opened begins when it is opened.
-        began = performance.getEntriesByType('navigation')[0].activationStart || 0;
-        performance.getEntriesByType('visibility-state').forEach(function (entry) {
-          if (entry.name === 'hidden' && entry.startTime >= began) {
-            hiddenAt = Math.min(hiddenAt, entry.startTime);
-          }
-        });
-      } catch {}
-
-      watch('largest-contentful-paint', function (entry) {
+      var paint = function (entry) {
         // In a hidden tab the browser waits with painting, so a later time says nothing about the page.
         if (entry.startTime < hiddenAt) {
           numbers.lcp = Math.round(Math.max(0, entry.startTime - began));
         }
-      });
-
-      var slowest = [];
-      var answer = function (entry) {
-        if (!entry.interactionId) {
-          return;
-        }
-
-        var known = slowest.filter(function (other) {
-          return other.id === entry.interactionId;
-        })[0];
-        if (known) {
-          known.ms = Math.max(known.ms, entry.duration);
-        } else {
-          slowest.push({ id: entry.interactionId, ms: entry.duration });
-        }
-
-        slowest.sort(function (a, b) {
-          return b.ms - a.ms;
-        });
-        slowest.length = Math.min(slowest.length, 10);
       };
-      watch('event', answer);
-      // Also when it was too fast for the other list.
-      watch('first-input', answer);
+
+      // One click or key can have several entries.
+      var answer = function (entry) {
+        var id = entry.interactionId;
+        if (id) {
+          answers[id] = Math.max(answers[id] || 0, entry.duration);
+        }
+      };
 
       // Jumps within a second of each other count together, for at most 5 seconds. The worst such group counts.
-      var sum = 0;
-      var first = 0;
-      var last = 0;
-      var jumps = watch('layout-shift', function (entry) {
+      var jump = function (entry) {
         // The page may move when the reader does something.
         if (entry.hadRecentInput) {
           return;
@@ -245,21 +205,69 @@
 
         last = at;
         sum += entry.value;
-        numbers.cls = Math.max(numbers.cls, Math.round(sum * 1000) / 1000);
+        jumps = Math.max(jumps, sum);
+      };
+
+      // The first input also when it was too fast for the list of events.
+      var readers = { 'largest-contentful-paint': paint, event: answer, 'first-input': answer, 'layout-shift': jump };
+      var read = function (entries) {
+        entries.forEach(function (entry) {
+          readers[entry.entryType](entry);
+        });
+      };
+
+      var start = function () {
+        if (observer) {
+          return;
+        }
+
+        observer = new PerformanceObserver(function (list) {
+          read(list.getEntries());
+        });
+        // A page that was prepared before it was opened begins when it is opened.
+        began = performance.getEntriesByType('navigation')[0].activationStart || 0;
+        performance.getEntriesByType('visibility-state').forEach(function (entry) {
+          if (entry.name === 'hidden' && entry.startTime >= began) {
+            hiddenAt = Math.min(hiddenAt, entry.startTime);
+          }
+        });
+        Object.keys(readers).forEach(function (type) {
+          if (PerformanceObserver.supportedEntryTypes.indexOf(type) >= 0) {
+            jumps = type === 'layout-shift' ? 0 : jumps;
+            observer.observe({ type: type, buffered: true, durationThreshold: 40 });
+          }
+        });
+      };
+
+      // The browser keeps the entries, so the measuring does not have to run while the page loads.
+      (window.requestIdleCallback || setTimeout)(function () {
+        try {
+          start();
+        } catch {}
       });
-      if (jumps) {
-        numbers.cls = 0;
-      }
 
       return function (stop) {
-        drains.forEach(function (drain) {
-          drain(stop);
-        });
+        // Without the speed, the reading time must still be sent.
+        try {
+          start();
+          read(observer.takeRecords());
+          if (stop) {
+            observer.disconnect();
+          }
+        } catch {}
 
+        var slowest = Object.values(answers).sort(function (a, b) {
+          return b - a;
+        });
         if (slowest.length) {
           // On a page with many clicks and keys, one slow answer in 50 is left out, as Google does it.
           var skipped = Math.floor((performance.interactionCount || 0) / 50);
-          numbers.inp = Math.round(slowest[Math.min(skipped, slowest.length - 1)].ms);
+          numbers.inp = Math.round(slowest[Math.min(skipped, slowest.length - 1)]);
+        }
+
+        // A page that showed nothing did not jump, but that is no good result.
+        if (jumps !== null && numbers.lcp !== undefined) {
+          numbers.cls = Math.round(jumps * 1000) / 1000;
         }
 
         if (document.visibilityState === 'hidden') {
@@ -328,7 +336,7 @@
       }
 
       speed = !current && location.pathname === loadedPath ? measureSpeed() : null;
-      var view = { sentMs: 0, sentScroll: -1 };
+      var view = { path: location.pathname, sentMs: 0, sentScroll: -1 };
       current = view;
       lastPath = location.pathname;
       referrer = location.href;
@@ -338,7 +346,7 @@
       startClock();
 
       var promise = post('/api/v1/views', body, true).then(function (data) {
-        if (data && data.id) {
+        if (data) {
           view.id = data.id;
           report(view);
         }

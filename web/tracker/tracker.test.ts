@@ -212,21 +212,23 @@ function runTracker(options: FakeOptions = {}) {
 
   /** Entries wait here until the browser calls the observer, or the script takes them. */
   const waiting: Record<string, object[]> = { ...options.measured };
+  const observed: string[] = [];
   const stopped: string[] = [];
   class FakeObserver {
     static supportedEntryTypes = Object.keys(options.measured ?? {});
-    type = '';
+    types: string[] = [];
 
     observe({ type }: { type: string }) {
-      this.type = type;
+      this.types.push(type);
+      observed.push(type);
     }
 
     takeRecords() {
-      return waiting[this.type].splice(0);
+      return this.types.flatMap((entryType) => waiting[entryType].splice(0).map((entry) => ({ entryType, ...entry })));
     }
 
     disconnect() {
-      stopped.push(this.type);
+      stopped.push(...this.types);
     }
   }
   const performance = {
@@ -297,6 +299,7 @@ function runTracker(options: FakeOptions = {}) {
     replaced,
     performance,
     waiting,
+    observed,
     stopped,
     leave,
   };
@@ -648,7 +651,7 @@ describe('tracker behavior', () => {
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id: first.id, scroll_depth: 25 });
   });
 
-  it('reports a pending view once after a fast hide, even if a new route is active', async () => {
+  it('names the path when a reader leaves before the id is there, and the id later, even if a new route is active', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -667,13 +670,25 @@ describe('tracker behavior', () => {
     tracker.fire('window:pagehide');
     tracker.location.pathname = '/next/';
     const next = (await tracker.api.pageview()) as { id: number };
-    expect(tracker.beacons).toHaveLength(0);
+    const byPath = { site: 'example.com', path: '/blog/first/', engaged_ms: 1200, scroll_depth: 50 };
+    expect(tracker.beacons.map(({ body }) => JSON.parse(body))).toEqual([byPath]);
     release();
     const first = (await pending) as { id: number };
     expect(first.id).not.toBe(next.id);
     expect(tracker.beacons.map(({ body }) => JSON.parse(body))).toEqual([
+      byPath,
       { site: 'example.com', id: first.id, engaged_ms: 1200, scroll_depth: 50 },
     ]);
+  });
+
+  it('sends nothing about a view that the server did not count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const tracker = runTracker({ answer: async () => Response.json({ ok: true, id: null, views: 1, likes: 0 }) });
+    await tracker.api.last;
+    vi.setSystemTime(Date.now() + 1200);
+    tracker.document.visibilityState = 'hidden';
+    tracker.fire('document:visibilitychange');
+    expect(tracker.beacons).toEqual([]);
   });
 
   it('does no background posting and only reports external HTTP link activations', async () => {
@@ -1016,6 +1031,7 @@ describe('page speed', () => {
     vi.useRealTimers();
   });
 
+  const paint = () => ({ 'largest-contentful-paint': [{ startTime: 80 }] });
   const click = (interactionId: number, duration: number) => ({ interactionId, duration });
   const jump = (startTime: number, value: number, hadRecentInput = false) => ({ startTime, value, hadRecentInput });
 
@@ -1038,7 +1054,7 @@ describe('page speed', () => {
 
   it('ends a group of jumps after 5 seconds', async () => {
     const jumps = Array.from({ length: 10 }, (_, index) => jump(1000 + index * 900, 0.01));
-    const tracker = runTracker({ measured: { 'layout-shift': jumps } });
+    const tracker = runTracker({ measured: { ...paint(), 'layout-shift': jumps } });
 
     expect(await tracker.leave()).toMatchObject({ cls: 0.06 });
   });
@@ -1049,9 +1065,15 @@ describe('page speed', () => {
     expect(without).not.toHaveProperty('cls');
 
     // No jump is a good result, and no click is none.
-    const still = await runTracker({ measured: { 'layout-shift': [], event: [], 'first-input': [] } }).leave();
+    const still = await runTracker({
+      measured: { ...paint(), 'layout-shift': [], event: [], 'first-input': [] },
+    }).leave();
     expect(still.cls).toBe(0);
     expect(still).not.toHaveProperty('inp');
+
+    // Nothing was shown yet, so the page could not jump.
+    const empty = await runTracker({ measured: { 'largest-contentful-paint': [], 'layout-shift': [] } }).leave();
+    expect(empty).not.toHaveProperty('cls');
   });
 
   it('leaves one slow answer in 50 out', async () => {
@@ -1077,13 +1099,13 @@ describe('page speed', () => {
   });
 
   it('knows no loading time of a page that was in the background, but one of a prepared page', async () => {
-    const paint = () => ({ 'largest-contentful-paint': [{ startTime: 3000 }] });
+    const late = () => ({ 'largest-contentful-paint': [{ startTime: 3000 }] });
 
-    expect(await runTracker({ measured: paint(), hiddenAt: 500 }).leave()).not.toHaveProperty('lcp');
-    expect(await runTracker({ measured: paint(), hiddenAt: 0, activationStart: 2600 }).leave()).toMatchObject({
+    expect(await runTracker({ measured: late(), hiddenAt: 500 }).leave()).not.toHaveProperty('lcp');
+    expect(await runTracker({ measured: late(), hiddenAt: 0, activationStart: 2600 }).leave()).toMatchObject({
       lcp: 400,
     });
-    expect(await runTracker({ measured: paint(), activationStart: 5000 }).leave()).toMatchObject({ lcp: 0 });
+    expect(await runTracker({ measured: late(), activationStart: 5000 }).leave()).toMatchObject({ lcp: 0 });
   });
 
   it('keeps the loading time when the reader comes back, and goes on with clicks', async () => {
@@ -1112,11 +1134,11 @@ describe('page speed', () => {
   });
 
   it('ends with the page, also before the next one is counted and when there is nothing to send', async () => {
-    const tracker = runTracker({ measured: { 'layout-shift': [jump(100, 0.05)] } });
+    const tracker = runTracker({ measured: { ...paint(), 'layout-shift': [jump(100, 0.05)] } });
     await tracker.api.last;
     vi.setSystemTime(Date.now() + 1000);
     tracker.history.pushState({}, '', '/about/');
-    expect(tracker.stopped).toEqual(['layout-shift']);
+    expect(tracker.stopped).toEqual(['largest-contentful-paint', 'layout-shift']);
     await nextTick();
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ cls: 0.05 });
 
@@ -1142,5 +1164,21 @@ describe('page speed', () => {
     delete (tracker.waiting as Record<string, unknown>).event;
 
     expect(await tracker.leave()).toMatchObject({ engaged_ms: 2000 });
+  });
+
+  it('starts when the browser is idle, or when the reader leaves before that', async () => {
+    const early = runTracker({ measured: { ...paint() } });
+    await early.api.last;
+    expect(early.observed).toEqual([]);
+    await nextTick();
+    expect(early.observed).toEqual(['largest-contentful-paint']);
+
+    // The page was visible until now, so its loading time counts.
+    const tracker = runTracker({ measured: { ...paint() } });
+    await Promise.resolve();
+    tracker.document.visibilityState = 'hidden';
+    vi.setSystemTime(Date.now() + 500);
+    tracker.fire('document:visibilitychange');
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ engaged_ms: 500, lcp: 80, path: '/blog/first/' });
   });
 });

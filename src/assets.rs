@@ -68,7 +68,9 @@ pub fn dashboard(path: &str) -> Response {
 
 /// The tracker, for other websites.
 pub fn tracker() -> Response {
-    serve("script.js", "public, max-age=3600").unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
+    // After the hour a browser still uses its copy at once, and gets the new one for the next page.
+    serve("script.js", "public, max-age=3600, stale-while-revalidate=604800")
+        .unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
 }
 
 #[cfg(test)]

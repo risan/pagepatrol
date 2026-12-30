@@ -40,6 +40,11 @@
 - 2026-12-30: page speed from real visitors (LCP, INP, CLS): the page **Speed**, and a line in the weekly email. The script
   sends the numbers with the reading time. It has 2.9 KB, and the build fails above 3,000 bytes. `schema/003.sql` only adds
   columns, and the version before works with it. In a test page there was no measurable difference between the old and the new script.
+  PR #18, squash `88c4667`, app and website are live. The database copy from before it is
+  `/var/lib/pagepatrol/before-2026-12-30-speed.db`. The version before was tested on an updated database.
+- 2026-12-31: second look at the page speed. In Chromium, Firefox and WebKit the numbers are the same as those of Google's
+  `web-vitals` 6.2.3 (ten kinds of visits). The script now also reports a reader who leaves before the server answered. About
+  two of three views never send a reading time: nearly all are direct visits of Chrome on Windows, which look like bots.
 - Decision of the owner, 2026-12-30: uptime checks are off until the owner chooses a website. They stay off for the owner's own
   websites, because these are static Cloudflare Workers.
 - The server knows the client of an app only from its errors and job check-ins, and takes the newest one of 30 days. So a
