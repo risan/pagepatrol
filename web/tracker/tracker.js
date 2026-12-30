@@ -379,7 +379,8 @@
     var onNavigate = function () {
       setTimeout(function () {
         try {
-          if (location.pathname === lastPath) {
+          // Until somebody opens a page that the browser only prepared, nothing counts. Then its path of that moment does.
+          if (document.prerendering || location.pathname === lastPath) {
             return;
           }
 

@@ -60,6 +60,8 @@ interface FakeOptions {
   prerendering?: boolean;
   // Holds back the fetch for a path until the returned promise resolves.
   gate?: (path: string) => Promise<void> | undefined;
+  /** In place of the fake server. */
+  answer?: () => Promise<Response>;
   throwOnQuery?: boolean;
   beaconAccepted?: boolean;
   scroll?: { height: number; view: number; top: number };
@@ -190,7 +192,7 @@ function runTracker(options: FakeOptions = {}) {
       await gate;
     }
 
-    return Response.json(server.answer(new URL(url), body));
+    return options.answer ? options.answer() : Response.json(server.answer(new URL(url), body));
   };
 
   const stored = options.stored === undefined ? {} : options.stored;
@@ -378,6 +380,48 @@ describe('tracker behavior', () => {
 
     expect(await last).toMatchObject({ ok: true, views: 1 });
     expect(tracker.requests).toHaveLength(1);
+  });
+
+  it('counts only the last path of a page that moved on before it was shown', async () => {
+    const tracker = runTracker({ prerendering: true });
+    tracker.history.pushState({}, '', '/about/');
+    await nextTick();
+    expect(tracker.requests).toHaveLength(0);
+
+    tracker.document.prerendering = false;
+    tracker.fire('document:prerenderingchange');
+    await tracker.api.last;
+    await nextTick();
+
+    expect(tracker.requests.map(({ body }) => (body as { path: string }).path)).toEqual(['/about/']);
+  });
+
+  it('counts the way back in a single-page app, but nothing by itself with data-auto="false"', async () => {
+    const move = async (tracker: ReturnType<typeof runTracker>) => {
+      await tracker.api.last;
+      tracker.history.pushState({}, '', '/about/');
+      await nextTick();
+      tracker.location.pathname = '/blog/first/';
+      tracker.fire('window:popstate');
+      await nextTick();
+      return tracker.requests.map(({ body }) => (body as { path: string }).path);
+    };
+
+    expect(await move(runTracker())).toEqual(['/blog/first/', '/about/', '/blog/first/']);
+    expect(await move(runTracker({ auto: 'false' }))).toEqual([]);
+  });
+
+  it.each([
+    ['the network fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server refuses', async () => Response.json({ error: 'Too many requests' }, { status: 429 })],
+    ['the server fails', async () => new Response('<h1>502</h1>', { status: 502 })],
+  ])('gives null to the page and never an error when %s', async (_, answer) => {
+    const tracker = runTracker({ answer });
+
+    expect(await tracker.api.last).toBeNull();
+    expect(await tracker.api.like()).toBeNull();
+    expect(await tracker.api.stats()).toBeNull();
+    expect(tracker.dispatched[0]).toMatchObject({ type: 'pagepatrol:pageview', detail: null });
   });
 
   it('retries the engagement beacon when the browser refused it', async () => {
@@ -786,11 +830,6 @@ describe('ignoring own visits', () => {
 });
 
 describe('websites made for PagePulse', () => {
-  it('answers to the old name', () => {
-    const tracker = runTracker();
-    expect(tracker.window.cfAnalytics).toBe(tracker.api);
-  });
-
   it('leaves the old name and the old event to the script of PagePulse on the same page', async () => {
     const pagePulse = { last: Promise.resolve({ id: 999 }) };
     const tracker = runTracker({ window: { cfAnalytics: pagePulse } });

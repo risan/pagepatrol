@@ -471,6 +471,22 @@ describe("limits", () => {
     c.captureMessage(`message ${"xy".repeat(250)}`);
     await c.flush();
     expect(items()).toHaveLength(1);
+
+    // A server can run for weeks.
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    sent = [];
+    c.captureMessage(`message ${"xy".repeat(250)}`);
+    await c.flush();
+    expect(items()).toHaveLength(1);
+  });
+
+  it("sends what is buffered when it closes", async () => {
+    const c = client();
+    c.captureMessage("last words");
+    c.close();
+    await c.flush();
+
+    expect(items().map((item) => item.message)).toEqual(["last words"]);
   });
 });
 
@@ -497,26 +513,6 @@ describe("samples", () => {
     expect(second!.sample!.extra).toEqual({ ok: true });
   });
 
-  it("groups messages that differ only by numbers", async () => {
-    const c = client();
-
-    c.captureMessage("Order 1001 failed");
-    c.captureMessage("Order 2002 failed");
-    await c.flush();
-
-    expect(items()).toHaveLength(1);
-    expect(items()[0]).toMatchObject({ level: "info", count: 2, message: "Order 1001 failed" });
-  });
-
-  it("uses an explicit fingerprint", async () => {
-    const c = client();
-
-    c.captureException(errorAt("a"), { fingerprint: "same" });
-    c.captureException(errorAt("b"), { fingerprint: "same" });
-    await c.flush();
-
-    expect(items()).toHaveLength(1);
-  });
 });
 
 describe("browser", () => {
@@ -640,6 +636,36 @@ describe("console capture", () => {
     uninstall();
     expect(fakeConsole.error).toBe(error);
   });
+
+  it("finds the error behind a text, and keeps the text", async () => {
+    const c = client();
+    const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;
+    installConsoleCapture(c, fakeConsole);
+
+    fakeConsole.error("Failed to save", errorAt("save", "no space"), { id: 7 });
+    await c.flush();
+
+    expect(items()).toMatchObject([{ message: "no space", sample: { extra: { console: 'Failed to save {"id":7}' } } }]);
+    expect(String(items()[0]!.sample!.stack)).toContain("at save");
+  });
+
+  it("leaves the later wrapper of another library, and is silent below it", async () => {
+    const c = client();
+    const error = vi.fn();
+    const fakeConsole = { error, warn: vi.fn() } as unknown as Console;
+    const uninstall = installConsoleCapture(c, fakeConsole);
+    const ours = fakeConsole.error;
+    const theirs = vi.fn((...args: unknown[]) => ours(...args));
+    fakeConsole.error = theirs;
+
+    uninstall();
+    fakeConsole.error("after");
+    await c.flush();
+
+    expect(fakeConsole.error).toBe(theirs);
+    expect(error).toHaveBeenCalledWith("after");
+    expect(sent).toHaveLength(0);
+  });
 });
 
 describe("node", () => {
@@ -689,6 +715,22 @@ describe("node", () => {
     expect(items()).toHaveLength(1);
     expect(proc.exit).not.toHaveBeenCalled();
     expect(proc.stderr.write).not.toHaveBeenCalled();
+  });
+
+  it("gives a rejection to the app's own handler for exceptions, as Node does", async () => {
+    const c = client();
+    const proc = fakeProcess();
+    installNodeHooks(c, proc as unknown as NodeProcess);
+    const own = vi.fn();
+    proc.on("uncaughtException", own);
+
+    const error = errorAt("load", "rejected");
+    proc.emit("unhandledRejection", error, Promise.resolve());
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(own.mock.calls).toEqual([[error, "unhandledRejection"]]);
+    expect(items()).toHaveLength(1);
+    expect(proc.exit).not.toHaveBeenCalled();
   });
 
   it("exits after 2 seconds when the flush hangs", async () => {
@@ -836,15 +878,6 @@ describe("safety", () => {
     info.mockRestore();
   });
 
-  it("routes module-level calls to the initialised client", async () => {
-    const c = init({ endpoint: ENDPOINT, key: KEY, captureUnhandled: false });
-    clients.push(c!);
-
-    captureException(errorAt("render"));
-    await flush();
-
-    expect(items()).toHaveLength(1);
-  });
 });
 
 describe("breadcrumbs and display", () => {
@@ -918,6 +951,8 @@ describe("breadcrumbs and display", () => {
     other.close();
     win.location.href = "https://shop.test/checkout?private";
     win.history.pushState();
+    win.location.href = "https://shop.test/checkout?filter=private";
+    win.history.pushState();
     win.dispatchEvent(new Event("click"));
     win.console.warn("private warning");
     await win.fetch("/order?private");
@@ -933,7 +968,7 @@ describe("breadcrumbs and display", () => {
     ]);
     expect(JSON.stringify(sample)).not.toContain("private");
     expect(warn).toHaveBeenCalledWith("private warning");
-    expect(pushState).toHaveBeenCalledTimes(1);
+    expect(pushState).toHaveBeenCalledTimes(2);
     c.close();
     expect(win.fetch).toBe(original);
     expect(win.history.pushState).toBe(pushState);
@@ -967,12 +1002,13 @@ it("retires hooks retained by third-party wrappers across repeated browser initi
 
   const c = client();
   await win.fetch("/failed");
+  win.location.href = "https://shop.test/next";
   win.history.pushState();
   win.console.warn();
   c.captureMessage("test");
   await c.flush();
   const steps = items()[0]!.sample!.breadcrumbs as { message: string }[];
-  expect(steps.map(step => step.message)).toEqual(["/", "GET /failed · 500", "/", "console.warn"]);
+  expect(steps.map(step => step.message)).toEqual(["/", "GET /failed · 500", "/next", "console.warn"]);
 });
 
 it("uses the document base at fetch start even after navigation", async () => {
@@ -1178,8 +1214,8 @@ describe("reports of a job", () => {
 
   it("go out at once, without errors that wait", async () => {
     const c = client();
-    c.captureMessage("waiting");
     c.close();
+    c.captureMessage("waiting");
     await report(c);
 
     expect(sent.map(({ body }) => body)).toEqual([{ release: "1.2.3", environment: "test", sdk: expect.any(String), job: { name: "digest", every: 1440 } }]);

@@ -65,7 +65,16 @@ function install(subscribers: Set<Listener>) {
     }
   }
 
-  const navigate = () => emit("navigation", locationOf(window.location.href).path);
+  // An app can write its filters to the address many times. One step for each page keeps room for the others.
+  let page = locationOf(window.location.href).path;
+  const navigate = () => {
+    const { path } = locationOf(window.location.href);
+
+    if (path !== page) {
+      page = path;
+      emit("navigation", path);
+    }
+  };
   const click = (event: MouseEvent) => {
     const element = event.target instanceof Element ? event.target.closest("a, button, input, select, [role=button]") : null;
 
