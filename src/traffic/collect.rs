@@ -425,11 +425,8 @@ fn view_id(ingest: &Ingest) -> Result<i64, Problem> {
 async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer {
     let ingest = Ingest::read(&app, request, "views", VIEWS_PER_MINUTE, false).await?;
     // Who leaves before the answer to the view has no id yet, and names the path of a view that just came.
-    let path = ingest.text("path").and_then(text::path);
-    let id = match view_id(&ingest) {
-        Err(problem) if path.is_none() => return Err(problem),
-        id => id.ok(),
-    };
+    let path = ingest.text("path").and_then(text::path).filter(|_| !ingest.body.contains_key("id"));
+    let id = if path.is_some() { None } else { Some(view_id(&ingest)?) };
     // NaN becomes 0.
     let engaged_ms = text::round(ingest.number("engaged_ms").clamp(0.0, MAX_ENGAGED_MS));
     let scroll_depth = match ingest.body.get("scroll_depth") {
@@ -460,6 +457,7 @@ async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer
             WHERE id = COALESCE(?3, (
                 SELECT MAX(id) FROM events
                 WHERE visitor_hash = ?5 AND site = ?4 AND type = 'view' AND path = ?9 AND created_at >= ?10
+                  AND engaged_ms IS NULL
               )) AND site = ?4 AND visitor_hash = ?5 AND type = 'view'",
             params![
                 engaged_ms,

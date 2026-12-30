@@ -43,7 +43,8 @@
   PR #18, squash `88c4667`, app and website are live. The database copy from before it is
   `/var/lib/pagepatrol/before-2026-12-30-speed.db`. The version before was tested on an updated database.
 - 2026-12-31: second look at the page speed. In Chromium, Firefox and WebKit the numbers are the same as those of Google's
-  `web-vitals` 6.2.3 (ten kinds of visits). The script now also reports a reader who leaves before the server answered. About
+  `web-vitals` 6.2.3 (ten kinds of visits). Review: Codex, `pagepatrol-worktree-speed-review-80ea99ef/463387`, 10 findings.
+  The review of PR #18 is `pagepatrol-worktree-page-speed-37c10086/958cab`. The script now also reports a reader who leaves before the server answered. About
   two of three views never send a reading time: nearly all are direct visits of Chrome on Windows, which look like bots.
 - Decision of the owner, 2026-12-30: uptime checks are off until the owner chooses a website. They stay off for the owner's own
   websites, because these are static Cloudflare Workers.

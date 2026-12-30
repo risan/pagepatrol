@@ -83,6 +83,21 @@ mod tests {
     }
 
     #[test]
+    fn the_tracker_is_small_and_never_waits_for_a_newer_copy() {
+        // Needs scripts/build-web.sh first.
+        if ASSETS.is_empty() {
+            return;
+        }
+
+        let response = tracker();
+        let script = ASSETS.iter().find(|asset| asset.path == "script.js").unwrap();
+
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "public, max-age=3600, stale-while-revalidate=604800");
+        assert_eq!(response.headers()[header::CONTENT_ENCODING], "gzip");
+        assert!(script.gzip.len() < 3000, "{} bytes", script.gzip.len());
+    }
+
+    #[test]
     fn every_address_of_the_page_has_its_policy_and_is_never_kept() {
         // Needs scripts/build-web.sh first.
         if ASSETS.is_empty() {

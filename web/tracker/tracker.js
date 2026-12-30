@@ -52,30 +52,42 @@
       } catch {}
     };
 
-    var json = function (path, init) {
+    var json = function (path, init, view) {
       return fetch(origin + path, init)
         .then(function (response) {
-          return response.ok ? response.json() : null;
+          if (response.ok) {
+            return response.json();
+          }
+
+          if (view) {
+            view.id = null;
+          }
+
+          return null;
         })
         .catch(none);
     };
 
-    var write = function (path, body, keepalive) {
-      return json(path, {
-        method: 'POST',
-        keepalive: !!keepalive,
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify(body),
-      });
+    var write = function (path, body, keepalive, view) {
+      return json(
+        path,
+        {
+          method: 'POST',
+          keepalive: !!keepalive,
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(body),
+        },
+        view,
+      );
     };
 
     // Not counted: the same answer with the current counters. Without an id, nothing else is sent either.
-    var post = function (path, body, keepalive) {
+    var post = function (path, body, keepalive, view) {
       return ignored()
         ? stats(body.slug).then(function (data) {
             return data && { ok: true, id: null, views: data.views, likes: data.likes };
           })
-        : write(path, body, keepalive);
+        : write(path, body, keepalive, view);
     };
 
     var metaSlug = function () {
@@ -147,17 +159,15 @@
 
     var report = function (view) {
       // A reader can leave before the server told the id of the view, above all on a slow connection. Then the path has to
-      // do. An id of null means that the view is not counted, such as one of the owner.
-      if (view.pending && (view.id || (view.id === undefined && document.visibilityState === 'hidden'))) {
+      // do. An id of null means that the view is not counted, or refused.
+      if (view.pending && view.id !== null) {
         view.pending.id = view.id;
         view.pending.path = view.id ? undefined : view.path;
         if (send('/api/v1/engagement', view.pending)) {
           view.sentMs = view.pending.engaged_ms;
           view.sentScroll = view.pending.scroll_depth === undefined ? -1 : view.pending.scroll_depth;
           // Without an id it goes again when the id comes, because the server may not have found the view.
-          if (view.id) {
-            view.pending = null;
-          }
+          view.pending = view.id ? null : view.pending;
         }
       }
     };
@@ -167,6 +177,7 @@
     var measureSpeed = function () {
       var numbers = {};
       var observer = null;
+      var stopped = false;
       var began = 0;
       var hiddenAt = document.visibilityState === 'hidden' ? 0 : Infinity;
       var answers = {};
@@ -197,13 +208,12 @@
           return;
         }
 
-        var at = entry.startTime;
-        if (!sum || at - last >= 1000 || at - first >= 5000) {
+        if (!sum || entry.startTime - last >= 1000 || entry.startTime - first >= 5000) {
           sum = 0;
-          first = at;
+          first = entry.startTime;
         }
 
-        last = at;
+        last = entry.startTime;
         sum += entry.value;
         jumps = Math.max(jumps, sum);
       };
@@ -221,35 +231,42 @@
           return;
         }
 
-        observer = new PerformanceObserver(function (list) {
-          read(list.getEntries());
-        });
-        // A page that was prepared before it was opened begins when it is opened.
-        began = performance.getEntriesByType('navigation')[0].activationStart || 0;
-        performance.getEntriesByType('visibility-state').forEach(function (entry) {
-          if (entry.name === 'hidden' && entry.startTime >= began) {
-            hiddenAt = Math.min(hiddenAt, entry.startTime);
-          }
-        });
-        Object.keys(readers).forEach(function (type) {
-          if (PerformanceObserver.supportedEntryTypes.indexOf(type) >= 0) {
-            jumps = type === 'layout-shift' ? 0 : jumps;
-            observer.observe({ type: type, buffered: true, durationThreshold: 40 });
-          }
-        });
+        try {
+          observer = new PerformanceObserver(function (list) {
+            read(list.getEntries());
+          });
+          // A page that was prepared before it was opened begins when it is opened.
+          began = (performance.getEntriesByType('navigation')[0] || 0).activationStart || 0;
+          performance.getEntriesByType('visibility-state').forEach(function (entry) {
+            if (entry.name === 'hidden' && entry.startTime >= began) {
+              hiddenAt = Math.min(hiddenAt, entry.startTime);
+            }
+          });
+          Object.keys(readers).forEach(function (type) {
+            if (PerformanceObserver.supportedEntryTypes.indexOf(type) >= 0) {
+              observer.observe({ type: type, buffered: true, durationThreshold: 40 });
+              jumps = readers[type] === jump ? jumps || 0 : jumps;
+            }
+          });
+        } catch {}
       };
 
-      // The browser keeps the entries, so the measuring does not have to run while the page loads.
-      (window.requestIdleCallback || setTimeout)(function () {
-        try {
-          start();
-        } catch {}
+      // The browser keeps the entries, so the measuring does not have to run while the page loads. It keeps only the slow
+      // clicks and keys, so the first one starts it too.
+      (window.requestIdleCallback || setTimeout)(start);
+      ['pointerdown', 'keydown'].forEach(function (type) {
+        document.addEventListener(type, start, { capture: true, once: true });
       });
 
       return function (stop) {
+        if (stopped) {
+          return numbers;
+        }
+
+        stopped = stop;
+        start();
         // Without the speed, the reading time must still be sent.
         try {
-          start();
           read(observer.takeRecords());
           if (stop) {
             observer.disconnect();
@@ -259,15 +276,12 @@
         var slowest = Object.values(answers).sort(function (a, b) {
           return b - a;
         });
-        if (slowest.length) {
-          // On a page with many clicks and keys, one slow answer in 50 is left out, as Google does it.
-          var skipped = Math.floor((performance.interactionCount || 0) / 50);
-          numbers.inp = Math.round(slowest[Math.min(skipped, slowest.length - 1)]);
-        }
+        // On a page with many clicks and keys, one slow answer in 50 is left out, as Google does it.
+        numbers.inp = slowest[Math.min(Math.floor((performance.interactionCount || 0) / 50), slowest.length - 1)];
 
         // A page that showed nothing did not jump, but that is no good result.
-        if (jumps !== null && numbers.lcp !== undefined) {
-          numbers.cls = Math.round(jumps * 1000) / 1000;
+        if (jumps !== null && numbers.lcp >= 0) {
+          numbers.cls = +jumps.toFixed(3);
         }
 
         if (document.visibilityState === 'hidden') {
@@ -345,7 +359,8 @@
       maxScroll = null;
       startClock();
 
-      var promise = post('/api/v1/views', body, true).then(function (data) {
+      var promise = post('/api/v1/views', body, true, view).then(function (data) {
+        // Without data the browser may have cancelled the request because the reader leaves. The server can have the view.
         if (data) {
           view.id = data.id;
           report(view);
