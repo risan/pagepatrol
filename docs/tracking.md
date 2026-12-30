@@ -10,15 +10,11 @@ Add it to the `<head>` of every page:
 <script defer src="https://stats.example.com/script.js" data-site="example.com"></script>
 ```
 
-It counts a page view when a page loads. In a single-page app, it also counts when the app opens a new path with
-`history.pushState`, and when the visitor uses the back button. It does not count a change of only the query or the
-`#hash`, or `replaceState`. Call `pagePatrol.pageview()` for those.
+It counts page views, how long a page is visible, how far people scroll, and clicks on links to other websites. Of such a
+link it sends only the hostname, and for GitHub also the owner and the repository.
 
-It also measures how long the page is visible and how far people scroll. It counts clicks on links to other websites.
-
-The script is about 2 KB (compressed). It sets no cookies, and it stores nothing in the browser of a normal reader.
-A normal visit sends two small requests: one at the start and one at the end. It does nothing on `localhost`,
-`127.0.0.1`, `[::1]`, and `*.local` addresses, and in automated browsers.
+The script is about 2 KB (compressed), and a normal visit sends two small requests. It sets no cookies, and stores nothing
+in the browser of a normal reader. It does nothing on `localhost` and `*.local` addresses, and in automated browsers.
 
 | Attribute | What it does |
 | :--- | :--- |
@@ -27,16 +23,15 @@ A normal visit sends two small requests: one at the start and one at the end. It
 | `data-outbound="false"` | Does not count clicks on links to other websites. |
 | `data-missing` | Marks your 404 page. See [Missing pages](#missing-pages). |
 
-For a click on a link to another website, the script sends only the hostname. For GitHub, it also sends the owner
-and the repository.
+## Single-page apps
 
-## Coming from PagePulse
+The script counts a new path that your app opens with `history.pushState`, and the back button. It does not count
+`replaceState`, or a change of only the query or the `#hash`. Call `pagePatrol.pageview()` for those.
 
-The old names still work: `cfAnalytics`, the event `cf-analytics:pageview`, `data-pagepulse-click`,
-`?pagepulse=ignore`, and `<meta name="cf-analytics:slug">`. You only change the host name in your script tag.
-
-To run both scripts on one page for a while, add `data-legacy="false"` to the tag of PagePatrol. Then `cfAnalytics` and
-the old event stay with PagePulse, and your page keeps showing its counts.
+> [!NOTE]
+> Do you set your own [page IDs](#page-ids), and does your app change them some time after the path? Then use
+> `data-auto="false"`, and call `pagePatrol.pageview()` when the new page is ready. Otherwise a view can count for the page
+> before it.
 
 ## Button clicks
 
@@ -48,11 +43,11 @@ Give a name to each button or link that matters to you. Add the attribute `data-
 ```
 
 The dashboard shows them under **Button clicks**: the clicks, how many visitors clicked, and their share of all
-visitors. Use the same name on several pages to count them together. A name keeps its capitals and has at most
-64 characters. Do not put personal data in a name.
+visitors. Use the same name on several pages to count them together. A name has at most 64 characters. Do not put personal
+data in it.
 
-A click on a "Send" button does not tell you that the form was sent. To count something else than a click, call this
-from your code:
+A click on "Send" does not tell you that the form was sent. To count something else than a click, call this from your
+code:
 
 ```js
 window.pagePatrol?.click('Form sent');
@@ -65,7 +60,7 @@ A click counts only after the page view was counted. With `data-auto="false"`, c
 Find broken links. On your 404 page, use this tag in place of the normal one:
 
 ```html
-<script defer src="https://stats.example.com/script.js" data-site="example.com" data-auto="false" data-missing></script>
+<script defer src="https://stats.example.com/script.js" data-site="example.com" data-missing></script>
 ```
 
 The dashboard then lists the broken links that people use most: the missing address, and the page or website that
@@ -79,14 +74,15 @@ Open your website once with `?pagepatrol=ignore` at the end of the address:
 https://example.com/?pagepatrol=ignore
 ```
 
-This browser is then not counted on this website: no page views, reading time, clicks, or likes. To count it again,
-use `?pagepatrol=count`. Both links are also in the dashboard, under **Sites**, then the gear button.
+This browser is then not counted on this website: no page views, reading time, clicks, or likes. Your page still shows its
+counters. To count the browser again, use `?pagepatrol=count`. Both links are also in the dashboard, under **Sites**, then
+the gear button.
 
-Do it in each browser that you use. Do it for `www.` too, if your website opens there. Do it again after you clear
-the data of the website. The choice is one `localStorage` entry on your own website.
+Do it in each browser that you use, and again after you clear the data of the website. If your website also opens with
+`www.`, do it there too.
 
-Your page still shows its view and like counts. If your own code calls the HTTP API, check
-`localStorage.getItem('pagepulse') === 'ignore'` first. The entry keeps this older name.
+If your own code calls the [HTTP API](api.md), check `localStorage.getItem('pagepulse') === 'ignore'` first. The entry
+keeps this older name.
 
 ## Campaigns
 
@@ -152,3 +148,11 @@ Counters belong to a page ID, also called slug. It comes from the address: `/blo
 
 A page ID is lowercase and at most 128 characters long. It keeps letters, digits, and
 `/ _ - . ~ + @ ! $ & ' ( ) * ; =`. Commas and colons are removed, and percent-encoded characters lose their `%`.
+
+## Coming from PagePulse
+
+Change only the host name in your script tag. The old names still work: `cfAnalytics`, the event `cf-analytics:pageview`,
+`data-pagepulse-click`, `?pagepulse=ignore`, and `<meta name="cf-analytics:slug">`.
+
+To run both scripts on one page for a while, add `data-legacy="false"` to the tag of PagePatrol. Then `cfAnalytics` and
+the old event stay with PagePulse, and your page keeps showing its counts.

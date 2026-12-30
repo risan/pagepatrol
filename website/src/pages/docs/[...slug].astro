@@ -1,6 +1,11 @@
 ---
+import { ArrowRightIcon, PencilIcon } from '@lucide/astro';
 import { getEntry, render } from 'astro:content';
+import '../../styles/windows.css';
+import '../../styles/docs.css';
 import Copy from '../../components/Copy.astro';
+import Icon from '../../components/Icon.astro';
+import WindowBar from '../../components/WindowBar.astro';
 import Page from '../../layouts/Page.astro';
 import { GUIDES, REPO, guidePath, type Guide } from '../../lib/site';
 
@@ -17,7 +22,8 @@ if (!entry) {
 const { Content, headings } = await render(entry);
 const parts = headings.filter(({ depth }) => depth === 2);
 const index = GUIDES.indexOf(guide);
-const next = GUIDES[index + 1];
+const [previous, next] = [GUIDES[index - 1], GUIDES[index + 1]];
+const groups = [...new Set(GUIDES.map(({ group }) => group))];
 const data = {
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
@@ -30,41 +36,77 @@ const data = {
 ---
 
 <Page title={guide.title.includes('PagePatrol') ? guide.title : `${guide.title} | PagePatrol docs`} description={guide.description} data={data}>
-  <div class="wrap docs">
-    <nav class="guides" aria-label="Guides">
-      <ul>
-        {
-          GUIDES.map((other) => (
-            <li>
-              <a href={guidePath(other)} aria-current={other === guide ? 'page' : undefined}>
-                {other.name}
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
-    <article class="prose">
-      <h1>{guide.title}</h1>
-      <Content />
-      <p class="after">
-        {next && <a href={guidePath(next)}>Next: {next.name}</a>}
-        <a href={`${REPO}/edit/main/${guide.source}`}>Improve this page on GitHub</a>
-      </p>
-    </article>
-    <nav class="parts" aria-label="On this page">
-      <p>On this page</p>
-      <ul>
-        {
-          parts.map(({ slug, text }) => (
-            <li>
-              <a href={`#${slug}`}>{text}</a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
+  <div class="help">
+    <div class="wrap docs">
+      <details class="guides" open>
+        <summary>All guides</summary>
+        <nav aria-label="Guides">
+          {
+            groups.map((group) => (
+              <section>
+                <h2>{group}</h2>
+                <ul>
+                  {GUIDES.filter((one) => one.group === group).map((one) => (
+                    <li class={one.tone}>
+                      <a href={guidePath(one)} aria-current={one === guide ? 'page' : undefined}><Icon name={one.icon} size={20} /> {one.name}</a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          }
+        </nav>
+      </details>
+      <script is:inline>
+        // On a phone the list would push the guide off the first screen.
+        document.querySelector('.guides').open = matchMedia('(min-width: 48.0625rem)').matches;
+      </script>
+
+      <article class={`page xp ${guide.tone}`}>
+        {index === 0 && <img class="peek" src="/patch-head.webp" alt="" width="336" height="204" />}
+        <WindowBar title={`${guide.name} - PagePatrol Help`}><Icon name={guide.icon} /></WindowBar>
+        <header class="intro">
+          <h1>{guide.title}</h1>
+          <p>{guide.description}</p>
+        </header>
+        <div class="sheet">
+          <div class="prose"><Content /></div>
+          {
+            parts.length > 1 && (
+              <nav class="parts" aria-label="On this page">
+                <p>On this page</p>
+                <ul>{parts.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
+              </nav>
+            )
+          }
+        </div>
+        <footer class="turn">
+          {previous && <a class="key back" href={guidePath(previous)}><ArrowRightIcon size={16} aria-hidden="true" /> {previous.name}</a>}
+          {next && <a class="key next" href={guidePath(next)}>{next.name} <ArrowRightIcon size={16} aria-hidden="true" /></a>}
+        </footer>
+        <div class="status-bar">
+          <p>{index + 1} of {GUIDES.length} guides</p>
+          <a href={`${REPO}/edit/main/${guide.source}`}><PencilIcon size={14} aria-hidden="true" /> Improve this page</a>
+        </div>
+      </article>
+    </div>
   </div>
 </Page>
 
 <Copy />
+
+<script>
+  // Marks the part that is on the screen.
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.parts a')].map((link) => [link.hash.slice(1), link]));
+  const titles = [...links.keys()].map((id) => document.getElementById(decodeURIComponent(id))!);
+
+  function mark() {
+    const current = titles.findLast((title) => title.getBoundingClientRect().top < innerHeight / 3) ?? titles[0];
+    links.forEach((link, id) => link.toggleAttribute('data-on', id === current.id));
+  }
+
+  if (titles.length > 0) {
+    addEventListener('scroll', () => requestAnimationFrame(mark), { passive: true });
+    mark();
+  }
+</script>

@@ -1,56 +1,4 @@
-/* The sections below the first screen. Each part of PagePatrol has one color, everywhere on the page. */
-
-.traffic {
-  --tone: var(--traffic);
-  --duo: var(--traffic-2);
-  --tint: #f0f6ff;
-  --side: #d3e3fb;
-  --deep: rgb(39 89 189 / 22%);
-  --shine: #8fbaff;
-  --top: #4c86f5;
-  --mid: #2f6ae0;
-  --low: #2459c4;
-  --lip: #183f96;
-}
-
-.errors {
-  --tone: var(--error);
-  --duo: var(--error-2);
-  --tint: #fff5f2;
-  --side: #ffd9d0;
-  --deep: rgb(182 53 36 / 20%);
-  --shine: #ffb7a8;
-  --top: #f26a52;
-  --mid: #cf3d27;
-  --low: #bd3420;
-  --lip: #9c2b19;
-}
-
-.news {
-  --tone: #855400;
-  --duo: #ffcf47;
-  --tint: #fffaeb;
-  --side: #ffeab0;
-  --deep: rgb(150 95 0 / 22%);
-  --shine: #ffedb8;
-  --top: #ffd35c;
-  --mid: #f9bd2e;
-  --low: #eda915;
-  --lip: #a86f00;
-}
-
-.yours {
-  --tone: var(--good);
-  --duo: #7ed9ae;
-  --tint: #f0fbf5;
-  --side: #c8efdb;
-  --deep: rgb(11 115 80 / 22%);
-  --shine: #96e6c0;
-  --top: #35ab79;
-  --mid: #17805a;
-  --low: #116b4a;
-  --lip: #0b563a;
-}
+/* The sections below the first screen. */
 
 .band.follow {
   overflow: hidden;
@@ -75,15 +23,6 @@
 
 .center {
   text-align: center;
-}
-
-.duo {
-  flex: none;
-  overflow: visible;
-}
-
-.tile .duo {
-  color: var(--ink);
 }
 
 /* Buttons that are one of a group: the chosen one stays down. */
@@ -1073,29 +1012,10 @@
   flex-direction: column;
 }
 
-.xp-bar .duo {
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--ink);
-}
-
 .feature-window .xp-bar .duo {
   padding: 1px;
   border-radius: 3px;
   background: #fff;
-}
-
-/* White on yellow is hard to read. */
-.news .xp-bar {
-  color: var(--ink);
-}
-
-.news .xp-bar :is(b, h3) {
-  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
-}
-
-.news .xp-keys i:not(:nth-child(3)) {
-  background: radial-gradient(circle at 25% 15%, rgb(255 255 255 / 60%), transparent 55%), linear-gradient(135deg, #f2b21b, #c98500);
 }
 
 .feature-window ul {
@@ -1369,14 +1289,8 @@
 
 .way .copyable button {
   top: 0.5rem;
-  right: 0.5rem;
-  min-width: 4rem;
-  padding: 0.25rem 0.625rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--butter-2);
+  padding-block: 0.25rem;
   box-shadow: 0 2px 0 #cf9a1c;
-  color: var(--ink);
 }
 
 .way .copyable button:hover {

@@ -14,21 +14,19 @@ formats still work, so a website or an app only changes the host name.
 
 ## Start
 
-PagePatrol runs on your own server. You build it once, and copy one file there.
-
-You need:
+PagePatrol runs on your own server. You build it once, and copy one file there. You need:
 
 - a Linux server for x86_64, such as a small virtual machine or container;
-- Node 24, the Rust toolchain of `rust-toolchain.toml`, and [Zig](https://ziglang.org), to build the program;
-- an HTTPS address for the server, such as `stats.example.com`, before your websites can send data to it.
+- [Node 24](https://nodejs.org), [Rust](https://rustup.rs) and [Zig](https://ziglang.org) on your computer, to build it;
+- an HTTPS address for the server, such as `stats.example.com`.
 
 ### 1. Build it
 
-Run these in the folder of the source code:
+Run these in the folder of the source code. The first one builds the dashboard, the second one the program:
 
 ```sh
-scripts/build-web.sh        # the dashboard, needs Node
-scripts/build-release.sh    # the program, needs Rust and Zig
+scripts/build-web.sh
+scripts/build-release.sh
 ```
 
 ### 2. Try it on your computer
@@ -39,7 +37,7 @@ target/x86_64-unknown-linux-musl/release/pagepatrol set-password
 target/x86_64-unknown-linux-musl/release/pagepatrol serve
 ```
 
-Open <http://127.0.0.1:8090/dashboard> and log in. To put it on a server, follow [Server setup](docs/setup.md).
+Open <http://127.0.0.1:8090/dashboard> and log in. Then follow [Server setup](docs/setup.md) to put it on your server.
 
 ### 3. Add your website
 
@@ -50,19 +48,21 @@ Choose **Sites**, then **Add site**, and enter the domain. The dashboard shows t
 <script defer src="https://stats.example.com/script.js" data-site="example.com"></script>
 ```
 
-The script counts nothing on `localhost`, so open your real website to test it. See [Tracking](docs/tracking.md).
+Open your real website once, and its first visitor is in the report. The script counts nothing on `localhost`. More in
+[Tracking](docs/tracking.md).
 
 ### 4. Report the errors of your app
 
-The same **Sites** page has the setup for errors. You copy a small client into your app, and start it with your key:
+The setup on the **Sites** page also has the steps for errors. You copy a small client into your app, and start it with
+your key:
 
 ```js
 import { init } from "./vendor/pagepatrol/index.js";
 
-init({ endpoint: "https://stats.example.com/api/ingest", key: "<project public key>" });
+init({ endpoint: "https://stats.example.com/api/ingest", key: "<public key>" });
 ```
 
-See [Errors in apps](docs/client.md).
+More in [Errors in apps](docs/client.md).
 
 ## Guides
 

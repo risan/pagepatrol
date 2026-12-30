@@ -169,87 +169,6 @@
   }
 }
 
-/*
- * Windows as in the year 2001: a round title bar with its three buttons on the right, and a thick frame in the color of
- * its subject. The colors come from `.traffic`, `.errors`, `.news` and `.yours`.
- */
-.xp {
-  --frame: 0.375rem;
-
-  position: relative;
-  padding: 0 var(--frame) var(--frame);
-  border-radius: 0.5rem 0.5rem 0.25rem 0.25rem;
-  background: var(--low);
-  box-shadow:
-    inset 2px 0 0 var(--mid),
-    inset -2px 0 0 var(--lip),
-    inset 0 -2px 0 var(--lip),
-    0 18px 26px -10px rgb(23 35 63 / 45%);
-}
-
-.xp-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 2.25rem;
-  margin-inline: calc(var(--frame) * -1);
-  padding: 0 0.375rem 0 0.625rem;
-  border-radius: 0.5rem 0.5rem 0 0;
-  background: linear-gradient(var(--shine), var(--top) 7%, var(--mid) 26%, var(--mid) 76%, var(--top) 90%, var(--low));
-  color: #fff;
-}
-
-.xp-bar :is(b, h3) {
-  flex: 1;
-  overflow: hidden;
-  font: 700 var(--text-md) / 1.2 var(--font-text);
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 1px rgb(10 20 50 / 55%);
-  white-space: nowrap;
-}
-
-.xp-keys {
-  display: flex;
-  flex: none;
-  gap: 3px;
-}
-
-.xp-keys i {
-  position: relative;
-  width: 1.5rem;
-  height: 1.5rem;
-  border: 1.5px solid #fff;
-  border-radius: 4px;
-  background: radial-gradient(circle at 25% 15%, rgb(255 255 255 / 75%), transparent 55%), linear-gradient(135deg, var(--top), var(--mid) 45%, var(--low));
-  box-shadow: inset -1px -1px 2px rgb(10 20 60 / 35%);
-}
-
-.xp-keys i::before {
-  content: '';
-  position: absolute;
-  inset: auto 45% 4px 4px;
-  height: 3px;
-  background: #fff;
-}
-
-.xp-keys i:nth-child(2)::before {
-  inset: 4px;
-  height: auto;
-  border: solid #fff;
-  border-width: 3px 1.5px 1.5px;
-  background: none;
-}
-
-.xp-keys i:nth-child(3) {
-  background: radial-gradient(circle at 25% 15%, rgb(255 255 255 / 70%), transparent 55%), linear-gradient(135deg, #ff8a70, #e8402a 50%, #b92512);
-}
-
-.xp-keys i:nth-child(3)::before {
-  inset: 3px;
-  height: auto;
-  background: linear-gradient(45deg, transparent 43%, #fff 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #fff 43% 57%, transparent 57%);
-}
-
 /* The window on the first screen is the page itself. */
 .browser {
   z-index: 1;
@@ -282,95 +201,6 @@
   70% {
     transform: translate(-3px, 1px);
   }
-}
-
-.tools-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  height: 2.5rem;
-  padding-inline: 0.5rem;
-  border-bottom: 1px solid #b7cbee;
-  background: linear-gradient(#fbfdff, #d9e6fb);
-  color: var(--traffic);
-}
-
-.tools-bar i {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.625rem;
-  height: 1.625rem;
-}
-
-.tools-bar .go {
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #d6ffd0, transparent 45%), linear-gradient(#5ccb55, #23902c);
-  box-shadow: inset 0 0 0 1px rgb(10 70 20 / 35%), 0 1px 2px rgb(23 35 63 / 45%);
-  color: #fff;
-}
-
-.tools-bar .back svg {
-  rotate: 180deg;
-}
-
-.tools-bar .address + .go {
-  border-radius: 4px;
-}
-
-.address {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  margin-left: 0.25rem;
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-
-.address b {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.address > span {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.375rem;
-  min-width: 0;
-  height: 1.625rem;
-  padding-inline: 0.5rem;
-  border: 1px solid #7f9db9;
-  background: #fff;
-}
-
-.address em {
-  flex: 1;
-  overflow: hidden;
-  font-style: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.address svg {
-  flex: none;
-}
-
-/* The line at the lower edge of a window. */
-.status-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2rem;
-  margin: 0;
-  padding: 0.1875rem 0.375rem 0.1875rem 0.75rem;
-  border-top: 1px solid #b7cbee;
-  background: linear-gradient(#f4f8ff, #dde8fa);
-  color: var(--ink);
-  font-size: var(--text-sm);
-  line-height: var(--line-ui);
 }
 
 .browser .status-bar .page-error + p {
@@ -431,8 +261,7 @@ h1 {
 
 /* Buttons that go down when they are pressed. */
 .hero .button,
-.watch button,
-.key {
+.watch button {
   border: 0;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 3px 0 var(--lip), 0 6px 10px -3px rgb(23 35 63 / 35%);
   transition: transform 0.08s, box-shadow 0.08s;
@@ -441,8 +270,7 @@ h1 {
 }
 
 .hero .button:active,
-.watch button:active,
-.key:active {
+.watch button:active {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 0 0 var(--lip);
   transform: translateY(3px);
 }
@@ -452,15 +280,13 @@ h1 {
 }
 
 .hero .button.quiet,
-.watch button,
-.key {
+.watch button {
   background: #fff;
 
   --lip: #c3cde2;
 }
 
-.watch button,
-.key {
+.watch button {
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -475,8 +301,7 @@ h1 {
 }
 
 .hero .button.quiet:hover,
-.watch button:hover,
-.key:hover {
+.watch button:hover {
   background: #fff8df;
 }
 
@@ -611,17 +436,6 @@ h1 {
 .log-head button[hidden] {
   display: inline-flex !important;
   visibility: hidden;
-}
-
-.tile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius);
-  background: #fff;
-  box-shadow: 0 2px 0 var(--deep), 0 3px 6px -2px var(--deep);
 }
 
 .log ul {
