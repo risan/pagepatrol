@@ -1,6 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { ArrowUpRightIcon, ClockIcon, InfoIcon, LightbulbIcon, TrendingDownIcon, TrendingUpIcon } from '@lucide/vue';
+import { computed, type Component } from 'vue';
+import {
+  ArrowUpRightIcon,
+  BookOpenIcon,
+  CalendarIcon,
+  ClockIcon,
+  FilesIcon,
+  GlobeIcon,
+  LogOutIcon,
+  MouseIcon,
+  SmartphoneIcon,
+  SparkleIcon,
+  TimerIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
+  WaypointsIcon,
+} from '@lucide/vue';
 import type { Breakdown, Insight } from '../shared/types';
 
 const props = defineProps<{
@@ -10,59 +25,65 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ filter: [patch: Record<string, string | null>] }>();
 
+/** The icon of each note, and the color of its subject. */
+const LOOKS: Record<Insight['kind'], [icon: Component, color: string]> = {
+  peak: [CalendarIcon, 'tone-blue'],
+  new_source: [GlobeIcon, 'tone-yellow'],
+  rising_page: [TrendingUpIcon, 'tone-coral'],
+  ai_assistants: [SparkleIcon, 'tone-yellow'],
+  deep_read: [BookOpenIcon, 'tone-blue'],
+  read_to_end: [MouseIcon, 'tone-coral'],
+  channel_shift: [WaypointsIcon, 'tone-yellow'],
+  fading_page: [TrendingDownIcon, 'tone-coral'],
+  device_gap: [SmartphoneIcon, 'tone-blue'],
+  channel_gap: [TimerIcon, 'tone-blue'],
+  top_page_share: [FilesIcon, 'tone-coral'],
+  quick_exits: [LogOutIcon, 'tone-blue'],
+  early_dropoff: [MouseIcon, 'tone-coral'],
+  best_time: [ClockIcon, 'tone-blue'],
+};
+
 const empty = computed(() =>
   props.data.period === 'all'
     ? 'Nothing unusual overall. Notes appear here when a day, a page or a source is different.'
     : `Nothing unusual in the ${props.period}. Notes appear here when a day, a page or a source is different.`,
 );
 
-function onInsightPage(insight: Insight): void {
-  if (insight.page) {
-    emit('filter', { page: insight.page, excludePage: null });
-  }
+/** The page that a click on the note opens. In the report of one page, it is open already. */
+function pageOf(insight: Insight): string | undefined {
+  return props.data.page ? undefined : insight.page;
 }
 
-function insightIcon({ tone, kind }: Insight) {
-  if (kind === 'best_time') {
-    return ClockIcon;
-  }
+function open(insight: Insight): void {
+  const page = pageOf(insight);
 
-  if (tone === 'good') {
-    return TrendingUpIcon;
+  if (page) {
+    emit('filter', { page, excludePage: null });
   }
-
-  if (tone === 'bad' || kind === 'channel_shift') {
-    return TrendingDownIcon;
-  }
-
-  return InfoIcon;
 }
 </script>
 
 <template>
-  <section class="panel insights" aria-labelledby="insights-title">
-    <h2 class="section-title" id="insights-title"><LightbulbIcon aria-hidden="true" />What stands out</h2>
-    <p v-if="data.insights.length === 0" class="muted">{{ empty }}</p>
+  <section class="insights" aria-labelledby="insights-title">
+    <h2 class="section-title" id="insights-title">What stands out</h2>
+    <p v-if="data.insights.length === 0" class="muted empty">{{ empty }}</p>
     <ol v-else>
-      <li v-for="(insight, index) in data.insights" :key="`${insight.kind}-${index}`">
-        <span
-          class="badge"
-          :data-tone="
-            insight.tone === 'neutral' && ['channel_shift', 'device_gap', 'channel_gap'].includes(insight.kind)
-              ? 'bad'
-              : insight.tone
-          "
-          aria-hidden="true"
+      <li v-for="insight in data.insights" :key="insight.kind" :class="LOOKS[insight.kind][1]">
+        <component
+          :is="pageOf(insight) ? 'button' : 'div'"
+          class="note"
+          :type="pageOf(insight) ? 'button' : undefined"
+          :title="pageOf(insight) ? `Open ${insight.name}` : undefined"
+          @click="open(insight)"
         >
-          <component :is="insightIcon(insight)" :size="20" />
-        </span>
-        <div class="copy">
-          <strong>{{ insight.lead }}</strong> {{ insight.text }}
-          <button v-if="insight.page && !data.page" type="button" class="insight-link" @click="onInsightPage(insight)">
-            Open page
-            <ArrowUpRightIcon class="size-3.5" aria-hidden="true" />
-          </button>
-        </div>
+          <span class="note-icon" aria-hidden="true"><component :is="LOOKS[insight.kind][0]" :size="17" /></span>
+          <span class="note-text">
+            <span class="note-label">{{ insight.label }}</span>
+            <strong>{{ insight.name }}</strong>
+            <span class="note-detail"> <b>{{ insight.figure }}</b> · {{ insight.detail }} </span>
+          </span>
+          <ArrowUpRightIcon v-if="pageOf(insight)" class="note-arrow" :size="15" aria-hidden="true" />
+        </component>
       </li>
     </ol>
   </section>
@@ -70,60 +91,93 @@ function insightIcon({ tone, kind }: Insight) {
 
 <style scoped>
 .insights {
-  display: grid;
-  gap: 10px;
+  min-width: 0;
 }
 
+/* One column next to the chart, and more of them below it on a tablet. */
 ol {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 14px 22px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 4px 28px;
+  margin-top: 8px;
 }
 
-li {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-}
-
-.badge {
-  flex: none;
-  color: var(--muted);
-}
-
-.badge[data-tone='good'] {
-  color: var(--green);
-}
-
-.badge[data-tone='bad'] {
-  color: #b5640a;
-}
-
-.copy {
-  min-width: 0;
-  color: var(--muted);
+.empty {
+  margin-top: 8px;
   font-size: 13px;
-  line-height: 1.45;
+}
+
+.note {
+  position: relative;
+  display: flex;
+  width: calc(100% + 16px);
+  gap: 11px;
+  margin-inline: -8px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: left;
+}
+
+button.note {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+button.note:hover {
+  background: var(--canvas);
+}
+
+button.note:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.note-icon {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--chart-wash);
+  color: var(--chart-line);
+}
+
+.note-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.note-label {
+  line-height: 16px;
+}
+
+strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 21px;
   overflow-wrap: anywhere;
 }
 
-.copy strong {
+b {
   color: var(--ink);
   font-weight: 600;
 }
 
-.insight-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--accent-dark);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
+/* Next to the short label, so the name and the detail keep the whole width. */
+.note-arrow {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  color: var(--subtle);
 }
 
-.insight-link:hover {
-  color: var(--accent);
+button.note:hover .note-arrow {
+  color: var(--ink);
 }
 </style>

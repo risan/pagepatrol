@@ -823,10 +823,17 @@ async fn a_report_over_all_sites_keeps_their_pages_apart() {
 async fn a_report_has_notes_about_what_stands_out() {
     let test = owner_at(NOW).await;
 
-    seed(&test.app, &repeat(12, json!({ "ago": HOUR, "hash": null })));
+    seed(&test.app, &repeat(12, json!({ "ago": HOUR, "hash": null, "referrer": "google.com", "group": "search" })));
 
-    assert_has(
-        &report(&test, "period=7d").await["insights"][0],
-        json!({ "kind": "peak", "tone": "good", "lead": "Busiest day: Sun, Dec 20.", "page": "home" }),
+    assert_eq!(
+        report(&test, "period=7d").await["insights"][0],
+        json!({
+            "kind": "peak",
+            "tone": "good",
+            "label": "Busiest day",
+            "name": "Sun, Dec 20",
+            "figure": "12 views",
+            "detail": "a typical day had none",
+        })
     );
 }

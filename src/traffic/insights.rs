@@ -16,10 +16,14 @@ const BEST_TIME_HOURS: usize = 3;
 pub struct Insight {
     pub kind: &'static str,
     pub tone: Tone,
-    /// A short opener that the page shows in bold. It ends with a period.
-    pub lead: String,
-    pub text: String,
-    /// The slug of a page that the note links to.
+    /// What the note is about, such as "Rising page".
+    pub label: &'static str,
+    /// Which one, such as the path of the page.
+    pub name: String,
+    pub figure: String,
+    /// What the figure is compared with.
+    pub detail: String,
+    /// The slug, when `name` is a page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<String>,
 }
@@ -32,15 +36,21 @@ pub enum Tone {
     Neutral,
 }
 
-fn insight(kind: &'static str, tone: Tone, lead: impl Into<String>, text: String) -> Insight {
-    Insight { kind, tone, lead: lead.into(), text, page: None }
+fn insight(kind: &'static str, tone: Tone, label: &'static str) -> Insight {
+    Insight { kind, tone, label, name: String::new(), figure: String::new(), detail: String::new(), page: None }
 }
 
 impl Insight {
-    fn about(mut self, page: &str) -> Insight {
-        self.page = Some(page.to_string());
+    fn of(self, name: impl Into<String>) -> Insight {
+        Insight { name: name.into(), ..self }
+    }
 
-        self
+    fn of_page(self, slug: &str, path: &str) -> Insight {
+        Insight { name: path.to_string(), page: Some(slug.to_string()), ..self }
+    }
+
+    fn with(self, figure: String, detail: String) -> Insight {
+        Insight { figure, detail, ..self }
     }
 }
 
@@ -76,6 +86,10 @@ fn share(part: i64, whole: i64) -> f64 {
 
 fn times(ratio: f64) -> String {
     format!("{}×", fixed(ratio, 1))
+}
+
+fn views(count: i64) -> String {
+    format!("{} {}", number(count), if count == 1 { "view" } else { "views" })
 }
 
 fn duration(seconds: f64) -> String {
@@ -127,6 +141,10 @@ pub fn median(mut values: Vec<i64>) -> f64 {
     }
 }
 
+fn capitalized(text: &str) -> String {
+    text[..1].to_uppercase() + &text[1..]
+}
+
 /// `label` is one that `Granularity::label` made.
 fn bucket_name(label: &str, granularity: Granularity, with_year: bool) -> String {
     match granularity {
@@ -173,56 +191,34 @@ fn peak(data: &Breakdown) -> Option<Insight> {
     let highest = value(bucket);
     let others = points.iter().enumerate().filter(|(other, _)| *other != index).map(|(_, point)| value(point));
     let typical = median(others.collect());
-    let base = typical.max(1.0);
 
-    if highest < 10 || (highest as f64) < 2.0 * base {
+    if highest < 10 || (highest as f64) < 2.0 * typical.max(1.0) {
         return None;
     }
 
-    let unit = match data.series.granularity {
-        Granularity::Hour => "hour",
-        Granularity::Day => "day",
-        Granularity::Month => "month",
+    let (label, unit) = match data.series.granularity {
+        Granularity::Hour => ("Busiest hour", "hour"),
+        Granularity::Day => ("Busiest day", "day"),
+        Granularity::Month => ("Busiest month", "month"),
     };
-    let noun = if by_visitors { "visitors" } else { "views" };
-    let mut text = if typical == 0.0 {
-        format!("{} {noun}. A typical {unit} had none.", number(highest))
+    let detail = if typical == 0.0 {
+        format!("a typical {unit} had none")
     } else {
-        format!("{} {noun}, {} a typical {unit}.", number(highest), times(highest as f64 / base))
+        format!("{} a typical {unit}", times(highest as f64 / typical))
     };
-    let views = bucket.point.views;
-    let page = bucket.top_page.as_ref().filter(|page| page.views > 0);
-    let source = bucket
-        .top_source
-        .as_ref()
-        .filter(|source| source.channel != Channel::Direct && views > 0 && at_least(share(source.views, views), 0.3));
-
-    if let Some(page) = page {
-        text += &format!(" {} led with {} views.", page.path, number(page.views));
-    }
-
-    if let Some(source) = source {
-        let of = if page.is_some() { "all views" } else { "the views" };
-
-        text += &format!(" {} sent {} of {of}.", source.name, percent(share(source.views, views)));
-    }
-
+    let figure = if by_visitors { format!("{} visitors", number(highest)) } else { views(highest) };
     let name = bucket_name(&bucket.point.bucket, data.series.granularity, data.period == Period::All);
-    let note = insight("peak", Tone::Good, format!("Busiest {unit}: {name}."), text);
 
-    Some(match page {
-        Some(page) => note.about(&page.slug),
-        None => note,
-    })
+    Some(insight("peak", Tone::Good, label).of(name).with(figure, detail))
 }
 
 fn new_source(data: &Breakdown) -> Option<Insight> {
     let before = previous_period(data.period).filter(|_| data.previous.views > 0)?;
     let new = data.referrers.iter().filter(|source| source.previous_views == 0 && source.views >= 5);
     let best = largest(new, |source| source.views as f64)?;
-    let text = format!("It sent {} views. It sent none in the {before}.", number(best.views));
+    let note = insight("new_source", Tone::Good, "New source").of(&best.name);
 
-    Some(insight("new_source", Tone::Good, format!("New source: {}.", best.name), text))
+    Some(note.with(views(best.views), format!("none in the {before}")))
 }
 
 fn rising_page(data: &Breakdown) -> Option<Insight> {
@@ -230,35 +226,31 @@ fn rising_page(data: &Breakdown) -> Option<Insight> {
     let growth = |page: &&PageRow| page.views - page.previous_views;
     let rising = data.pages.iter().filter(|page| page.views >= 2 * page.previous_views && growth(page) >= 10);
     let best = largest(rising, |page| growth(page) as f64)?;
-    let text = if best.previous_views == 0 {
-        format!("It had no views in the {before}. It has {} now.", number(best.views))
-    } else {
-        format!("Views went from {} to {}.", number(best.previous_views), number(best.views))
+    let detail = match best.previous_views {
+        0 => format!("none in the {before}"),
+        previous => format!("up from {}", number(previous)),
     };
+    let note = insight("rising_page", Tone::Good, "Rising page").of_page(&best.slug, &best.path);
 
-    Some(insight("rising_page", Tone::Good, format!("Rising: {}.", best.path), text).about(&best.slug))
+    Some(note.with(views(best.views), detail))
 }
 
 fn ai_assistants(data: &Breakdown) -> Option<Insight> {
     let channel = data.channels.iter().find(|row| row.channel == Channel::Ai && row.views >= 3)?;
     let assistants = data.referrers.iter().filter(|source| source.channel == Channel::Ai);
     let external = data.summary.totals.external_views.max(channel.views);
-    let mut text = format!(
-        "{} views ({}) came from AI assistants",
-        number(channel.views),
-        percent(share(channel.views, external))
-    );
+    let name = match largest(assistants, |source| source.views as f64) {
+        Some(top) => format!("Most from {}", top.name),
+        None => "Readers from AI chats".to_string(),
+    };
+    let is_up = data.period != Period::All && channel.previous_views > 0 && channel.previous_views < channel.views;
+    let detail = if is_up {
+        format!("up from {}", number(channel.previous_views))
+    } else {
+        format!("{} of external views", percent(share(channel.views, external)))
+    };
 
-    match largest(assistants, |source| source.views as f64) {
-        Some(top) => text += &format!(", most from {}.", top.name),
-        None => text.push('.'),
-    }
-
-    if data.period != Period::All && channel.previous_views > 0 && channel.previous_views < channel.views {
-        text += &format!(" Up from {}.", number(channel.previous_views));
-    }
-
-    Some(insight("ai_assistants", Tone::Good, "AI assistants send readers.", text))
+    Some(insight("ai_assistants", Tone::Good, "AI assistants").of(name).with(views(channel.views), detail))
 }
 
 fn deep_read(data: &Breakdown) -> Option<Insight> {
@@ -272,13 +264,15 @@ fn deep_read(data: &Breakdown) -> Option<Insight> {
         .filter_map(|(index, page)| Some((index, page, page.avg_engaged_seconds?)))
         .filter(|(_, _, seconds)| at_least(*seconds, threshold));
     let (index, page, seconds) = largest(read, |(_, _, seconds)| *seconds)?;
-    let mut text = format!("Readers stay {} on it, {} your average.", duration(seconds), times(seconds / average));
+    let mut detail = format!("{} the average", times(seconds / average));
 
     if index >= 3 {
-        text += &format!(" It is only #{} by views.", index + 1);
+        detail += &format!(", #{} by views", index + 1);
     }
 
-    Some(insight("deep_read", Tone::Good, format!("Read closely: {}.", page.path), text).about(&page.slug))
+    let note = insight("deep_read", Tone::Good, "Read closely").of_page(&page.slug, &page.path);
+
+    Some(note.with(duration(seconds), detail))
 }
 
 /// Pages with enough measured views, and how far their readers scroll.
@@ -286,26 +280,29 @@ fn scrolled(data: &Breakdown) -> impl Iterator<Item = (&PageRow, f64)> {
     data.pages.iter().filter(|page| page.scroll_views >= 10).filter_map(|page| Some((page, page.avg_scroll_depth?)))
 }
 
-fn scroll_text(page: &PageRow, depth: f64) -> String {
-    let depth = percent(depth / 100.0);
+fn scroll_note(data: &Breakdown, note: Insight, page: &PageRow, depth: f64) -> Insight {
+    let figure = format!("{} deep", percent(depth / 100.0));
+    // In the report of one page, the average is the page itself.
+    let detail = match data.summary.totals.avg_scroll_depth.filter(|_| data.page.is_none()) {
+        Some(average) => format!("{} on average", percent(average / 100.0)),
+        None => format!("across {}", views(page.scroll_views)),
+    };
 
-    format!("Average depth was {depth} across {} measured page views.", number(page.scroll_views))
+    note.of_page(&page.slug, &page.path).with(figure, detail)
 }
 
 fn read_to_end(data: &Breakdown) -> Option<Insight> {
     let deep = scrolled(data).filter(|(_, depth)| at_least(*depth, 75.0));
     let (page, depth) = largest(deep, |(_, depth)| *depth)?;
-    let lead = format!("Deep scrolling on {}.", page.path);
 
-    Some(insight("read_to_end", Tone::Good, lead, scroll_text(page, depth)).about(&page.slug))
+    Some(scroll_note(data, insight("read_to_end", Tone::Good, "Deep scrolling"), page, depth))
 }
 
 fn early_dropoff(data: &Breakdown) -> Option<Insight> {
     let short = scrolled(data).filter(|(_, depth)| *depth < 35.0);
     let (page, depth) = largest(short, |(_, depth)| -depth)?;
-    let lead = format!("Short scrolls on {}.", page.path);
 
-    Some(insight("early_dropoff", Tone::Bad, lead, scroll_text(page, depth)).about(&page.slug))
+    Some(scroll_note(data, insight("early_dropoff", Tone::Bad, "Short scrolls"), page, depth))
 }
 
 fn channel_shift(data: &Breakdown) -> Option<Insight> {
@@ -326,23 +323,14 @@ fn channel_shift(data: &Breakdown) -> Option<Insight> {
         return None;
     }
 
-    let up = now > before;
-    let name = channel_name(channel);
-    let more = if up { "More" } else { "Fewer" };
-    let lead = match channel {
-        Channel::Direct => format!("{more} direct visits."),
-        _ => format!("{more} visits from {name}."),
+    let (tone, label, from) = if now > before {
+        (Tone::Good, "Bigger share", "up from")
+    } else {
+        (Tone::Neutral, "Smaller share", "down from")
     };
-    let text = format!(
-        "{}{} brought {} of views, {} from {}.",
-        name[..1].to_uppercase(),
-        &name[1..],
-        percent(now),
-        if up { "up" } else { "down" },
-        percent(before)
-    );
+    let note = insight("channel_shift", tone, label).of(capitalized(channel_name(channel)));
 
-    Some(insight("channel_shift", if up { Tone::Good } else { Tone::Neutral }, lead, text))
+    Some(note.with(format!("{} of external views", percent(now)), format!("{from} {}", percent(before))))
 }
 
 fn fading_page(data: &Breakdown, previous_pages: &[TopPage]) -> Option<Insight> {
@@ -360,9 +348,9 @@ fn fading_page(data: &Breakdown, previous_pages: &[TopPage]) -> Option<Insight> 
         })
         .filter(|(page, now)| page.views >= 20 && 2 * now <= page.views);
     let (page, now) = largest(fading, |(page, now)| (page.views - now) as f64)?;
-    let text = format!("Views fell from {} to {}.", number(page.views), number(now));
+    let note = insight("fading_page", Tone::Bad, "Fading page").of_page(&page.slug, &page.path);
 
-    Some(insight("fading_page", Tone::Bad, format!("Fading: {}.", page.path), text).about(&page.slug))
+    Some(note.with(views(now), format!("down from {}", number(page.views))))
 }
 
 fn device_gap(data: &Breakdown) -> Option<Insight> {
@@ -375,10 +363,10 @@ fn device_gap(data: &Breakdown) -> Option<Insight> {
         return None;
     }
 
-    let (first, second) = if mobile < desktop { ("Mobile", "Desktop") } else { ("Desktop", "Mobile") };
-    let text = format!("They stay {} on average. {second} readers stay {}.", duration(shorter), duration(longer));
+    let (first, second) = if mobile < desktop { ("Mobile", "desktop") } else { ("Desktop", "mobile") };
+    let note = insight("device_gap", Tone::Neutral, "Leave sooner").of(format!("{first} readers"));
 
-    Some(insight("device_gap", Tone::Neutral, format!("{first} readers leave sooner."), text))
+    Some(note.with(duration(shorter), format!("{second} readers stay {}", duration(longer))))
 }
 
 fn channel_gap(data: &Breakdown) -> Option<Insight> {
@@ -395,34 +383,28 @@ fn channel_gap(data: &Breakdown) -> Option<Insight> {
         return None;
     }
 
-    let text = format!(
-        "They stay {}, {} longer than visitors from {} ({}).",
-        duration(long),
-        times(long / short),
-        channel_name(shortest),
-        duration(short)
-    );
+    let note = insight("channel_gap", Tone::Neutral, "Read longest").of(format!("From {}", channel_name(longest)));
 
-    Some(insight("channel_gap", Tone::Neutral, format!("Visitors from {} read longest.", channel_name(longest)), text))
+    Some(note.with(duration(long), format!("only {} from {}", duration(short), channel_name(shortest))))
 }
 
 fn top_page_share(data: &Breakdown) -> Option<Insight> {
-    let views = data.summary.totals.views;
+    let all = data.summary.totals.views;
 
-    if data.page.is_some() || data.pages.len() < 3 || views <= 0 {
+    if data.page.is_some() || data.pages.len() < 3 || all <= 0 {
         return None;
     }
 
     let top = &data.pages[0];
-    let share = share(top.views, views);
+    let share = share(top.views, all);
 
     if !at_least(share, 0.4) {
         return None;
     }
 
-    let text = format!("{} brought {} of all views.", top.path, percent(share));
+    let note = insight("top_page_share", Tone::Neutral, "Most viewed page").of_page(&top.slug, &top.path);
 
-    Some(insight("top_page_share", Tone::Neutral, "One page brings a large share of views.", text).about(&top.slug))
+    Some(note.with(views(top.views), format!("{} of all views", percent(share))))
 }
 
 fn quick_exits(data: &Breakdown) -> Option<Insight> {
@@ -433,9 +415,9 @@ fn quick_exits(data: &Breakdown) -> Option<Insight> {
         return None;
     }
 
-    let text = format!("{} of page views ended within 10 seconds.", percent(share));
+    let note = insight("quick_exits", Tone::Bad, "Quick exits").of("Gone within 10 seconds");
 
-    Some(insight("quick_exits", Tone::Bad, "Quick exits.", text))
+    Some(note.with(views(shortest.views), format!("{} of measured views", percent(share))))
 }
 
 fn best_time(data: &Breakdown) -> Option<Insight> {
@@ -445,35 +427,30 @@ fn best_time(data: &Breakdown) -> Option<Insight> {
         return None;
     }
 
-    let mut by_day = [0; 7];
-    let mut by_hour = [0; 24];
+    let mut week = [[0; 24]; 7];
 
     for row in &data.hours {
-        by_day[row.day] += row.views;
-        by_hour[row.hour] += row.views;
+        week[row.day][row.hour] += row.views;
     }
 
-    if by_day.iter().sum::<i64>() < 50 {
+    if week.iter().flatten().sum::<i64>() < 50 {
         return None;
     }
 
-    let day = largest(0..7, |day| by_day[*day] as f64)?;
-    let hours = |start: &usize| (0..BEST_TIME_HOURS).map(|hour| by_hour[(start + hour) % 24]).sum::<i64>() as f64;
-    let start = largest(0..24, hours)?;
-    let text = format!(
-        "Most views come on {}, between {start:02}:00 and {:02}:00 ({}).",
-        DAYS[day],
-        (start + BEST_TIME_HOURS) % 24,
-        offset_name(data.tz_offset)
-    );
+    let day = largest(0..7, |day| week[*day].iter().sum::<i64>() as f64)?;
+    // Only hours of that day: the busiest hours of the whole week can be quiet on it.
+    let hours = |start: &usize| week[day][*start..start + BEST_TIME_HOURS].iter().sum::<i64>() as f64;
+    let start = largest(0..=24 - BEST_TIME_HOURS, hours)?;
+    let hours = format!("{start:02}:00–{:02}:00", (start + BEST_TIME_HOURS) % 24);
+    let note = insight("best_time", Tone::Neutral, "Best time to publish").of(DAYS[day]);
 
-    Some(insight("best_time", Tone::Neutral, "Best time to publish.", text))
+    Some(note.with(hours, format!("most views, {}", offset_name(data.tz_offset))))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::traffic::report::{ChannelRow, Device, EngagementBin, HourRow, Point, Referrer, TopSource, Totals};
+    use crate::traffic::report::{ChannelRow, Device, EngagementBin, HourRow, Point, Referrer, Totals};
 
     fn report() -> Breakdown {
         let mut data = Breakdown { period: Period::Days30, ..Breakdown::default() };
@@ -497,7 +474,12 @@ mod tests {
     fn assert_note(note: Option<Insight>, tone: Tone, words: &str) {
         let note = note.expect("a note");
 
-        assert_eq!((format!("{} {}", note.lead, note.text).as_str(), note.tone), (words, tone));
+        assert_eq!(
+            (format!("{} | {} | {} | {}", note.label, note.name, note.figure, note.detail).as_str(), note.tone),
+            (words, tone)
+        );
+        // `row` makes the slug out of the path, and only pages have a path as their name.
+        assert_eq!(note.page.as_deref(), note.name.starts_with('/').then(|| note.name.trim_matches('/')));
     }
 
     fn with_points(visitors: &[i64]) -> Breakdown {
@@ -522,24 +504,20 @@ mod tests {
 
     #[test]
     fn the_busiest_point() {
-        let mut data = with_points(&[10, 0, 30, 10]);
+        let data = with_points(&[10, 0, 30, 10]);
 
-        assert_note(peak(&data), Tone::Good, "Busiest day: Wed, Jun 3. 30 visitors, 3.0× a typical day.");
+        assert_note(peak(&data), Tone::Good, "Busiest day | Wed, Jun 3 | 30 visitors | 3.0× a typical day");
 
-        let busiest = &mut data.series.points[2];
-
-        busiest.top_page = Some(TopPage { slug: "a".into(), path: "/a/".into(), views: 1200 });
-        busiest.top_source = Some(TopSource { name: "X".into(), channel: Channel::Social, views: 30 });
-        assert_note(
-            peak(&data),
-            Tone::Good,
-            "Busiest day: Wed, Jun 3. 30 visitors, 3.0× a typical day. /a/ led with 1,200 views. X sent 30% of all views.",
-        );
-        assert_eq!(peak(&data).unwrap().page.as_deref(), Some("a"));
         assert_note(
             peak(&with_points(&[0, 0, 10])),
             Tone::Good,
-            "Busiest day: Wed, Jun 3. 10 visitors. A typical day had none.",
+            "Busiest day | Wed, Jun 3 | 10 visitors | a typical day had none",
+        );
+
+        assert_note(
+            peak(&with_points(&[0, 1, 10])),
+            Tone::Good,
+            "Busiest day | Wed, Jun 3 | 10 visitors | 20.0× a typical day",
         );
 
         for quiet in [&[0, 9][..], &[19, 10, 10], &[50]] {
@@ -565,19 +543,18 @@ mod tests {
             source("Claude", Channel::Ai, 5, 0),
             source("ChatGPT", Channel::Ai, 7, 2),
         ];
-        assert_note(
-            new_source(&data),
-            Tone::Good,
-            "New source: Claude. It sent 5 views. It sent none in the previous 30 days.",
-        );
+        assert_note(new_source(&data), Tone::Good, "New source | Claude | 5 views | none in the previous 30 days");
 
         data.summary.totals.external_views = 48;
         data.channels =
             vec![ChannelRow { channel: Channel::Ai, views: 12, previous_views: 2, ..ChannelRow::default() }];
+        assert_note(ai_assistants(&data), Tone::Good, "AI assistants | Most from ChatGPT | 12 views | up from 2");
+
+        data.channels[0].previous_views = 0;
         assert_note(
             ai_assistants(&data),
             Tone::Good,
-            "AI assistants send readers. 12 views (25%) came from AI assistants, most from ChatGPT. Up from 2.",
+            "AI assistants | Most from ChatGPT | 12 views | 25% of external views",
         );
 
         data.referrers[1].views = 4;
@@ -590,22 +567,18 @@ mod tests {
         let mut data = report();
 
         data.pages = vec![row("/a/", 60, 45), row("/b/", 24, 12), row("/c/", 10, 0)];
-        assert_note(rising_page(&data), Tone::Good, "Rising: /b/. Views went from 12 to 24.");
+        assert_note(rising_page(&data), Tone::Good, "Rising page | /b/ | 24 views | up from 12");
         data.pages.remove(1);
-        assert_note(
-            rising_page(&data),
-            Tone::Good,
-            "Rising: /c/. It had no views in the previous 30 days. It has 10 now.",
-        );
+        assert_note(rising_page(&data), Tone::Good, "Rising page | /c/ | 10 views | none in the previous 30 days");
 
         let before = |slug: &str, views| TopPage { slug: slug.into(), path: format!("/{slug}/"), views };
         let previous = [before("a", 119), before("c", 20), before("gone", 30)];
 
-        assert_note(fading_page(&data, &previous), Tone::Bad, "Fading: /gone/. Views fell from 30 to 0.");
+        assert_note(fading_page(&data, &previous), Tone::Bad, "Fading page | /gone/ | 0 views | down from 30");
 
         // A page can be behind the end of a full list.
         data.pages.resize_with(PAGE_LIST_LIMIT, || row("/x/", 1, 1));
-        assert_note(fading_page(&data, &previous), Tone::Bad, "Fading: /c/. Views fell from 20 to 10.");
+        assert_note(fading_page(&data, &previous), Tone::Bad, "Fading page | /c/ | 10 views | down from 20");
 
         data.page = Some("a".to_string());
         assert!(rising_page(&data).is_none() && fading_page(&data, &previous).is_none());
@@ -627,21 +600,10 @@ mod tests {
         data.summary.totals.avg_engaged_seconds = Some(50.0);
         data.pages =
             vec![read("/a/", 74.9, 34.9), read("/b/", 10.0, 35.0), read("/c/", 10.0, 74.0), read("/d/", 125.0, 80.4)];
-        assert_note(
-            deep_read(&data),
-            Tone::Good,
-            "Read closely: /d/. Readers stay 2m 05s on it, 2.5× your average. It is only #4 by views.",
-        );
-        assert_note(
-            read_to_end(&data),
-            Tone::Good,
-            "Deep scrolling on /d/. Average depth was 80% across 10 measured page views.",
-        );
-        assert_note(
-            early_dropoff(&data),
-            Tone::Bad,
-            "Short scrolls on /a/. Average depth was 35% across 10 measured page views.",
-        );
+        assert_note(deep_read(&data), Tone::Good, "Read closely | /d/ | 2m 05s | 2.5× the average, #4 by views");
+        assert_note(read_to_end(&data), Tone::Good, "Deep scrolling | /d/ | 80% deep | across 10 views");
+        data.summary.totals.avg_scroll_depth = Some(56.1);
+        assert_note(early_dropoff(&data), Tone::Bad, "Short scrolls | /a/ | 35% deep | 56% on average");
 
         data.pages.pop();
         data.pages.remove(0);
@@ -649,7 +611,11 @@ mod tests {
 
         data.engagement.bins = vec![EngagementBin { views: 8, ..EngagementBin::default() }];
         data.engagement.total = 20;
-        assert_note(quick_exits(&data), Tone::Bad, "Quick exits. 40% of page views ended within 10 seconds.");
+        assert_note(
+            quick_exits(&data),
+            Tone::Bad,
+            "Quick exits | Gone within 10 seconds | 8 views | 40% of measured views",
+        );
         data.engagement.total = 21;
         assert!(quick_exits(&data).is_none());
     }
@@ -669,21 +635,17 @@ mod tests {
         data.summary.totals = Totals { external_views: 100, views: 100, ..Totals::default() };
         data.previous.external_views = 100;
         data.channels = vec![channel(Channel::Search, 45, 35, 30.0), channel(Channel::Ai, 5, 14, 61.0)];
-        assert_note(
-            channel_shift(&data),
-            Tone::Good,
-            "More visits from search. Search brought 45% of views, up from 35%.",
-        );
+        assert_note(channel_shift(&data), Tone::Good, "Bigger share | Search | 45% of external views | up from 35%");
         assert_note(
             channel_gap(&data),
             Tone::Neutral,
-            "Visitors from AI assistants read longest. They stay 1m 01s, 2.0× longer than visitors from search (30s).",
+            "Read longest | From AI assistants | 1m 01s | only 30s from search",
         );
         data.channels = vec![channel(Channel::Direct, 20, 50, 90.0), channel(Channel::Search, 45, 36, 30.0)];
         assert_note(
             channel_shift(&data),
             Tone::Neutral,
-            "Fewer direct visits. Direct visits brought 20% of views, down from 50%.",
+            "Smaller share | Direct visits | 20% of external views | down from 50%",
         );
         assert!(channel_gap(&data).is_none());
 
@@ -695,20 +657,12 @@ mod tests {
         };
 
         data.devices = vec![device("desktop", 45.0), device("mobile", 30.0)];
-        assert_note(
-            device_gap(&data),
-            Tone::Neutral,
-            "Mobile readers leave sooner. They stay 30s on average. Desktop readers stay 45s.",
-        );
+        assert_note(device_gap(&data), Tone::Neutral, "Leave sooner | Mobile readers | 30s | desktop readers stay 45s");
         data.devices[0].avg_engaged_seconds = Some(44.0);
         assert!(device_gap(&data).is_none());
 
         data.pages = vec![row("/a/", 40, 0), row("/b/", 1, 0), row("/c/", 1, 0)];
-        assert_note(
-            top_page_share(&data),
-            Tone::Neutral,
-            "One page brings a large share of views. /a/ brought 40% of all views.",
-        );
+        assert_note(top_page_share(&data), Tone::Neutral, "Most viewed page | /a/ | 40 views | 40% of all views");
         data.pages.pop();
         assert!(top_page_share(&data).is_none());
     }
@@ -719,13 +673,14 @@ mod tests {
         let hour = |day, hour, views| HourRow { day, hour, views };
 
         data.tz_offset = -210;
-        data.hours = vec![hour(1, 23, 20), hour(1, 0, 20), hour(4, 10, 10)];
+        // 10:00 is the busiest hour of the week, but it is quiet on the busiest day.
+        data.hours = vec![hour(1, 23, 20), hour(1, 0, 2), hour(3, 10, 14), hour(4, 10, 14)];
         assert_note(
             best_time(&data),
             Tone::Neutral,
-            "Best time to publish. Most views come on Tuesdays, between 22:00 and 01:00 (UTC−3:30).",
+            "Best time to publish | Tuesdays | 21:00–00:00 | most views, UTC−3:30",
         );
-        data.hours[2].views = 9;
+        data.hours[2].views = 13;
         assert!(best_time(&data).is_none());
     }
 

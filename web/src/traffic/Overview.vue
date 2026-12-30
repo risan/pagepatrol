@@ -575,269 +575,280 @@ function tickText(value: number, kind: MetricKind): string {
 
 <template>
   <div class="overview">
-    <Insights :data="data" :period="periodPhrase" @filter="emit('filter', $event)" />
-
     <section class="panel activity-panel" :class="metricTones[metric]" aria-label="Main numbers">
       <Stats :data="data" @filter="emit('filter', $event)" />
-      <header class="chart-heading">
-        <div class="card-heading">
-          <h2 class="section-title">{{ chartTitle }}</h2>
-          <CardHelp :title="chartTitle" :text="metricDefinition.help" />
-        </div>
-        <div class="flex gap-1">
-          <ChartNotes :items="notes" :error="noteError" :save="saveNotes" :day="lastDay" />
-          <ViewDataButton @click="tableOpen = true" />
-        </div>
-      </header>
+      <div class="chart-and-notes">
+        <div class="chart-column">
+          <header class="chart-heading">
+            <div class="card-heading">
+              <h2 class="section-title">{{ chartTitle }}</h2>
+              <CardHelp :title="chartTitle" :text="metricDefinition.help" />
+            </div>
+            <div class="flex gap-1">
+              <ChartNotes :items="notes" :error="noteError" :save="saveNotes" :day="lastDay" />
+              <ViewDataButton @click="tableOpen = true" />
+            </div>
+          </header>
 
-      <div class="chart-legend">
-        <span class="legend-current">
-          <span class="legend-current-line" aria-hidden="true" />
-          {{ capitalize(periodPhrase) }}
-        </span>
-        <button
-          v-if="metricHasPrevious"
-          type="button"
-          class="previous-toggle"
-          :aria-pressed="previousVisible"
-          :aria-label="`${previousVisible ? 'Hide' : 'Show'} ${PERIOD_WORDS[data.period].before}`"
-          @click="showPrevious = !showPrevious"
-        >
-          <span class="legend-previous-line" aria-hidden="true" />
-          {{ capitalize(PERIOD_WORDS[data.period].before) }}
-        </button>
-      </div>
-
-      <div ref="chartHost" class="chart-host">
-        <svg
-          v-if="currentSeries.length > 0"
-          ref="chartSvg"
-          class="chart-canvas"
-          :viewBox="`0 0 ${chartModel.width} ${chartModel.height}`"
-          role="group"
-          tabindex="0"
-          :aria-label="chartAccessibleLabel"
-          @pointermove="onPointerMove"
-          @click="selectFromPointer"
-          aria-haspopup="dialog"
-          @pointerleave="onPointerLeave"
-          @focus="onFocus"
-          @keydown="onChartKeydown"
-          @blur="activeIndex = null"
-        >
-          <g v-for="tick in chartModel.ticks" :key="tick.value">
-            <line
-              :x1="chartModel.margin.left"
-              :x2="chartModel.width - chartModel.margin.right"
-              :y1="tick.y"
-              :y2="tick.y"
-              :stroke="tick.value === 0 ? 'var(--line-strong)' : 'var(--line)'"
-              stroke-width="1"
-            />
-            <text :x="chartModel.margin.left - 10" :y="tick.y + 4" text-anchor="end" fill="var(--muted)" font-size="11">
-              {{ tick.label }}
-            </text>
-          </g>
-          <path :d="chartModel.areaPath" fill="var(--chart-wash)" />
-          <path
-            v-if="previousVisible && chartModel.previousPath"
-            :d="chartModel.previousPath"
-            fill="none"
-            stroke="var(--line-strong)"
-            stroke-dasharray="4 4"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path
-            v-if="chartModel.currentPath"
-            :d="chartModel.currentPath"
-            fill="none"
-            stroke="var(--chart-line)"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path
-            v-if="chartModel.partialPath && currentSeries.length > 1"
-            :d="chartModel.partialPath"
-            fill="none"
-            stroke="var(--chart-line)"
-            stroke-width="2"
-            stroke-dasharray="5 4"
-            stroke-linecap="round"
-          />
-          <circle
-            v-for="dot in chartModel.previousDots"
-            :key="`previous-${dot.index}`"
-            :cx="dot.x"
-            :cy="dot.y"
-            r="2.5"
-            fill="var(--panel)"
-            stroke="var(--line-strong)"
-            stroke-width="1.5"
-          />
-          <circle
-            v-for="dot in chartModel.dots"
-            :key="`current-${dot.index}`"
-            :cx="dot.x"
-            :cy="dot.y"
-            r="2.4"
-            fill="var(--panel)"
-            stroke="var(--chart-line)"
-            stroke-width="1.5"
-          />
-          <g v-if="chartModel.peak" aria-hidden="true">
-            <circle
-              :cx="chartModel.peak.x"
-              :cy="chartModel.peak.y"
-              r="4"
-              fill="var(--chart-line)"
-              stroke="var(--panel)"
-              stroke-width="2"
-            />
-            <text
-              :x="chartModel.peak.x > chartModel.width / 2 ? chartModel.peak.x - 8 : chartModel.peak.x + 8"
-              :y="Math.max(chartModel.margin.top + 10, chartModel.peak.y - 10)"
-              :text-anchor="chartModel.peak.x > chartModel.width / 2 ? 'end' : 'start'"
-              fill="var(--ink)"
-              stroke="var(--panel)"
-              stroke-width="4"
-              stroke-linejoin="round"
-              paint-order="stroke"
-              font-size="11"
-              font-weight="600"
-            >
-              {{ chartModel.peak.label }} · {{ chartModel.peak.date }}
-            </text>
-          </g>
-          <g v-if="activePoint">
-            <line
-              :x1="chartModel.x(activePoint.index)"
-              :x2="chartModel.x(activePoint.index)"
-              :y1="chartModel.margin.top"
-              :y2="chartModel.margin.top + chartModel.plotHeight"
-              stroke="var(--line-strong)"
-              stroke-width="1"
-              stroke-dasharray="3 3"
-            />
-            <circle
-              v-if="chartModel.currentValues[activePoint.index] !== null"
-              :cx="chartModel.x(activePoint.index)"
-              :cy="chartModel.y(chartModel.currentValues[activePoint.index] ?? 0)"
-              r="4.5"
-              fill="var(--chart-line)"
-              stroke="var(--panel)"
-              stroke-width="2"
-            />
-            <circle
-              v-if="previousVisible && chartModel.previousValues[activePoint.index] !== null"
-              :cx="chartModel.x(activePoint.index)"
-              :cy="chartModel.y(chartModel.previousValues[activePoint.index] ?? 0)"
-              r="4"
-              fill="var(--subtle)"
-              stroke="var(--panel)"
-              stroke-width="2"
-            />
-          </g>
-          <text
-            v-for="(label, index) in chartModel.labels"
-            :key="`${label.label}-${index}`"
-            :x="label.x"
-            :y="chartModel.height - 8"
-            :text-anchor="label.anchor"
-            fill="var(--muted)"
-            font-size="11"
-          >
-            {{ label.label }}
-          </text>
-          <g
-            v-for="[index] in markers"
-            :key="'note-' + index"
-            :transform="'translate(' + chartModel.x(index) + ',0)'"
-            pointer-events="none"
-            aria-hidden="true"
-          >
-            <line
-              :y1="chartModel.margin.top"
-              :y2="chartModel.height - chartModel.margin.bottom"
-              stroke="var(--accent)"
-              stroke-opacity=".48"
-              stroke-dasharray="3 3"
-            />
-            <circle :cy="chartModel.margin.top - 8" r="4" fill="var(--accent)" stroke="var(--panel)" />
-          </g>
-        </svg>
-        <p v-else class="chart-empty">No time series is available for this period.</p>
-
-        <div
-          v-if="activePoint"
-          class="chart-tooltip pointer-events-none absolute top-3 z-10 w-56 rounded-lg p-3 text-xs shadow-lg backdrop-blur"
-          :style="{
-            left: `${Math.max(4, Math.min(chartModel.x(activePoint.index) + 14, chartModel.width - 240))}px`,
-          }"
-          role="tooltip"
-        >
-          <p class="chart-tooltip-date">
-            {{ bucketLong(activePoint.point.bucket, granularity)
-            }}{{ ongoing && activePoint.index === currentSeries.length - 1 ? ' · so far' : '' }}
-          </p>
-          <p v-for="(note, i) in markers.get(activePoint.index)?.slice(0, 2)" :key="i" class="chart-note">
-            {{ formatDay(note.date) }} · {{ note.text }}
-          </p>
-          <div class="mt-2 flex items-center justify-between gap-3">
-            <span>{{ metricDefinition.label }}</span>
-            <strong class="font-semibold tabular-nums">{{
-              formatMetric(metricDefinition.kind, currentMetricValue(activePoint.point))
-            }}</strong>
-          </div>
-          <div
-            v-if="previousVisible && activePoint.previousPoint"
-            class="mt-1.5 flex items-center justify-between gap-3 border-t pt-1.5"
-          >
-            <span class="chart-tooltip-muted">{{ capitalize(PERIOD_WORDS[data.period].before) }}</span>
-            <span class="font-medium tabular-nums">
-              {{ formatMetric(metricDefinition.kind, activePoint.previousPoint[metric]) }}
-              <span v-if="activeDelta" class="chart-tooltip-muted ml-1">({{ activeDelta }})</span>
+          <div class="chart-legend">
+            <span class="legend-current">
+              <span class="legend-current-line" aria-hidden="true" />
+              {{ capitalize(periodPhrase) }}
             </span>
+            <button
+              v-if="metricHasPrevious"
+              type="button"
+              class="previous-toggle"
+              :aria-pressed="previousVisible"
+              :aria-label="`${previousVisible ? 'Hide' : 'Show'} ${PERIOD_WORDS[data.period].before}`"
+              @click="showPrevious = !showPrevious"
+            >
+              <span class="legend-previous-line" aria-hidden="true" />
+              {{ capitalize(PERIOD_WORDS[data.period].before) }}
+            </button>
           </div>
-          <div v-if="metric !== 'visitors'" class="mt-1.5 flex items-center justify-between gap-3">
-            <span class="chart-tooltip-muted">Visitors</span>
-            <span class="font-medium tabular-nums">{{ formatNumber(activePoint.point.visitors) }}</span>
+
+          <div ref="chartHost" class="chart-host">
+            <svg
+              v-if="currentSeries.length > 0"
+              ref="chartSvg"
+              class="chart-canvas"
+              :viewBox="`0 0 ${chartModel.width} ${chartModel.height}`"
+              role="group"
+              tabindex="0"
+              :aria-label="chartAccessibleLabel"
+              @pointermove="onPointerMove"
+              @click="selectFromPointer"
+              aria-haspopup="dialog"
+              @pointerleave="onPointerLeave"
+              @focus="onFocus"
+              @keydown="onChartKeydown"
+              @blur="activeIndex = null"
+            >
+              <g v-for="tick in chartModel.ticks" :key="tick.value">
+                <line
+                  :x1="chartModel.margin.left"
+                  :x2="chartModel.width - chartModel.margin.right"
+                  :y1="tick.y"
+                  :y2="tick.y"
+                  :stroke="tick.value === 0 ? 'var(--line-strong)' : 'var(--line)'"
+                  stroke-width="1"
+                />
+                <text
+                  :x="chartModel.margin.left - 10"
+                  :y="tick.y + 4"
+                  text-anchor="end"
+                  fill="var(--muted)"
+                  font-size="11"
+                >
+                  {{ tick.label }}
+                </text>
+              </g>
+              <path :d="chartModel.areaPath" fill="var(--chart-wash)" />
+              <path
+                v-if="previousVisible && chartModel.previousPath"
+                :d="chartModel.previousPath"
+                fill="none"
+                stroke="var(--line-strong)"
+                stroke-dasharray="4 4"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                v-if="chartModel.currentPath"
+                :d="chartModel.currentPath"
+                fill="none"
+                stroke="var(--chart-line)"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                v-if="chartModel.partialPath && currentSeries.length > 1"
+                :d="chartModel.partialPath"
+                fill="none"
+                stroke="var(--chart-line)"
+                stroke-width="2"
+                stroke-dasharray="5 4"
+                stroke-linecap="round"
+              />
+              <circle
+                v-for="dot in chartModel.previousDots"
+                :key="`previous-${dot.index}`"
+                :cx="dot.x"
+                :cy="dot.y"
+                r="2.5"
+                fill="var(--panel)"
+                stroke="var(--line-strong)"
+                stroke-width="1.5"
+              />
+              <circle
+                v-for="dot in chartModel.dots"
+                :key="`current-${dot.index}`"
+                :cx="dot.x"
+                :cy="dot.y"
+                r="2.4"
+                fill="var(--panel)"
+                stroke="var(--chart-line)"
+                stroke-width="1.5"
+              />
+              <g v-if="chartModel.peak" aria-hidden="true">
+                <circle
+                  :cx="chartModel.peak.x"
+                  :cy="chartModel.peak.y"
+                  r="4"
+                  fill="var(--chart-line)"
+                  stroke="var(--panel)"
+                  stroke-width="2"
+                />
+                <text
+                  :x="chartModel.peak.x > chartModel.width / 2 ? chartModel.peak.x - 8 : chartModel.peak.x + 8"
+                  :y="Math.max(chartModel.margin.top + 10, chartModel.peak.y - 10)"
+                  :text-anchor="chartModel.peak.x > chartModel.width / 2 ? 'end' : 'start'"
+                  fill="var(--ink)"
+                  stroke="var(--panel)"
+                  stroke-width="4"
+                  stroke-linejoin="round"
+                  paint-order="stroke"
+                  font-size="11"
+                  font-weight="600"
+                >
+                  {{ chartModel.peak.label }} · {{ chartModel.peak.date }}
+                </text>
+              </g>
+              <g v-if="activePoint">
+                <line
+                  :x1="chartModel.x(activePoint.index)"
+                  :x2="chartModel.x(activePoint.index)"
+                  :y1="chartModel.margin.top"
+                  :y2="chartModel.margin.top + chartModel.plotHeight"
+                  stroke="var(--line-strong)"
+                  stroke-width="1"
+                  stroke-dasharray="3 3"
+                />
+                <circle
+                  v-if="chartModel.currentValues[activePoint.index] !== null"
+                  :cx="chartModel.x(activePoint.index)"
+                  :cy="chartModel.y(chartModel.currentValues[activePoint.index] ?? 0)"
+                  r="4.5"
+                  fill="var(--chart-line)"
+                  stroke="var(--panel)"
+                  stroke-width="2"
+                />
+                <circle
+                  v-if="previousVisible && chartModel.previousValues[activePoint.index] !== null"
+                  :cx="chartModel.x(activePoint.index)"
+                  :cy="chartModel.y(chartModel.previousValues[activePoint.index] ?? 0)"
+                  r="4"
+                  fill="var(--subtle)"
+                  stroke="var(--panel)"
+                  stroke-width="2"
+                />
+              </g>
+              <text
+                v-for="(label, index) in chartModel.labels"
+                :key="`${label.label}-${index}`"
+                :x="label.x"
+                :y="chartModel.height - 8"
+                :text-anchor="label.anchor"
+                fill="var(--muted)"
+                font-size="11"
+              >
+                {{ label.label }}
+              </text>
+              <g
+                v-for="[index] in markers"
+                :key="'note-' + index"
+                :transform="'translate(' + chartModel.x(index) + ',0)'"
+                pointer-events="none"
+                aria-hidden="true"
+              >
+                <line
+                  :y1="chartModel.margin.top"
+                  :y2="chartModel.height - chartModel.margin.bottom"
+                  stroke="var(--accent)"
+                  stroke-opacity=".48"
+                  stroke-dasharray="3 3"
+                />
+                <circle :cy="chartModel.margin.top - 8" r="4" fill="var(--accent)" stroke="var(--panel)" />
+              </g>
+            </svg>
+            <p v-else class="chart-empty">No time series is available for this period.</p>
+
+            <div
+              v-if="activePoint"
+              class="chart-tooltip pointer-events-none absolute top-3 z-10 w-56 rounded-lg p-3 text-xs shadow-lg backdrop-blur"
+              :style="{
+                left: `${Math.max(4, Math.min(chartModel.x(activePoint.index) + 14, chartModel.width - 240))}px`,
+              }"
+              role="tooltip"
+            >
+              <p class="chart-tooltip-date">
+                {{ bucketLong(activePoint.point.bucket, granularity)
+                }}{{ ongoing && activePoint.index === currentSeries.length - 1 ? ' · so far' : '' }}
+              </p>
+              <p v-for="(note, i) in markers.get(activePoint.index)?.slice(0, 2)" :key="i" class="chart-note">
+                {{ formatDay(note.date) }} · {{ note.text }}
+              </p>
+              <div class="mt-2 flex items-center justify-between gap-3">
+                <span>{{ metricDefinition.label }}</span>
+                <strong class="font-semibold tabular-nums">{{
+                  formatMetric(metricDefinition.kind, currentMetricValue(activePoint.point))
+                }}</strong>
+              </div>
+              <div
+                v-if="previousVisible && activePoint.previousPoint"
+                class="mt-1.5 flex items-center justify-between gap-3 border-t pt-1.5"
+              >
+                <span class="chart-tooltip-muted">{{ capitalize(PERIOD_WORDS[data.period].before) }}</span>
+                <span class="font-medium tabular-nums">
+                  {{ formatMetric(metricDefinition.kind, activePoint.previousPoint[metric]) }}
+                  <span v-if="activeDelta" class="chart-tooltip-muted ml-1">({{ activeDelta }})</span>
+                </span>
+              </div>
+              <div v-if="metric !== 'visitors'" class="mt-1.5 flex items-center justify-between gap-3">
+                <span class="chart-tooltip-muted">Visitors</span>
+                <span class="font-medium tabular-nums">{{ formatNumber(activePoint.point.visitors) }}</span>
+              </div>
+              <div
+                v-if="metric !== 'avg_engaged_seconds' && activePoint.point.avg_engaged_seconds !== null"
+                class="mt-1.5 flex items-center justify-between gap-3"
+              >
+                <span class="chart-tooltip-muted">Avg. time</span>
+                <span class="font-medium tabular-nums">{{
+                  formatDuration(activePoint.point.avg_engaged_seconds)
+                }}</span>
+              </div>
+              <div v-if="likesVisible && metric !== 'likes'" class="mt-1.5 flex items-center justify-between gap-3">
+                <span class="chart-tooltip-muted">Likes</span>
+                <span class="font-medium tabular-nums">{{ formatNumber(activePoint.point.likes) }}</span>
+              </div>
+              <p
+                v-if="metricDefinition.kind === 'count' && activePoint.point.top_source && activePoint.point.views > 0"
+                class="chart-tooltip-source mt-2 border-t pt-2"
+              >
+                Top source: {{ activePoint.point.top_source.name }} ·
+                {{ formatShare(activePoint.point.top_source.views, activePoint.point.views) }} of views
+              </p>
+            </div>
+            <span class="sr-only" aria-live="polite">{{ activeSummary }}</span>
           </div>
-          <div
-            v-if="metric !== 'avg_engaged_seconds' && activePoint.point.avg_engaged_seconds !== null"
-            class="mt-1.5 flex items-center justify-between gap-3"
-          >
-            <span class="chart-tooltip-muted">Avg. time</span>
-            <span class="font-medium tabular-nums">{{ formatDuration(activePoint.point.avg_engaged_seconds) }}</span>
-          </div>
-          <div v-if="likesVisible && metric !== 'likes'" class="mt-1.5 flex items-center justify-between gap-3">
-            <span class="chart-tooltip-muted">Likes</span>
-            <span class="font-medium tabular-nums">{{ formatNumber(activePoint.point.likes) }}</span>
-          </div>
-          <p
-            v-if="metricDefinition.kind === 'count' && activePoint.point.top_source && activePoint.point.views > 0"
-            class="chart-tooltip-source mt-2 border-t pt-2"
-          >
-            Top source: {{ activePoint.point.top_source.name }} ·
-            {{ formatShare(activePoint.point.top_source.views, activePoint.point.views) }} of views
+
+          <details v-if="markers.size" class="note-list">
+            <summary>Notes in this period ({{ Array.from(markers.values()).flat().length }})</summary>
+            <p v-for="(note, i) in Array.from(markers.values()).flat()" :key="i">
+              {{ formatDay(note.date) }} · {{ note.text }}
+            </p>
+          </details>
+          <p class="chart-caption">
+            <span v-if="chartModel.partialPath">The dashed end is the current {{ granularity }} in progress. </span>
+            <span v-if="comparisonNote">{{ comparisonNote }} </span>
+            Select a point or use the arrow keys and Enter to see top pages and sources.
           </p>
         </div>
-        <span class="sr-only" aria-live="polite">{{ activeSummary }}</span>
+        <Insights :data="data" :period="periodPhrase" @filter="emit('filter', $event)" />
       </div>
-
-      <details v-if="markers.size" class="note-list">
-        <summary>Notes in this period ({{ Array.from(markers.values()).flat().length }})</summary>
-        <p v-for="(note, i) in Array.from(markers.values()).flat()" :key="i">
-          {{ formatDay(note.date) }} · {{ note.text }}
-        </p>
-      </details>
-      <p class="chart-caption">
-        <span v-if="chartModel.partialPath">The dashed end is the current {{ granularity }} in progress. </span>
-        <span v-if="comparisonNote">{{ comparisonNote }} </span>
-        Select a point or use the arrow keys and Enter to see top pages and sources.
-      </p>
       <BucketDetails
         v-if="detail"
         v-bind="detail"
@@ -894,9 +905,33 @@ function tickText(value: number, kind: MetricKind): string {
   gap: 12px;
 }
 
-.activity-panel {
+.activity-panel,
+.chart-column {
   display: grid;
   gap: 12px;
+}
+
+.chart-column {
+  min-width: 0;
+  align-content: start;
+}
+
+.chart-and-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+@media (min-width: 1100px) {
+  .chart-and-notes {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 28px;
+  }
+
+  .chart-and-notes > .insights {
+    padding-left: 24px;
+    border-left: 1px solid var(--line);
+  }
 }
 
 .chart-caption {
