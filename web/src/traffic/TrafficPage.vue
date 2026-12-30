@@ -12,7 +12,7 @@ import {
   BugIcon,
 } from '@lucide/vue';
 import { api, errorText } from '../api';
-import { refreshWhenStale } from '../resource';
+import { dialogIsOpen, refreshWhenStale } from '../resource';
 import {
   BREAKDOWN_FILTER_KEYS,
   breakdownRequestKey,
@@ -273,7 +273,7 @@ async function loadBreakdown(quiet = false): Promise<void> {
       signal: reading.signal,
     });
 
-    if (!requestSequence.isCurrent(request)) {
+    if (!requestSequence.isCurrent(request) || (quiet && dialogIsOpen())) {
       return;
     }
 
@@ -587,16 +587,17 @@ onBeforeUnmount(() => {
         <p class="message-copy">Choose another period or check that the analytics script is installed on your site.</p>
         <div><RouterLink class="btn" :to="setupLink">Review site setup</RouterLink></div>
       </div>
-      <Projects
-        v-if="data?.projects"
-        class="mt-3"
-        :data="data"
-        :rows="data.projects"
+      <div
+        v-if="data"
+        class="dashboard-stack mt-3"
         :data-loading="loading"
         :aria-busy="loading"
-        @select="selectSite"
-      />
-      <MissingPages v-if="data" class="mt-3" :data="data" />
+        @click.capture="holdWhileLoading"
+        @keydown.capture="holdWhileLoading"
+      >
+        <Projects v-if="data.projects" :data="data" :rows="data.projects" @select="selectSite" />
+        <MissingPages :data="data" />
+      </div>
     </template>
 
     <div

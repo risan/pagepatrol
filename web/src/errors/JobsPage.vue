@@ -13,7 +13,7 @@ import { useResource } from '../resource';
 import { interval } from './triage';
 import type { Job } from './types';
 
-const { data, error, loading, refresh } = useResource<{ jobs: Job[] }>(() => '/dashboard/api/errors/jobs');
+const { data, error, loading, kept, refresh } = useResource<{ jobs: Job[] }>(() => '/dashboard/api/errors/jobs');
 const deleting = ref<Job>();
 
 const columns: GridColumn<Job>[] = [
@@ -109,6 +109,7 @@ function ago(time: number): string {
               class="site-icon-button"
               type="button"
               :aria-label="`Stop watching ${row.name}`"
+              :disabled="kept"
               @click="deleting = row"
             >
               <Trash2Icon class="size-[17px]" aria-hidden="true" />

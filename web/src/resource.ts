@@ -17,14 +17,16 @@ function keep(url: string, answer: unknown): void {
 
 const STALE_MS = 5 * 60 * 1000;
 
+/** New numbers that nobody asked for can change or close a dialog. */
+export const dialogIsOpen = () => document.querySelector('dialog[open]') !== null;
+
 /** Calls `refresh` when the tab is shown again with numbers that are older than five minutes. */
 export function refreshWhenStale(loadedAt: () => number | null, refresh: () => void): void {
   function check(): void {
     const time = loadedAt();
     const stale = time !== null && Date.now() - time > STALE_MS;
 
-    // Not under an open dialog: new numbers can change or close it.
-    if (stale && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) {
+    if (stale && document.visibilityState === 'visible' && !dialogIsOpen()) {
       refresh();
     }
   }
@@ -86,7 +88,7 @@ export function useResource<T>(url: () => string | null) {
     try {
       const answer = await api<T>(target, { signal: reading.signal });
 
-      if (requests.isCurrent(request)) {
+      if (requests.isCurrent(request) && !(quiet && dialogIsOpen())) {
         kept.value = false;
         data.value = answer;
         error.value = '';

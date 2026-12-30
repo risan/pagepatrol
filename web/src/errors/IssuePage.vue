@@ -30,9 +30,8 @@ const list = computed(() => ({ name: 'errors', query: route.query }));
 watch(
   issue,
   (shown) => {
-    if (shown) {
-      document.title = `${issueTitle(shown)}: ${shown.message} · PagePatrol`;
-    }
+    // Without the issue yet, the title must not stay the one of the issue before.
+    document.title = `${shown ? `${issueTitle(shown)}: ${shown.message}` : `Issue ${props.id}`} · PagePatrol`;
   },
   { immediate: true },
 );

@@ -111,6 +111,20 @@ it('keeps the focus on a filter while its numbers load, but no action of the old
   expect(document.querySelector('dialog')).toBeNull();
 });
 
+it('holds the actions of an empty report too, while another one loads', async () => {
+  answers['/breakdown'] = () =>
+    breakdown('all', 0, { missing: [{ path: '/old', source: null, hits: 1 }], missing_hits: 1 });
+  await openApp('/dashboard?site=all');
+  await until(() => expect(text()).toContain('No page views in this period'));
+  const data = () => document.querySelector<HTMLElement>('.dashboard-stack [aria-label="View data"]')!;
+  answers['/breakdown'] = () => new Promise(() => {});
+  await router.push('/dashboard?site=all&period=30d');
+  await until(() => expect(document.querySelector('.dashboard-stack[aria-busy="true"]')).not.toBeNull());
+  data().click();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(document.querySelector('dialog')).toBeNull();
+});
+
 it('writes one of a thing in the singular', async () => {
   await openApp('/dashboard?site=site-1');
   await until(() =>

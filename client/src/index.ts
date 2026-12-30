@@ -506,15 +506,25 @@ export class Client {
   /** What the app writes to its console. An error can stand anywhere among the other values. */
   captureConsole(values: unknown[], level: Level): void {
     try {
-      const text = values.map(safeString).join(" ");
-      const error = values.find(isError);
+      // Written once: a getter or toJSON() can give another text the second time.
+      const texts = values.map(safeString);
 
-      if (error === undefined) {
-        this.captureMessage(text, level);
-      } else if (!matchesAny(this.ignore, text)) {
-        const rest = values.filter((value) => value !== error).map(safeString).join(" ");
+      if (matchesAny(this.ignore, texts.join(" "))) {
+        return;
+      }
 
-        this.captureException(error, { level, ...(rest && { extra: { console: this.redact ? redactText(rest) : rest } }) });
+      // The fields of an object can hold anything, also words that redactText() would keep.
+      const shown = values.map((value, index) =>
+        this.redact && Object(value) === value && !isError(value) ? `[${typeof value}]` : texts[index],
+      );
+      const error = values.findIndex(isError);
+
+      if (error === -1) {
+        this.captureMessage(shown.join(" "), level);
+      } else {
+        const rest = shown.filter((_, index) => index !== error).join(" ");
+
+        this.captureException(values[error], { level, ...(rest && { extra: { console: this.redact ? redactText(rest) : rest } }) });
       }
     } catch {
       // Never throw into the host app.

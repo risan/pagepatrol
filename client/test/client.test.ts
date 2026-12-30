@@ -681,6 +681,23 @@ describe("console capture", () => {
     expect(JSON.stringify(sent)).not.toContain("bob");
   });
 
+  it("never sends the fields of an object with `redact`, but still looks for `ignore` in them", async () => {
+    const c = client({ redact: true, ignore: ["noise"] });
+    const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;
+    installConsoleCapture(c, fakeConsole);
+
+    fakeConsole.error("Failed", { name: "Bob" }, ["Bob"], () => "Bob");
+    fakeConsole.error("Failed", errorAt("save", "no space"), { name: "Bob" }, ["Bob"]);
+    fakeConsole.error("Failed", { kind: "noise" });
+    await c.flush();
+
+    expect(items()).toMatchObject([
+      { message: "Failed [object] [object] [function]" },
+      { message: "no space", sample: { extra: { console: "Failed [object] [object]" } } },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain("Bob");
+  });
+
   it("never throws into the app", () => {
     const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;
     const { proxy, revoke } = Proxy.revocable({}, {});
