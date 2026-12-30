@@ -2,17 +2,33 @@
 
 - All slices are merged into `main`. The project was called pagepulse-rs until 2026-12-27.
 - External review `pagepulse-rs-main-317d7c26/f132c7` (Codex): clean, 25 of 27 findings fixed.
-- `scripts/parity.mjs`: 83 requests, `scripts/parity-errors.mjs`: 77 requests and the stored rows. No difference from the
-  old apps. Known and kept: half an emoji is stored as one replacement character, not three.
-- `scripts/measure.sh` with 200,000 events (AC4): 1.3 MB of own memory after the start, 2.9 MB at rest after heavy use,
-  12.3 MB during the largest report. A 12-month report takes about 8 s at that size, a 7-day one half a second.
+- The old apps and PagePatrol gave the same answers to 160 requests, with the same stored rows. The two scripts for that
+  are gone since PR #9, because the move is done. Known and kept: half an emoji is stored as one replacement character,
+  not three.
+- `scripts/measure.sh` with 200,000 events (AC4): 1.3 MB of own memory after the start, 3.1 MB at rest after heavy use,
+  12.4 MB during the largest report. A 12-month report takes about 6 s at that size, a 7-day one 0.2 to 0.5 s.
 - Runs in the container `public-apps` (CT 103) on `127.0.0.1:8083`, public at `https://patrol.risanb.com` through the
   tunnel `public-apps`.
-- Test with real visits since 2026-12-27: `reksadana.risanb.com` sends to PagePulse, Ooops! and PagePatrol. Compare the
-  numbers only from the first whole day on. PagePatrol has no cities yet (the managed transform of the zone is off), no
-  emails and no source maps of that site.
 - The website is online since 2026-12-27 at `https://pagepatrol.risanb.com` (Worker `pagepatrol-website`). It is published
   by hand: `npm run build`, then `npx cf --profile risan deploy ./dist` in `website/`, with `CLOUDFLARE_ACCOUNT_ID` set.
-- `risanb.com` takes part in the test too. The PagePatrol tag there has `data-legacy="false"`, which leaves the name
-  `cfAnalytics` to PagePulse, and with it the counts that the pages show.
-- Next, after a yes of the owner: move the live data and the other websites. The import needs empty tables, so it replaces what the test collected.
+- Since 2026-12-28 all websites send only to PagePatrol, and the full history of PagePulse and Ooops! is imported. The old
+  apps stay online with their data (`stats.risanb.com`, `errors.risanb.com`). They are still offered to the public, so they
+  may get updates.
+- 2026-12-29: new homepage design and icon, yellow dashboard header, one chart color per subject (PR #4, squash `0266060`).
+  Website and app are both live. Review `pagepatrol-worktree-homepage-patch-eb421062/433601` (Codex): clean, 14 of 16 fixed.
+  The database copy is `/var/lib/pagepatrol/before-2026-12-29-design.db`. The change has no migration.
+- Decision of the owner, 2026-12-29: Cloudflare Web Analytics stays on for the whole zone `risanb.com`, next to PagePatrol,
+  so that the numbers of both can be compared.
+- 2026-12-29: one chart color per subject everywhere (PR #5, squash `c59574b`), website and app live. The
+  owner knows that the homepage has no automatic browser tests.
+- 2026-12-30: review of everything (PR #9, squash `9fc15b1`): bugs, faster reports, tests, dependencies, new look and texts
+  of the docs. Then PR #10 (`cb36e4e`, code in the docs without scripts) and PR #11 (`1abe206`, error client 0.7.2). All
+  live, without a migration. The reviews of Codex are clean. On the server, `/usr/local/bin/pagepatrol.prev` is PR
+  #9, and `/var/lib/pagepatrol/before-2026-12-30-follow-ups.db` is the database copy from before PR #11.
+- 2026-12-30: the nine websites with the error client have 0.7.2, in `src/vendor/pagepatrol` (Reksadana: `src/lib/vendor/`).
+  Their build secret is still `OOOPS_UPLOAD_TOKEN`, so each build hands it to `publishMaps` as `PAGEPATROL_UPLOAD_TOKEN`.
+  Without that, the build only warns, and the source maps are missing. PagePulse has it too, still in
+  `web/vendor/ooops`, because its public guide names that folder. The app itself (`stats.risanb.com`) still reports its
+  errors to `errors.risanb.com`, so its client must be exported with that address.
+- Known limits: printing a Traffic report before scrolling down can miss the map section, a domain with letters outside
+  English cannot be added, and TypeScript stays on 6 in `web/` and `website/` until vue-tsc and @astrojs/check support 7.
