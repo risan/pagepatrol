@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { CheckedDay } from './types';
-import { dayMarks, marksLabel } from './uptime';
+import { dayMarks, marksLabel, type Period } from './uptime';
 
-const props = defineProps<{ days: CheckedDay[]; today: number }>();
-const marks = computed(() => dayMarks(props.days, props.today));
+const props = defineProps<{ days: CheckedDay[]; today: number; period: Period }>();
+const marks = computed(() => dayMarks(props.days, props.today, props.period));
 </script>
 
 <template>
@@ -13,7 +13,7 @@ const marks = computed(() => dayMarks(props.days, props.today));
     :viewBox="`0 0 ${marks.length * 4 - 1} 20`"
     preserveAspectRatio="none"
     role="img"
-    :aria-label="marksLabel(marks)"
+    :aria-label="marksLabel(marks, period)"
   >
     <rect v-for="(mark, index) in marks" :key="mark.day" :class="mark.state" :x="index * 4" width="3" height="20">
       <title>{{ mark.text }}</title>

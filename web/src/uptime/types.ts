@@ -22,8 +22,11 @@ export interface CheckedSite {
   uptime_7d: number | null;
   uptime_30d: number | null;
   uptime_90d: number | null;
+  uptime_12mo: number | null;
   /** Oldest first, only days with checks. */
   days: CheckedDay[];
+  /** The same for each of the last 52 weeks, with their first day. The last one ends today. */
+  weeks: CheckedDay[];
 }
 
 export interface Outage {

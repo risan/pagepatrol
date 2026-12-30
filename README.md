@@ -5,7 +5,7 @@ Web analytics and error tracking in one small program, for your own websites and
 - **Traffic:** views, visitors, sources, countries, devices, reading time, likes and button clicks. No cookies.
 - **Errors:** errors of your apps, grouped into issues, with source maps, releases, alerts by email, and a watch on
   scheduled jobs.
-- **Uptime:** each website is checked once a minute, with an email when it is down.
+- **Uptime:** a check once a minute of the websites that you choose, with an email when one is down.
 - **One dashboard** for all of it, on a computer and on a phone.
 - **AI assistants** such as Claude can read the numbers and the errors at `/mcp`.
 

@@ -56,17 +56,25 @@ it('sends only what the owner changed, and nothing without a change', async () =
 it('sends the uptime settings, also an address that is empty again', async () => {
   answerChange(() => ({ ok: true }));
   const address = () => document.querySelector<HTMLInputElement>('input[placeholder*="/health"]')!;
+  const toggle = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(address()).toBeNull();
+  toggle().click();
+  await until(() => expect(address()).not.toBeNull());
   type(address(), '/health');
   type(address(), '');
   button('Save').click();
   await until(() => expect(saved).toHaveBeenCalledTimes(1));
+  // The answers of this test still have the checks off.
+  await until(() => expect(address()).toBeNull());
+  toggle().click();
+  await until(() => expect(address()).not.toBeNull());
   type(address(), 'not an address');
-  document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+  toggle().click();
   await until(() => expect(address()).toBeNull());
   button('Save').click();
   await until(() => expect(saved).toHaveBeenCalledTimes(2));
   expect(changes()).toEqual([
-    ['PATCH', { id: 'site-1', uptime_address: '' }],
+    ['PATCH', { id: 'site-1', uptime: true, uptime_address: '' }],
     ['PATCH', { id: 'site-1', uptime: false }],
   ]);
 });

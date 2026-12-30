@@ -1,6 +1,7 @@
 -- Uptime: whether each website answers.
 
-ALTER TABLE sites ADD COLUMN uptime INTEGER NOT NULL DEFAULT 1;
+-- 1 when the owner wants it checked.
+ALTER TABLE sites ADD COLUMN uptime INTEGER NOT NULL DEFAULT 0;
 -- A path on the domain, or a full address. Empty: the home page.
 ALTER TABLE sites ADD COLUMN uptime_address TEXT NOT NULL DEFAULT '';
 

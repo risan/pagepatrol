@@ -1,4 +1,4 @@
-//! Uptime: each website is checked once a minute. After three failed checks in a row it is down, and the owner gets an
+//! Uptime: each website that the owner chose is checked once a minute. After three failed checks in a row it is down, and the owner gets an
 //! email. The checks of a day are only counted, so a website needs one small row for each day.
 
 mod probe;
@@ -40,7 +40,10 @@ const MAIL_RETRY_MS: i64 = 5 * MINUTE_MS;
 /// An older outage is no news, such as when the emails are switched on later.
 const MAIL_MAX_AGE_MS: i64 = DAY_MS;
 /// The days that the numbers and the outages are kept, today included.
-const DAYS: i64 = 90;
+const DAYS: i64 = 365;
+/// The page has one mark for each of the last days, or one for each of the last weeks.
+const SHOWN_DAYS: i64 = 90;
+const SHOWN_WEEKS: i64 = 52;
 const MAX_LISTED: i64 = 200;
 const MAX_ADDRESS: usize = 500;
 
@@ -346,8 +349,8 @@ enum Status {
     Off,
 }
 
-/// The checks of one UTC day.
-#[derive(Serialize)]
+/// The checks of one UTC day, or of the seven days from there.
+#[derive(Serialize, Clone, Copy, Default)]
 struct Day {
     day: i64,
     up: i64,
@@ -374,8 +377,10 @@ struct Site {
     uptime_7d: Option<f64>,
     uptime_30d: Option<f64>,
     uptime_90d: Option<f64>,
+    uptime_12mo: Option<f64>,
     /// Oldest first, only days with checks.
     days: Vec<Day>,
+    weeks: Vec<Day>,
 }
 
 impl Site {
@@ -405,23 +410,40 @@ impl Site {
             uptime_7d: None,
             uptime_30d: None,
             uptime_90d: None,
+            uptime_12mo: None,
             days: Vec::new(),
+            weeks: Vec::new(),
         })
     }
 
-    fn sum_up(&mut self, today: i64) {
-        let last = |number: i64| {
-            let days = self.days.iter().filter(move |day| day.day > today - number);
+    /// `all` has the days that are kept, oldest first.
+    fn sum_up(&mut self, all: &[Day], today: i64) {
+        // Of `number` days, the last one of them `ago` days before today.
+        let sum = |number: i64, ago: i64| {
+            let begin = today - ago - number + 1;
+            let days = all.iter().filter(|day| (begin..begin + number).contains(&day.day));
 
-            days.fold((0, 0, 0), |sum, day| (sum.0 + day.up, sum.1 + day.down, sum.2 + day.up_ms))
+            days.fold(Day { day: begin, ..Day::default() }, |sum, day| Day {
+                up: sum.up + day.up,
+                down: sum.down + day.down,
+                up_ms: sum.up_ms + day.up_ms,
+                ..sum
+            })
         };
-        let share = |(up, down, _): (i64, i64, i64)| (up + down > 0).then(|| up as f64 / (up + down) as f64);
-        let week = last(7);
+        let share = |days: i64| {
+            let Day { up, down, .. } = sum(days, 0);
 
-        self.ms_7d = (week.0 > 0).then(|| week.2 / week.0);
-        self.uptime_7d = share(week);
-        self.uptime_30d = share(last(30));
-        self.uptime_90d = share(last(DAYS));
+            (up + down > 0).then(|| up as f64 / (up + down) as f64)
+        };
+        let week = sum(7, 0);
+
+        self.ms_7d = (week.up > 0).then(|| week.up_ms / week.up);
+        self.uptime_7d = share(7);
+        self.uptime_30d = share(30);
+        self.uptime_90d = share(90);
+        self.uptime_12mo = share(DAYS);
+        self.days = all.iter().filter(|day| day.day > today - SHOWN_DAYS).copied().collect();
+        self.weeks = (0..SHOWN_WEEKS).rev().map(|ago| sum(7, 7 * ago)).filter(|week| week.up + week.down > 0).collect();
     }
 }
 
@@ -458,12 +480,13 @@ fn overview(connection: &Connection, now: i64) -> rusqlite::Result<Overview> {
         connection.prepare("SELECT day, up, down, up_ms FROM uptime_daily WHERE site = ? AND day > ? ORDER BY day")?;
 
     for site in &mut sites {
-        site.days = days
+        let all: Vec<Day> = days
             .query_map((&site.id, today - DAYS), |row| {
                 Ok(Day { day: row.get(0)?, up: row.get(1)?, down: row.get(2)?, up_ms: row.get(3)? })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        site.sum_up(today);
+
+        site.sum_up(&all, today);
     }
 
     let outages = connection

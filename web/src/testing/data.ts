@@ -7,7 +7,7 @@ export const site = (id: string, domain: string) => ({
   created_at: '2026-12-01 10:00:00',
   popular: 0,
   public_stats: 0,
-  uptime: 1,
+  uptime: 0,
   uptime_address: '',
 });
 

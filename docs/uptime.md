@@ -1,9 +1,11 @@
 # Uptime
 
-When a website is down, its pages do not load, so they send no views and no errors. That is why PagePatrol also opens each
-of your websites once a minute, and sends you an email when one does not answer.
+When a website is down, its pages do not load, so they send no views and no errors. That is why PagePatrol can also open your
+websites once a minute, and send you an email when one does not answer.
 
-There is nothing to install. Every website under **Sites** is checked, and **Uptime** shows the results.
+There is nothing to install. No website is checked until you choose it: open **Uptime**, and press the button with its
+name. A website that runs on your own server, or needs a database, gains the most. Static pages at a large host are rarely
+down.
 
 ## What counts as down
 
@@ -23,7 +25,7 @@ A website that never answered shows **No answer yet**, and sends no email. So yo
 
 ## Choose the address
 
-Open the settings of a website, with the gear button under **Uptime** or **Sites**:
+The settings of a website are behind the gear button, under **Uptime** and under **Sites**:
 
 - **Check that this site is up** switches the checks on or off.
 - **Address to check** takes a path, such as `/health`, or a full address, such as `https://api.example.com/health`. Leave
@@ -47,12 +49,12 @@ When a website goes down again and again, there are at least 30 minutes between 
 
 ## Read the numbers
 
-- **Last 90 days:** one mark for each day in UTC. Green is a day without downtime, yellow a day with some, and red a day
-  with more than an hour. Point at a mark to read its numbers.
+- **90 days** and **12 months:** one mark for each day in UTC, or for each week. Green is without downtime, yellow with
+  some, and red with more than an hour. Point at a mark to read its numbers.
 - **Up:** the share of good checks. It is rounded down, so 100% means no downtime at all.
 - **Answer time:** the average of 7 days. It is the time until the first part of the answer, with the lookup of the name and
   the secure connection.
-- **Downtime:** when a website went down, for how long, and why. It stays for 90 days, and the page lists the newest 200.
+- **Downtime:** when a website went down, for how long, and why. It stays for 12 months, like all these numbers, and the page lists the newest 200.
 
 [AI assistants](mcp.md) can read the current state, the numbers and the 20 newest downtimes too. They do not see the
 address that is checked, because it can hold a secret.

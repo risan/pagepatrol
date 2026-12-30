@@ -1,9 +1,8 @@
 import { countOf, formatNumber, formatUtcDay } from '../format';
 import type { CheckedDay } from './types';
 
-export const SHOWN_DAYS = 90;
-/** A day with more failed checks is a bad one: more than an hour of downtime, with one check a minute. */
-const BAD_DAY = 60;
+/** More failed checks make a mark red: that is over an hour of downtime, with one check a minute. */
+const BAD = 60;
 
 export interface DayMark {
   day: number;
@@ -44,13 +43,21 @@ export function formatLength(ms: number): string {
   return `${minutes}m`;
 }
 
-/** One mark for each of the last days, oldest first, also for days without checks. */
-export function dayMarks(days: CheckedDay[], today: number): DayMark[] {
-  const known = new Map(days.map((day) => [day.day, day]));
+/** The periods that the page can show, with a mark for each day or for each week. */
+export const PERIODS = {
+  '90d': { name: '90 days', marks: 90, days: 1 },
+  '12mo': { name: '12 months', marks: 52, days: 7 },
+};
+export type Period = keyof typeof PERIODS;
 
-  return Array.from({ length: SHOWN_DAYS }, (_, index) => {
-    const day = today - SHOWN_DAYS + 1 + index;
-    const date = formatUtcDay(day);
+/** One mark for each day or week of the period, oldest first, also for those without checks. */
+export function dayMarks(checked: CheckedDay[], today: number, period: Period): DayMark[] {
+  const { marks, days } = PERIODS[period];
+  const known = new Map(checked.map((day) => [day.day, day]));
+
+  return Array.from({ length: marks }, (_, index) => {
+    const day = today + 1 - (marks - index) * days;
+    const date = days === 1 ? formatUtcDay(day) : `${formatUtcDay(day)} – ${formatUtcDay(day + days - 1)}`;
     const { up, down, up_ms } = known.get(day) ?? { up: 0, down: 0, up_ms: 0 };
 
     if (up + down === 0) {
@@ -65,13 +72,14 @@ export function dayMarks(days: CheckedDay[], today: number): DayMark[] {
 
     const text = `${date}: ${formatUptime(up / (up + down))} up, down for about ${formatLength(down * 60_000)}${speed}`;
 
-    return { day, state: down > BAD_DAY ? 'bad' : 'some', text };
+    return { day, state: down > BAD ? 'bad' : 'some', text };
   });
 }
 
 /** For a screen reader, which cannot see the marks. */
-export function marksLabel(marks: DayMark[]): string {
-  const days = marks.filter(({ state }) => state === 'some' || state === 'bad').length;
+export function marksLabel(marks: DayMark[], period: Period): string {
+  const count = marks.filter(({ state }) => state === 'some' || state === 'bad').length;
+  const unit = PERIODS[period].days === 1 ? 'day' : 'week';
 
-  return `Last ${SHOWN_DAYS} days: ${days ? countOf(days, 'day') : 'no days'} with downtime`;
+  return `Last ${PERIODS[period].name}: ${count ? countOf(count, unit) : `no ${unit}s`} with downtime`;
 }

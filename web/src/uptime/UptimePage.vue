@@ -8,10 +8,12 @@ import {
   ClockAlertIcon,
   ExternalLinkIcon,
   HistoryIcon,
+  PlusIcon,
   RefreshCwIcon,
   SettingsIcon,
   TriangleAlertIcon,
 } from '@lucide/vue';
+import { api, errorText } from '../api';
 import AnalyticsGrid from '../components/AnalyticsGrid.vue';
 import type { GridColumn } from '../components/data-grid';
 import Tip from '../components/Tip.vue';
@@ -21,7 +23,7 @@ import { dialogIsOpen, useResource } from '../resource';
 import { entries, reloadWorkspace } from '../workspace';
 import DayStrip from './DayStrip.vue';
 import type { CheckedSite, Outage, Uptime } from './types';
-import { formatLength, formatMs, formatUptime } from './uptime';
+import { formatLength, formatMs, formatUptime, PERIODS, type Period } from './uptime';
 
 const SettingsDialog = defineAsyncComponent(() => import('../sites/SettingsDialog.vue'));
 
@@ -29,6 +31,16 @@ const route = useRoute();
 const { data, error, loading, refresh } = useResource<Uptime>(() => '/dashboard/api/uptime');
 const opened = ref<string>();
 const openedEntry = computed(() => entries.value.find(({ id }) => id === opened.value));
+const period = ref<Period>('90d');
+/** The table keeps the values of a row, so a row holds the one of the chosen period. */
+const checked = computed(() =>
+  (data.value?.sites ?? [])
+    .filter(({ status }) => status !== 'off')
+    .map((site) => ({ ...site, long: period.value === '90d' ? site.uptime_90d : site.uptime_12mo })),
+);
+const others = computed(() => data.value?.sites.filter(({ status }) => status === 'off') ?? []);
+const adding = ref('');
+const addError = ref('');
 const down = computed(() => data.value?.sites.filter(({ status }) => status === 'down').length ?? 0);
 
 const STATES = {
@@ -38,7 +50,7 @@ const STATES = {
   off: { label: 'Not checked', icon: CirclePauseIcon, order: 0 },
 };
 
-const columns: GridColumn<CheckedSite>[] = [
+const columns = computed<GridColumn<CheckedSite & { long: number | null }>[]>(() => [
   {
     id: 'name',
     label: 'Website',
@@ -53,7 +65,13 @@ const columns: GridColumn<CheckedSite>[] = [
     searchValue: (site) => STATES[site.status].label,
     width: 'minmax(8rem, 1fr)',
   },
-  { id: 'days', label: 'Last 90 days', value: () => '', sortable: false, width: 'minmax(5rem, 2fr)' },
+  {
+    id: 'days',
+    label: `Last ${PERIODS[period.value].name}`,
+    value: () => '',
+    sortable: false,
+    width: 'minmax(5rem, 2fr)',
+  },
   {
     id: 'week',
     label: 'Up, 7 days',
@@ -63,16 +81,16 @@ const columns: GridColumn<CheckedSite>[] = [
     width: '5.5rem',
   },
   {
-    id: 'quarter',
-    label: 'Up, 90 days',
-    value: (site) => site.uptime_90d,
+    id: 'long',
+    label: `Up, ${PERIODS[period.value].name}`,
+    value: (site) => site.long,
     format: formatUptime,
     align: 'end',
-    width: '6rem',
+    width: '6.8rem',
   },
   { id: 'ms', label: 'Answer time', value: (site) => site.ms_7d, align: 'end', width: '6.5rem' },
   { id: 'actions', label: 'Actions', value: () => '', sortable: false, align: 'end', width: '4rem' },
-];
+]);
 
 const outageColumns: GridColumn<Outage>[] = [
   { id: 'domain', label: 'Website', value: (outage) => outage.domain, width: 'minmax(8rem, 1.2fr)' },
@@ -96,6 +114,20 @@ const outageColumns: GridColumn<Outage>[] = [
 
 function ago(time: number): string {
   return elapsedLabel(Date.now() - time);
+}
+
+async function add(id: string): Promise<void> {
+  adding.value = id;
+  addError.value = '';
+
+  try {
+    await api('/dashboard/api/sites', { method: 'PATCH', json: { id, uptime: true } });
+    await Promise.all([refresh(), reloadWorkspace()]);
+  } catch (cause) {
+    addError.value = errorText(cause);
+  } finally {
+    adding.value = '';
+  }
 }
 
 async function openSettings(id: string): Promise<void> {
@@ -142,19 +174,32 @@ onScopeDispose(() => clearInterval(timer));
     <section class="panel part" aria-labelledby="uptime-title">
       <header>
         <h1 id="uptime-title" class="section-title"><ActivityIcon aria-hidden="true" />Uptime</h1>
-        <button class="btn refresh-button" type="button" :disabled="loading" @click="refresh">
-          <RefreshCwIcon class="icon-14" :class="{ 'loading-spinner': loading }" aria-hidden="true" />Refresh
-        </button>
+        <div v-if="checked.length" class="tools">
+          <div class="tabs" role="group" aria-label="Period">
+            <button
+              v-for="(choice, key) in PERIODS"
+              :key="key"
+              type="button"
+              :aria-pressed="period === key"
+              @click="period = key"
+            >
+              {{ choice.name }}
+            </button>
+          </div>
+          <button class="btn refresh-button" type="button" :disabled="loading" @click="refresh">
+            <RefreshCwIcon class="icon-14" :class="{ 'loading-spinner': loading }" aria-hidden="true" />Refresh
+          </button>
+        </div>
       </header>
       <p v-if="error" class="problem" role="alert">{{ error }}</p>
-      <template v-if="data.sites.length">
+      <template v-if="checked.length">
         <p class="muted">
-          PagePatrol checks each website once a minute. After three failed checks in a row it is down, and you get an
-          email.
+          PagePatrol checks these websites once a minute. After three failed checks in a row a website is down, and you
+          get an email.
           <strong v-if="down" class="problem">{{ countOf(down, 'website is', 'websites are') }} down now.</strong>
         </p>
         <AnalyticsGrid
-          :rows="data.sites"
+          :rows="checked"
           :columns="columns"
           :initial-sort="[{ id: 'status', desc: true }]"
           label="Websites"
@@ -183,7 +228,7 @@ onScopeDispose(() => clearInterval(timer));
             </div>
           </template>
           <template #cell-days="{ row }">
-            <DayStrip :days="row.days" :today="data.today" />
+            <DayStrip :days="period === '90d' ? row.days : row.weeks" :today="data.today" :period="period" />
           </template>
           <template #cell-ms="{ row }">
             <span :title="`The last answer took ${formatMs(row.ms)}. The number is the average of 7 days.`">{{
@@ -204,14 +249,29 @@ onScopeDispose(() => clearInterval(timer));
           </template>
         </AnalyticsGrid>
       </template>
-      <p v-else class="muted">
+      <p v-if="!data.sites.length" class="muted">
         No websites yet. Add one under
         <RouterLink class="link" :to="{ name: 'sites', query: { ...route.query, add: '1' } }">Sites</RouterLink>, and
-        PagePatrol checks it once a minute.
+        PagePatrol can check that it is up.
       </p>
+      <div v-if="others.length" class="others">
+        <p v-if="checked.length" class="muted">Check another website:</p>
+        <p v-else class="muted">
+          No website is checked now. Choose one, and PagePatrol opens it once a minute, and sends you an email when it
+          is down.
+        </p>
+        <ul>
+          <li v-for="site in others" :key="site.id">
+            <button class="btn" type="button" :disabled="adding !== ''" :title="site.domain" @click="add(site.id)">
+              <PlusIcon class="icon-14" aria-hidden="true" />{{ site.name }}
+            </button>
+          </li>
+        </ul>
+        <p v-if="addError" class="problem" role="alert">{{ addError }}</p>
+      </div>
     </section>
 
-    <section v-if="data.sites.length" class="panel part" aria-labelledby="outages-title">
+    <section v-if="checked.length || data.outages.length" class="panel part" aria-labelledby="outages-title">
       <h2 id="outages-title" class="section-title"><HistoryIcon aria-hidden="true" />Downtime</h2>
       <AnalyticsGrid
         v-if="data.outages.length"
@@ -228,7 +288,7 @@ onScopeDispose(() => clearInterval(timer));
           <template v-else>{{ formatLength(row.ended_at - row.started_at) }}</template>
         </template>
       </AnalyticsGrid>
-      <p v-else class="muted">No downtime in the last 90 days.</p>
+      <p v-else class="muted">No downtime in the last 12 months.</p>
     </section>
 
     <SettingsDialog v-if="openedEntry" :entry="openedEntry" @close="closeSettings" />
@@ -249,6 +309,16 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.tools,
+.others ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.others {
+  display: grid;
+  gap: 0.5rem;
 }
 .name {
   display: grid;

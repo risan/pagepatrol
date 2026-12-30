@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dayMarks, formatLength, formatUptime, marksLabel, SHOWN_DAYS } from './uptime';
+import { dayMarks, formatLength, formatUptime, marksLabel } from './uptime';
 
 it('never rounds downtime away', () => {
   expect([1, 0.999999, 0.9995, 0.5, 0, null].map(formatUptime)).toEqual([
@@ -35,11 +35,19 @@ it('has a mark for each day, also without checks', () => {
       { day: today, up: 10, down: 0, up_ms: 1005 },
     ],
     today,
+    '90d',
   );
 
-  expect(marks).toHaveLength(SHOWN_DAYS);
+  expect(marks).toHaveLength(90);
   expect(marks.slice(-4).map(({ state }) => state)).toEqual(['some', 'bad', 'some', 'good']);
   expect(marks.at(-2)!.text).toBe('Dec 12: 99.09% up, down for about 13m, 200 ms on average');
   expect(marks.at(-1)!.text).toBe('Dec 13: no downtime, 101 ms on average');
-  expect(marksLabel(marks)).toBe('Last 90 days: 3 days with downtime');
+  expect(marksLabel(marks, '90d')).toBe('Last 90 days: 3 days with downtime');
+
+  const weeks = dayMarks([{ day: today - 13, up: 10_000, down: 80, up_ms: 1_000_000 }], today, '12mo');
+
+  expect(weeks).toHaveLength(52);
+  expect(weeks.slice(-2).map(({ state }) => state)).toEqual(['bad', 'none']);
+  expect(weeks.at(-2)!.text).toBe('Nov 30 – Dec 6: 99.20% up, down for about 1h 20m, 100 ms on average');
+  expect(marksLabel(weeks, '12mo')).toBe('Last 12 months: 1 week with downtime');
 });

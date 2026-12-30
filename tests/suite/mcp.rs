@@ -158,8 +158,8 @@ async fn get_uptime_tells_when_a_website_went_down() {
         .db
         .write(|tx| {
             tx.execute_batch(
-                "INSERT INTO sites (id, name, domain, created_at, uptime_address)
-                   VALUES ('a.com', 'A', 'a.com', '', '/up?key=secret');
+                "INSERT INTO sites (id, name, domain, created_at, uptime, uptime_address)
+                   VALUES ('a.com', 'A', 'a.com', '', 1, '/up?key=secret');
                  INSERT INTO monitors (site, checked_at, good_at, ms, failures, reason)
                    VALUES ('a.com', 1781092800000, 1781092000000, 80, 3, 'Answered with error 503');
                  INSERT INTO outages (site, started_at, reason) VALUES ('a.com', 1781092680000, 'Answered with error 503');",

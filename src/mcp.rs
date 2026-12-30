@@ -695,7 +695,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Read whether each website is up, from one check a minute: status (up, down, waiting: it never answered yet, off: not checked), why the last check failed, answer times in milliseconds, and the share of good checks in the last 7, 30 and 90 UTC days, from 0 to 1. Also the 20 newest outages.",
+        description = "Read whether each website is up, from one check a minute: status (up, down, waiting: it never answered yet, off: the owner did not choose it), why the last check failed, answer times in milliseconds, and the share of good checks in the last 7, 30, 90 and 365 UTC days, from 0 to 1. Also the 20 newest outages.",
         annotations(title = "Get uptime", read_only_hint = true, open_world_hint = false)
     )]
     async fn get_uptime(&self) -> CallToolResult {
@@ -719,7 +719,18 @@ impl Tools {
                 };
                 let sites = rows(
                     "sites",
-                    &["id", "domain", "status", "reason", "ms", "ms_7d", "uptime_7d", "uptime_30d", "uptime_90d"],
+                    &[
+                        "id",
+                        "domain",
+                        "status",
+                        "reason",
+                        "ms",
+                        "ms_7d",
+                        "uptime_7d",
+                        "uptime_30d",
+                        "uptime_90d",
+                        "uptime_12mo",
+                    ],
                     &["checked_at", "down_since"],
                 );
                 let mut outages = rows("outages", &["site", "domain", "reason"], &["started_at", "ended_at"]);

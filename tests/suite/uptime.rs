@@ -62,7 +62,7 @@ async fn watching(server: &Server) -> TestApp {
 
     test.log_in(crate::common::PASSWORD).await;
     test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
-    set(&test, json!({ "uptime_address": format!("http://{}/health?full=1", server.host) })).await;
+    set(&test, json!({ "uptime": true, "uptime_address": format!("http://{}/health?full=1", server.host) })).await;
 
     test
 }
@@ -218,7 +218,7 @@ async fn without_internet_here_nothing_is_recorded() {
 
     test.log_in(crate::common::PASSWORD).await;
     test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
-    set(&test, json!({ "uptime_address": format!("http://{}", server.host) })).await;
+    set(&test, json!({ "uptime": true, "uptime_address": format!("http://{}", server.host) })).await;
     rounds(&test, 1).await;
     // No host in `online_addresses` answers.
     server.answers("500 Oops");
@@ -479,6 +479,55 @@ async fn an_address_must_be_one_that_can_be_checked() {
 }
 
 #[tokio::test]
+async fn only_a_website_that_the_owner_chose_is_checked() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = owner().await;
+
+    test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
+    set(&test, json!({ "uptime_address": format!("http://{}", server.host) })).await;
+    rounds(&test, 3).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "off");
+    assert!(server.requests().is_empty());
+
+    set(&test, json!({ "uptime": true })).await;
+    rounds(&test, 1).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "up");
+}
+
+#[tokio::test]
+async fn the_numbers_go_back_a_year() {
+    let test = owner().await;
+    let today = START / (24 * 60 * MINUTE);
+
+    test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
+    test.app
+        .db
+        .write(|tx| {
+            for (ago, up, down) in [(0, 10, 0), (6, 10, 0), (7, 0, 20), (89, 10, 0), (90, 30, 0), (364, 0, 40)] {
+                tx.execute(
+                    "INSERT INTO uptime_daily (site, day, up, down, up_ms) VALUES ('example.com', ?, ?, ?, 0)",
+                    [today - ago, up, down],
+                )?;
+            }
+
+            Ok(())
+        })
+        .unwrap();
+
+    let site = &overview(&test).await["sites"][0];
+    let list = |name: &str, field: &str| -> Vec<i64> {
+        site[name].as_array().unwrap().iter().map(|day| day[field].as_i64().unwrap()).collect()
+    };
+
+    assert_eq!((&site["uptime_7d"], &site["uptime_30d"]), (&json!(1.0), &json!(0.5)));
+    assert_eq!((&site["uptime_90d"], &site["uptime_12mo"]), (&json!(0.6), &json!(0.5)));
+    assert_eq!(list("days", "day"), [today - 89, today - 7, today - 6, today]);
+    // Weeks of seven days that end today. The oldest day is just before the first of 52.
+    assert_eq!(list("weeks", "day"), [today - 90, today - 13, today - 6]);
+    assert_eq!((list("weeks", "up"), list("weeks", "down")), (vec![40, 0, 20], vec![0, 20, 0]));
+}
+
+#[tokio::test]
 async fn old_numbers_are_deleted() {
     let test = owner().await;
     let today = START / (24 * 60 * MINUTE);
@@ -490,8 +539,8 @@ async fn old_numbers_are_deleted() {
                 "INSERT INTO uptime_daily (site, day, up) VALUES ('a', {today}, 1), ('a', {} , 1), ('a', {}, 1);
                  INSERT INTO outages (site, started_at, ended_at, reason) VALUES ('a', 1, 2, ''), ('a', 1, NULL, ''),
                    ('a', 1, {START}, '');",
-                today - 89,
-                today - 90
+                today - 364,
+                today - 365
             ))
         })
         .unwrap();

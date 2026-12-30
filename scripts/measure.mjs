@@ -40,7 +40,7 @@ function show(label, { own, all }, limit = Infinity) {
 function seed() {
   const db = new DatabaseSync(join(data, 'pagepatrol.db'));
   db.exec(`
-    INSERT INTO sites (id, name, domain, created_at, uptime) VALUES ('${SITE}', 'Example', '${SITE}', '2025-01-01 00:00:00', 0);
+    INSERT INTO sites (id, name, domain, created_at) VALUES ('${SITE}', 'Example', '${SITE}', '2025-01-01 00:00:00');
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${events}),
       r AS (SELECT i, abs(random()) AS a, abs(random()) AS b FROM n)
     INSERT INTO events (site, type, slug, path, referrer, source_group, country, city, browser, os, device, created_at,

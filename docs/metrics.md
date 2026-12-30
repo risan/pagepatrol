@@ -49,8 +49,8 @@ text in messages, stack traces and paths, but not in `tags` and `extra`. What an
 
 ## What is stored for uptime
 
-For each website and day: how many checks were good, how many failed during downtime, and the time of the answers. For
-each downtime: its begin, its end, and the reason. All of it stays for 90 days. The last check of each website is stored too, until the
+Only for the websites that you chose, for each day: how many checks were good, how many failed during downtime, and the time of the answers. For
+each downtime: its begin, its end, and the reason. All of it stays for 12 months. The last check of each website is stored too, until the
 next one. See [Uptime](uptime.md).
 
 The address to check is a setting, so it stays, also when you switch the checks off or remove the website, and it is in the

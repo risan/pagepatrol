@@ -10,7 +10,7 @@ owner    --/dashboard, /mcp------>   both     /
 
 - `src/traffic`: page views to reports, the public page, the weekly and spike emails.
 - `src/errors`: events to issues, source maps, alerts, jobs, cleanup.
-- `src/uptime`: one check of each website a minute, outages, and their emails.
+- `src/uptime`: one check a minute of each website that the owner chose, outages, and their emails.
 - `src/auth.rs`: the owner's password and session. `state.json` holds the password hash and the tokens of assistants.
 - `src/mcp.rs`: the tools for assistants. They ask the dashboard API inside the process.
 - `src/server.rs`: which address goes where, what needs a login, and the clock for scheduled work.

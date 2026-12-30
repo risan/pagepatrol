@@ -176,7 +176,9 @@ it('shows which website is down and why, and one that never answered without an 
     uptime_7d: 0.9995,
     uptime_30d: 1,
     uptime_90d: 1,
+    uptime_12mo: 0.5,
     days: [{ day: 20_800, up: 1434, down: 6, up_ms: 1434 * 90 }],
+    weeks: [],
   };
   const waiting = {
     ...checked,
@@ -208,6 +210,27 @@ it('shows which website is down and why, and one that never answered without an 
   await reloadWorkspace();
   await until(() => expect(text()).not.toContain('is down now'));
   expect(dialog()).toBeNull();
+});
+
+it('checks only the websites that the owner chose', async () => {
+  const other = { id: 'site-1', name: 'Shop', domain: 'example.com', status: 'off', days: [], weeks: [] };
+  answers['/uptime'] = () => ({ today: 20_800, sites: [other], outages: [] });
+  await openApp('/dashboard/uptime');
+  await until(() => expect(text()).toContain('No website is checked now.'));
+  expect(document.querySelector('svg.strip')).toBeNull();
+
+  answers['/uptime'] = () => ({
+    today: 20_800,
+    sites: [{ ...other, status: 'waiting', uptime_90d: 0.9, uptime_12mo: 0.8 }],
+    outages: [],
+  });
+  button('Shop').click();
+  await until(() => expect(text()).toContain('No answer yet'));
+  expect(calls.find(({ method }) => method === 'PATCH')!.body).toEqual({ id: 'site-1', uptime: true });
+  expect(text()).toContain('90.00%');
+  button('12 months').click();
+  await until(() => expect(text()).toContain('80.00%'));
+  expect(document.querySelector('svg.strip')!.getAttribute('aria-label')).toContain('Last 12 months');
 });
 
 it('lets nobody change an issue before the server confirmed what is shown', async () => {
