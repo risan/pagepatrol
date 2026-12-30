@@ -27,7 +27,7 @@ async function copy() {
     params.set('metric', metric);
   }
 
-  const href = router.resolve({ path: '/dashboard', query: Object.fromEntries(params) }).href;
+  const href = router.resolve({ path: route.path, query: Object.fromEntries(params) }).href;
   const link = new URL(href, publicOrigin()).href;
   try {
     await navigator.clipboard.writeText(link);

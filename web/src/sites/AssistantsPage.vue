@@ -172,7 +172,7 @@ dd {
   margin-top: 1px;
   color: var(--accent);
 }
-@media (min-width: 1000px) {
+@media (min-width: 1180px) {
   .assistants {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

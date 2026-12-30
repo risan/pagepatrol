@@ -92,7 +92,7 @@ Add tags to the links that you share, for example in a newsletter:
 https://example.com/hello/?utm_source=newsletter&utm_medium=email&utm_campaign=december
 ```
 
-The dashboard shows them under **Traffic sources**, then **Campaigns**. PagePatrol reads `utm_source`,
+The dashboard shows them on the page **Sources**, under **Campaigns**. PagePatrol reads `utm_source`,
 `utm_medium`, `utm_campaign`, and `ref`.
 
 A visit with `utm_source` or `ref` counts in the **Campaigns** channel when the browser names no page that it came

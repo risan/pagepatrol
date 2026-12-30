@@ -3,14 +3,23 @@ import { TooltipProvider } from 'reka-ui';
 import { watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import Shell from './Shell.vue';
+import { viewOf } from './traffic/views';
 import { entryOfQuery, trafficQuery } from './workspace';
 
 const route = useRoute();
 
+// As one text, so that a change of only the query leaves the title that the page of an issue gave itself.
 watch(
-  () => (route.name === 'traffic' && entryOfQuery(trafficQuery(route.query))?.site?.domain) || route.meta.title,
+  () => {
+    const titles =
+      route.name === 'traffic'
+        ? [viewOf(route.params).label, entryOfQuery(trafficQuery(route.query))?.site?.domain]
+        : [route.meta.title];
+
+    return [...titles, 'PagePatrol'].filter(Boolean).join(' · ');
+  },
   (title) => {
-    document.title = [title, 'PagePatrol'].filter(Boolean).join(' · ');
+    document.title = title;
   },
 );
 </script>

@@ -330,7 +330,7 @@ kbd {
   z-index: 15;
   right: 0;
   top: calc(100% + 6px);
-  width: 100%;
+  width: max(100%, 300px);
   background: white;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -392,7 +392,7 @@ footer {
 small {
   display: block;
 }
-@media (max-width: 960px) {
+@media (max-width: 899px) {
   .finder,
   .finder.expanded {
     flex: 1;

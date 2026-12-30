@@ -1,7 +1,9 @@
 # Dashboard
 
-The dashboard is at `/dashboard` on your server. One password opens it, on a computer and on a phone. It has four pages:
-**Traffic**, **Errors**, **Jobs** and **Sites**.
+The dashboard is at `/dashboard` on your server. One password opens it, on a computer and on a phone. It has four parts:
+**Traffic**, **Errors**, **Jobs** and **Sites**. The menu is at the side, and on a phone at the bottom.
+
+The list of websites at the top is for **Traffic** and **Errors**. **Jobs** and **Sites** always show everything.
 
 ## Sites
 
@@ -18,8 +20,18 @@ The dashboard is at `/dashboard` on your server. One password opens it, on a com
 
 The report opens with the last 7 days. [Metrics and privacy](metrics.md) explains every number.
 
-**Choose a period** with the tabs, or choose the dates to open a calendar, for up to 366 days. The arrows move one period
-back or forward. Each period is compared with the one before it, except all time.
+It has five pages. The website, the period and the filters stay when you go from one to another:
+
+| Page | What it shows |
+| :--- | :--- |
+| Overview | What stands out, the main numbers with their chart, your websites, and the top pages and sources |
+| Pages | All pages, the pages where visits begin and end, moves from page to page, and missing pages |
+| Engagement | Time on page, scroll depth, reading completion, button clicks and outbound links |
+| Sources | Channels, websites and apps, and campaigns |
+| Visitors | The map, countries, cities, devices, browsers, systems, and the busy hours |
+
+**Choose a period** with the button next to the title. **Custom dates** opens a calendar, for up to 366 days. The arrows
+move one period back or forward. Each period is compared with the one before it, except all time.
 
 **See all your websites together** with **All sites** in the list of websites. Someone who visits two of them counts as two
 visitors: PagePatrol cannot know that it is one person, by design.
@@ -32,11 +44,13 @@ you can bookmark a report. **Saved filters** keeps named sets of filters in your
 
 | Part | What it does |
 | :--- | :--- |
-| Search | Press `/`, and type a part of the address of a page |
+| Find page | Press `/`, and type a part of the address of a page |
+| Main numbers | Choose one to see it in the chart |
 | Chart | Choose a point to see the top pages and sources of that hour, day or month |
 | Chart notes | Mark a date, such as a release. Notes stay in your browser |
-| Insights | Say what changed, such as a rising page or a new source |
-| Traffic sources | **Quality** compares how well the visitors of each source read. **Campaigns** counts your [tagged links](tracking.md#campaigns) |
+| What stands out | Says what is unusual, such as a rising page or a new source |
+| Quality, on Sources | Compares how well the visitors of each source read |
+| Campaigns | Counts your [tagged links](tracking.md#campaigns) |
 | Reading completion | Which pages people finish. **Below average** lists busy pages that fewer people finish |
 | Button clicks | Clicks on the buttons that you [gave a name](tracking.md#button-clicks) |
 | Missing pages | Broken links to your [404 page](tracking.md#missing-pages). Filters do not apply here |

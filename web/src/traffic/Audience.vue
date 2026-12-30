@@ -666,7 +666,7 @@ function categoryLabel(key: GroupKey, name: string): string {
 
 <template>
   <section class="audience-section" aria-label="Audience">
-    <div class="report-grid">
+    <div class="places">
       <figure class="panel audience-card audience-map-card" aria-labelledby="audience-map-title">
         <div class="map-header">
           <div class="audience-card-heading">
@@ -1073,17 +1073,54 @@ function categoryLabel(key: GroupKey, name: string): string {
   text-underline-offset: 2px;
 }
 
+.places {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 760px) {
+  .places {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .places > :first-child {
+    grid-column: span 2;
+  }
+}
+
+/* Each card needs about 320px: next to the count, the share and the buttons, there must be room for a name. */
+@media (min-width: 1560px) {
+  .places {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .audience-breakdown-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
   min-width: 0;
 }
 
-@media (max-width: 720px) {
+@media (min-width: 760px) {
   .audience-breakdown-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .audience-breakdown-grid > :first-child {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 1240px) {
+  .audience-breakdown-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .audience-breakdown-grid > :first-child {
+    grid-column: auto;
   }
 }
 </style>

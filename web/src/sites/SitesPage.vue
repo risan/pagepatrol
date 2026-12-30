@@ -359,6 +359,17 @@ header {
     --actions-width: 13rem;
   }
 }
+/* Next to the sidebar, a small window has no room for the date too, and the buttons must stay in sight. */
+@media (min-width: 900px) and (max-width: 1100px) {
+  .sites-panel :deep(.analytics-grid-row) {
+    grid-template-columns:
+      minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.7fr) minmax(0, 0.8fr)
+      var(--actions-width, 9.5rem);
+  }
+  .sites-panel :deep(.analytics-grid-row > :nth-child(6)) {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
   .sites-panel :deep(.analytics-grid-row .is-numeric[data-label='Actions']) {
     grid-column: 1 / -1;

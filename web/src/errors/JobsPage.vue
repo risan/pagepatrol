@@ -19,31 +19,31 @@ const { data, error, loading, kept, refresh, change } = useResource<{ jobs: Job[
 const deleting = ref<Job>();
 
 const columns: GridColumn<Job>[] = [
-  { id: 'name', label: 'Job', value: (job) => job.name, width: 'minmax(9rem, 1.6fr)' },
-  { id: 'project', label: 'Site or app', value: (job) => job.project_name, width: 'minmax(8rem, 1.2fr)' },
+  { id: 'name', label: 'Job', value: (job) => job.name, width: 'minmax(7rem, 1.6fr)' },
+  { id: 'project', label: 'Site or app', value: (job) => job.project_name, width: 'minmax(6.5rem, 1.2fr)' },
   {
     id: 'every',
     label: 'Runs',
     value: (job) => job.every,
     format: (minutes) => interval(minutes as number),
     searchValue: (job) => interval(job.every),
-    width: 'minmax(7rem, 0.9fr)',
+    width: 'minmax(5.5rem, 0.9fr)',
   },
   {
     id: 'last',
     label: 'Last good run',
     value: (job) => job.last_at,
     searchValue: () => '',
-    width: 'minmax(7rem, 0.9fr)',
+    width: 'minmax(6.5rem, 0.9fr)',
   },
   {
     id: 'state',
     label: 'State',
     value: (job) => Number(job.late),
     searchValue: (job) => (job.late ? 'late' : 'on time'),
-    width: 'minmax(6rem, 0.7fr)',
+    width: 'minmax(5rem, 0.7fr)',
   },
-  { id: 'actions', label: 'Actions', value: () => '', sortable: false, align: 'end', width: '5rem' },
+  { id: 'actions', label: 'Actions', value: () => '', sortable: false, align: 'end', width: '4rem' },
 ];
 const late = computed(() => data.value?.jobs.filter((job) => job.late).length ?? 0);
 

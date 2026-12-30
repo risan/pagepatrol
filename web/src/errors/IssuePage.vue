@@ -535,7 +535,7 @@ const releases = computed(() => {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-@media (min-width: 1000px) {
+@media (min-width: 1180px) {
   .issue-grid {
     grid-template-columns: minmax(0, 1fr) 21rem;
   }

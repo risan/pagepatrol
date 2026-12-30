@@ -17,6 +17,7 @@ import {
 import { api, errorText } from '../api';
 import AnalyticsGrid from '../components/AnalyticsGrid.vue';
 import CardHelp from '../components/CardHelp.vue';
+import PeriodPicker from '../components/PeriodPicker.vue';
 import type { GridColumn, GridRemote } from '../components/data-grid';
 import SelectMenu from '../components/SelectMenu.vue';
 import TabList from '../components/TabList.vue';
@@ -25,6 +26,7 @@ import { capitalize, countOf, formatNumber, formatShare, formatTime } from '../f
 import { useResource } from '../resource';
 import { ALL_SITES } from '../shared/all-sites';
 import { DAY_MS } from '../shared/report-dates';
+import type { Period } from '../shared/types';
 import { entries, errorScope, projects, trackErrors } from '../workspace';
 import DailyChart from './DailyChart.vue';
 import {
@@ -50,6 +52,7 @@ const scope = computed(() => errorScope(route.query));
 const scopeName = computed(() => (scope.value === ALL_SITES ? 'all sites' : scope.value.name));
 const untracked = computed(() => (scope.value !== ALL_SITES && !scope.value.project ? scope.value : null));
 const days = computed(() => reportDays(route.query));
+const periods = REPORT_DAYS.map((count) => `${count}d` as Period);
 const filters = computed(() => issueFilters(route.query));
 const filtered = computed(() => isFiltered(filters.value));
 
@@ -282,20 +285,6 @@ function issueLink(id: number) {
 </script>
 
 <template>
-  <Teleport to="#topbar-period">
-    <nav v-if="!untracked && entries.length" class="period-tabs is-short" aria-label="Report period">
-      <RouterLink
-        v-for="count in REPORT_DAYS"
-        :key="count"
-        class="period-tab"
-        :to="{ query: patchQuery(route.query, { period: `${count}d`, days: null, from: null, to: null, back: null }) }"
-        :aria-current="days === count ? 'page' : undefined"
-        :title="`The last ${count} days`"
-        >{{ count }}d</RouterLink
-      >
-    </nav>
-  </Teleport>
-
   <div v-if="!entries.length" class="message-panel">
     <BugIcon class="section-title-icon icon-22" aria-hidden="true" />
     <h1 class="message-title">Add a site or an app to catch its errors</h1>
@@ -320,9 +309,10 @@ function issueLink(id: number) {
   </div>
 
   <template v-else>
-    <div class="report-meta">
-      <h1 class="report-heading">Errors in {{ scopeName }}, last {{ days }} days</h1>
-      <div class="report-meta-status">
+    <div class="report-bar">
+      <h1 class="page-title">Errors<span class="sr-only"> in {{ scopeName }}, last {{ days }} days</span></h1>
+      <PeriodPicker :periods="periods" :current="`${days}d` as Period" />
+      <div class="report-actions">
         <button
           class="btn refresh-button"
           type="button"
@@ -335,7 +325,7 @@ function issueLink(id: number) {
             :class="{ 'loading-spinner': listLoading || analyticsLoading }"
             aria-hidden="true"
           />
-          <span class="age-label">Refresh</span>
+          <span>Refresh</span>
         </button>
       </div>
     </div>
@@ -589,16 +579,6 @@ function issueLink(id: number) {
 </template>
 
 <style scoped>
-.report-heading {
-  margin: 0;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.report-meta-status {
-  margin-left: auto;
-}
 .total-card {
   padding-bottom: 7px;
 }
@@ -786,7 +766,7 @@ function issueLink(id: number) {
 .bulk {
   position: sticky;
   z-index: 15;
-  bottom: 12px;
+  bottom: calc(12px + var(--phone-nav));
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -807,7 +787,7 @@ function issueLink(id: number) {
   color: var(--red);
   font-size: 12px;
 }
-@media (min-width: 960px) {
+@media (min-width: 1180px) {
   .summary-grid {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }

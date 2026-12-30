@@ -72,35 +72,13 @@ function valueFor(totals: Totals, metric: MetricKey): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function sparkline(metric: MetricKey): string | null {
-  const values = props.data.series.points
-    .map((point) => point[metric])
-    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
-
-  if (values.length < 3) {
-    return null;
-  }
-
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const points = values.map((value, index) => ({
-    x: (index / (values.length - 1)) * 200,
-    y: 47 - ((value - min) / span) * 43,
-  }));
-
-  return points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-    .join(' ');
-}
-
 const cards = computed(() =>
   visibleMetrics.value.map((metric) => {
     const delta = comparison(metric);
     const previous = delta ? `Previously ${delta.previous}.` : '';
     const hint = [coverageDetails.value[metric.key], previous].filter(Boolean).join(' ');
 
-    return { ...metric, path: sparkline(metric.key), delta, hint };
+    return { ...metric, delta, hint };
   }),
 );
 
@@ -127,73 +105,67 @@ function selectMetric(metric: MetricKey) {
 </script>
 
 <template>
-  <section aria-label="Key metrics">
-    <div class="stats-grid" role="group" aria-label="Overview metrics">
-      <Tip v-for="metric in cards" :key="metric.key" :text="metric.hint">
-        <button
-          class="stat-card"
-          :class="metricTones[metric.key]"
-          type="button"
-          :aria-pressed="selectedMetric === metric.key"
-          :aria-label="`${metric.label}: ${formatMetric(metric.kind, data.summary[metric.key])}`"
-          :aria-describedby="metric.hint ? `metric-hint-${metric.key}` : undefined"
-          @click="selectMetric(metric.key)"
+  <div class="metrics" role="group" aria-label="Choose the number of the chart">
+    <Tip v-for="metric in cards" :key="metric.key" :text="metric.hint">
+      <button
+        class="metric"
+        :class="metricTones[metric.key]"
+        type="button"
+        :aria-pressed="selectedMetric === metric.key"
+        :aria-label="`${metric.label}: ${formatMetric(metric.kind, data.summary[metric.key])}`"
+        :aria-describedby="metric.hint ? `metric-hint-${metric.key}` : undefined"
+        @click="selectMetric(metric.key)"
+      >
+        <span>
+          <span class="stat-label-group">
+            <component :is="metricIcons[metric.key]" class="metric-icon" aria-hidden="true" />
+            <span>{{ metric.label }}</span>
+            <InfoIcon v-if="coverageDetails[metric.key]" class="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+        </span>
+        <span class="stat-summary">
+          <span class="stat-value">{{ formatMetric(metric.kind, data.summary[metric.key]) }}</span>
+          <span v-if="metric.delta" class="stat-change" :data-tone="metric.delta.tone">
+            {{ metric.delta.direction === 1 ? '↗' : metric.delta.direction === -1 ? '↘' : ''
+            }}{{ metric.delta.text.replace(/^[+-]/, '') }}
+          </span></span
         >
-          <span>
-            <span class="stat-label-group">
-              <component :is="metricIcons[metric.key]" class="metric-icon" aria-hidden="true" />
-              <span>{{ metric.label }}</span>
-              <InfoIcon v-if="coverageDetails[metric.key]" class="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-          </span>
-          <span class="stat-summary">
-            <span class="stat-value">{{ formatMetric(metric.kind, data.summary[metric.key]) }}</span>
-            <span v-if="metric.delta" class="stat-change" :data-tone="metric.delta.tone">
-              {{ metric.delta.direction === 1 ? '↗' : metric.delta.direction === -1 ? '↘' : ''
-              }}{{ metric.delta.text.replace(/^[+-]/, '') }}
-            </span></span
-          >
-          <svg
-            v-if="metric.path"
-            class="stat-sparkline"
-            viewBox="0 0 200 50"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path :d="`${metric.path} L200 50 H0 Z`" fill="var(--chart-wash)" />
-            <path
-              :d="metric.path"
-              fill="none"
-              stroke="var(--chart-line)"
-              stroke-width="1.6"
-              vector-effect="non-scaling-stroke"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <span v-if="metric.hint" :id="`metric-hint-${metric.key}`" class="sr-only">
-            {{ metric.hint }}
-          </span>
-        </button>
-      </Tip>
-    </div>
-  </section>
+        <span v-if="metric.hint" :id="`metric-hint-${metric.key}`" class="sr-only">
+          {{ metric.hint }}
+        </span>
+      </button>
+    </Tip>
+  </div>
 </template>
 
 <style scoped>
-.stat-card {
+.metrics {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  position: relative;
+  min-width: 0;
+  padding: 10px 12px 8px;
+  border-radius: 8px;
+  text-align: left;
   cursor: pointer;
 }
-.stat-card:hover,
-.stat-card:focus-visible {
-  z-index: 2;
-  border-color: var(--line-strong);
+.metric:hover {
+  background: var(--canvas);
 }
-.stat-card[aria-pressed='true'] {
-  border-color: var(--chart-line);
-  box-shadow: 0 0 0 2px var(--chart-wash);
+.metric[aria-pressed='true'] {
+  background: var(--chart-wash);
 }
-.stat-card[aria-pressed='true'] .metric-icon {
+.metric[aria-pressed='true'] .metric-icon {
   color: var(--chart-line);
+}
+.stat-summary {
+  margin: 4px 0 0;
 }
 .stat-change {
   font-size: 12px;
@@ -206,10 +178,15 @@ function selectMetric(metric: MetricKey) {
 .stat-change[data-tone='bad'] {
   color: var(--red);
 }
-.stat-sparkline {
-  width: calc(100% + 26px);
-  margin: auto -13px 0;
-  height: 40px;
-  border-radius: 0 0 9px 9px;
+@media (max-width: 1179px) {
+  .metrics {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 580px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>
