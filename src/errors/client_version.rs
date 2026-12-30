@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 /// The version of the client in this repository. Raise it with each new one, or apps with the new one show as old.
-pub const LATEST: &str = "0.7.0";
+pub const LATEST: &str = "0.7.1";
 
 /// 1.2.3 is 1002003, so that SQL can compare versions.
 fn number_of(text: &str) -> Option<i64> {
@@ -39,4 +39,16 @@ pub fn add_client(project: &mut Map<String, Value>) {
 
     project.insert("client".to_string(), text.into());
     project.insert("client_outdated".to_string(), number.is_some_and(|number| number < latest()).into());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_latest_client_is_the_one_in_this_repository() {
+        let package: Value = serde_json::from_str(include_str!("../../client/package.json")).unwrap();
+
+        assert_eq!(package["version"], LATEST);
+    }
 }

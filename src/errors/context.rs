@@ -21,6 +21,11 @@ pub fn bot_name(agent: &str) -> Option<&str> {
         .find_map(|word| {
             let lower = word.to_ascii_lowercase();
 
+            // A phone brand.
+            if lower.starts_with("cubot") && agent.contains("Android") {
+                return None;
+            }
+
             if ["bot", "spider", "crawler"].iter().any(|part| lower.contains(part)) {
                 return Some(word);
             }
@@ -175,6 +180,10 @@ mod tests {
             (
                 "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.1",
                 json!({ "browser": "Edge 120.0.1", "os": "macOS 10.15.7", "device": "Desktop" }),
+            ),
+            (
+                "Mozilla/5.0 (Linux; Android 13; CUBOT P80) Chrome/120.0.0.0 Mobile Safari/537.36",
+                json!({ "browser": "Chrome 120.0.0.0", "os": "Android 13", "device": "Mobile" }),
             ),
             ("Node.js/24.1.0", json!({ "browser": "Node.js 24.1.0" })),
         ];

@@ -569,8 +569,7 @@ async fn popular_pages(app: &App, headers: &HeaderMap, query: &Query) -> Answer 
     let prefix = query.get("prefix").unwrap_or_default();
     // A slash at the start is ignored, here and in a stored ID.
     let prefix = text::slug(prefix.trim_start_matches(|c: char| c.is_whitespace() || c == '/'));
-    let id = site.id.clone();
-    let read = move |connection: &Connection| {
+    let pages = app.db.get(|connection| {
         // Page IDs hold only ASCII below DEL, so each range is an exact prefix that the index can use.
         let mut statement = connection.prepare(
             "SELECT views, likes, slug FROM page_stats
@@ -579,13 +578,12 @@ async fn popular_pages(app: &App, headers: &HeaderMap, query: &Query) -> Answer 
             )
             ORDER BY views DESC, likes DESC, slug ASC LIMIT ?3",
         )?;
-        let pages = statement.query_map(params![id, prefix, limit as i64], |row| {
+        let pages = statement.query_map(params![site.id, prefix, limit as i64], |row| {
             Ok(Page { counts: Counts::read(row)?, slug: row.get(2)? })
         })?;
 
         pages.collect::<rusqlite::Result<Vec<_>>>()
-    };
-    let pages = app.db.report(read).await?;
+    })?;
 
     Ok(json(StatusCode::OK, &json!({ "site": site.id, "pages": pages })))
 }

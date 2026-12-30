@@ -1,15 +1,12 @@
 //! The weekly email and the emails about much more traffic than usual.
 
-mod common;
-mod traffic_seed;
-
 use std::sync::atomic::Ordering;
 
-use common::TestApp;
+use crate::common::TestApp;
+use crate::traffic_seed::*;
 use pagepatrol::config::Config;
 use pagepatrol::mail::{Email, Mailer};
 use serde_json::{Value, json};
-use traffic_seed::*;
 
 /// Monday, 08:00 in Berlin.
 const MONDAY: &str = "2026-06-15T06:00:00Z";
@@ -201,20 +198,21 @@ async fn names_from_visitors_cannot_change_the_email() {
 async fn an_email_with_many_sites_stays_small_enough_for_gmail() {
     let test = berlin(|_| {}).await;
 
+    let mut events = Vec::new();
+
     for index in 0..60 {
-        add_site(&test.app, &format!("site-{index}.com"), &format!("Site {index}"));
+        let site = format!("site-{index}.com");
+
+        add_site(&test.app, &site, &format!("Site {index}"));
 
         for page in 0..5 {
             let path = format!("/{page}{}", "&".repeat(90));
 
-            seed(
-                &test.app,
-                &[
-                    json!({ "site": format!("site-{index}.com"), "at": "2026-06-10 10:00:00", "slug": page.to_string(), "path": path }),
-                ],
-            );
+            events.push(json!({ "site": site, "at": "2026-06-10 10:00:00", "slug": page.to_string(), "path": path }));
         }
     }
+
+    seed(&test.app, &events);
 
     let html = &hourly(&test).await[0].html;
 

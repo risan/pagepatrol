@@ -1,8 +1,6 @@
-mod common;
-mod errors_common;
-
-use common::{PASSWORD, START, TestApp, owner};
-use errors_common::*;
+use crate::common::{PASSWORD, START, TestApp, owner};
+use crate::errors_common::*;
+use pagepatrol::errors::client_version::LATEST;
 use serde_json::{Value, json};
 
 const TODAY: i64 = START / DAY;
@@ -197,7 +195,7 @@ async fn shows_todays_usage() {
         &list["projects"][0],
         json!({ "id": web.id, "today_items": 2, "today_dropped": 0, "has_releases": true }),
     );
-    assert_eq!(list["latest_client"], "0.7.0");
+    assert_eq!(list["latest_client"], LATEST);
 
     let (status, usage) = get(&test, "/usage").await;
 

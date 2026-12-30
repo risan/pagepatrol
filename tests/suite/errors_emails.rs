@@ -1,8 +1,5 @@
-mod common;
-mod errors_common;
-
-use common::{START, TestApp};
-use errors_common::*;
+use crate::common::{START, TestApp};
+use crate::errors_common::*;
 use serde_json::{Value, json};
 
 const DAILY: i64 = 24 * 60;
@@ -168,7 +165,7 @@ fn visible(html: &str) -> String {
 
 #[tokio::test]
 async fn captured_text_cannot_make_links_or_markup() {
-    let test = common::owner().await;
+    let test = crate::common::owner().await;
     let web = project(&test, json!({ "name": "<b>web</b> evil.test" })).await;
     let hostile = [
         "see https://evil.test/a?b=1 or www.evil.test",
@@ -216,7 +213,7 @@ async fn captured_text_cannot_make_links_or_markup() {
 async fn emails_have_no_links_without_a_public_address() {
     let mut test = TestApp::with(|config| config.public_url = String::new()).await;
 
-    test.log_in(common::PASSWORD).await;
+    test.log_in(crate::common::PASSWORD).await;
 
     let web = project(&test, json!({ "name": "web", "daily_item_cap": 2 })).await;
 
@@ -359,7 +356,7 @@ async fn a_job_that_reports_during_the_send_is_watched_again() {
 
 #[tokio::test]
 async fn a_full_day_is_no_late_job() {
-    let test = common::owner().await;
+    let test = crate::common::owner().await;
     let web = project(&test, json!({ "name": "web", "daily_item_cap": 1 })).await;
 
     // This report fills the day, so the ones after it are refused.
@@ -409,7 +406,7 @@ async fn only_the_chosen_environments_are_watched() {
 
 #[tokio::test]
 async fn a_full_project_sends_one_email_a_day() {
-    let test = common::owner().await;
+    let test = crate::common::owner().await;
     let web = project(&test, json!({ "name": "web", "daily_item_cap": 100, "daily_new_issue_cap": 1 })).await;
     let use_items = |items: i64, dropped: i64| {
         change(&test, &format!("UPDATE usage_daily SET items = {items}, dropped = {dropped}, new_issues = 1"));
@@ -440,7 +437,7 @@ async fn after_midnight_the_last_day_is_still_told_for_an_hour() {
     let midnight = START + 12 * HOUR;
 
     for (at, expected) in [(midnight, vec!["web lost 2 new errors"]), (midnight + HOUR, vec![])] {
-        let test = common::owner().await;
+        let test = crate::common::owner().await;
         let web = project(&test, json!({ "name": "web", "daily_item_cap": 100 })).await;
 
         event(&test, &web, json!({ "level": "info" }), json!({})).await;

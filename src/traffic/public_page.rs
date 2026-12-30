@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::collect::check_limit;
 use super::sites::{Site, find_by_id};
-use super::sources::{CHANNEL_SQL, Channel, label_sql};
+use super::sources::{CHANNEL_SQL, Channel};
 use super::text::{escape_html, fixed, month, number, page_link, round, short_month};
 use super::time::{Granularity, HOUR, MINUTE, Period, Window, civil, sql_time};
 use super::{Answer, Problem};
@@ -36,11 +36,11 @@ const STYLE: &str = include_str!("public_page.css");
 /// Only names that PagePatrol knows: any other host can be private, such as a company's own wiki, or spam.
 static SOURCE_SQL: LazyLock<String> = LazyLock::new(|| {
     format!(
-        "CASE {} WHEN 'internal' THEN NULL WHEN 'direct' THEN '{}' WHEN 'campaign' THEN '{}' ELSE {} END",
-        *CHANNEL_SQL,
+        "CASE {CHANNEL_SQL} WHEN 'internal' THEN NULL WHEN 'direct' THEN '{}' WHEN 'campaign' THEN '{}'
+        ELSE COALESCE(known_source(referrer), '{}') END",
         Channel::Direct.label(),
         Channel::Campaign.label(),
-        label_sql(&format!("'{}'", Channel::Other.label()))
+        Channel::Other.label()
     )
 });
 
@@ -64,7 +64,6 @@ struct Row {
     name: String,
     views: i64,
     /// Missing when one ID stands for several addresses: one of them can be a secret.
-    #[serde(default)]
     path: Option<String>,
 }
 

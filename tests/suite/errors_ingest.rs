@@ -1,10 +1,8 @@
-mod common;
-mod errors_common;
-
+use crate::common::{START, TestApp};
+use crate::errors_common::*;
 use axum::body::Body;
 use axum::http::Request;
-use common::{START, TestApp};
-use errors_common::*;
+use pagepatrol::errors::client_version::LATEST;
 use serde_json::{Value, json};
 
 const OTHER: &str = "aaaaaaaaaaaaaaaa";
@@ -186,7 +184,7 @@ async fn counts_events_for_each_utc_day() {
 
 #[tokio::test]
 async fn a_batch_over_the_daily_items_is_refused_whole() {
-    let test = common::owner().await;
+    let test = crate::common::owner().await;
     let web = project(&test, json!({ "name": "web", "daily_item_cap": 3 })).await;
     let fps = ["00000001", "00000002", "00000003"].map(|fp| item(json!({ "fp": fp, "count": 500 })));
 
@@ -213,7 +211,7 @@ async fn a_batch_over_the_daily_items_is_refused_whole() {
 
 #[tokio::test]
 async fn new_issues_over_a_limit_are_dropped_and_counted() {
-    let test = common::owner().await;
+    let test = crate::common::owner().await;
     let caps = json!({ "name": "web", "daily_new_issue_cap": 2, "max_issues": 3, "daily_item_cap": 7 });
     let web = project(&test, caps).await;
     let fps = ["00000001", "00000002", "00000003", "00000004"].map(|fp| item(json!({ "fp": fp })));
@@ -241,7 +239,7 @@ async fn new_issues_over_a_limit_are_dropped_and_counted() {
 async fn over_the_storage_limit_known_issues_are_only_counted() {
     let mut test = TestApp::with(|config| config.max_db_bytes = 1).await;
 
-    test.log_in(common::PASSWORD).await;
+    test.log_in(crate::common::PASSWORD).await;
 
     let web = project(&test, json!({ "name": "web" })).await;
 
@@ -544,10 +542,10 @@ async fn knows_the_newest_client_of_the_last_month() {
 
     assert_eq!(client(&test).await, (json!("0.2.0"), json!(true)));
     test.advance(DAY);
-    event(&test, &web, json!({}), json!({ "sdk": "ooops-js/0.7.0" })).await;
-    assert_eq!(client(&test).await, (json!("0.7.0"), json!(false)));
+    event(&test, &web, json!({}), json!({ "sdk": format!("ooops-js/{LATEST}") })).await;
+    assert_eq!(client(&test).await, (json!(LATEST), json!(false)));
     test.advance(30 * DAY);
-    test.log_in(common::PASSWORD).await;
+    test.log_in(crate::common::PASSWORD).await;
     assert_eq!(client(&test).await, (Value::Null, json!(false)));
 }
 

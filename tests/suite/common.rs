@@ -1,9 +1,8 @@
 //! A whole app on a temporary database, with a clock the test moves and a mailer that sends nothing.
-#![allow(dead_code)]
 
 use std::os::unix::fs::PermissionsExt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, LazyLock};
 
 use axum::Router;
 use axum::body::Body;
@@ -23,6 +22,8 @@ pub const PASSWORD: &str = "correct horse battery";
 /// 2026-06-10 12:00:00 UTC, a Wednesday.
 pub const START: i64 = 1_781_092_800_000;
 const HOST: &str = "stats.example.com";
+/// The real cost takes a fifth of a second for each hash and each login, which was nearly all the time of the tests.
+static PASSWORD_HASH: LazyLock<String> = LazyLock::new(|| bcrypt::hash(PASSWORD, 4).unwrap());
 
 pub struct TestApp {
     pub app: Shared,
@@ -80,7 +81,14 @@ impl TestApp {
         let clock = Arc::new(AtomicI64::new(START));
         let store = open_store(dir.path()).unwrap();
 
-        mcp_starter::oauth::set_password(&store, PASSWORD).await.unwrap();
+        store
+            .update(|state| {
+                state.owner.password_hash = PASSWORD_HASH.clone();
+
+                mcp_starter::store::Change::Write(())
+            })
+            .await
+            .unwrap();
 
         let app = Arc::new(App {
             db: Db::open(dir.path()).unwrap(),

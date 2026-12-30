@@ -11,7 +11,7 @@ mod public_page;
 mod report;
 mod search;
 mod sites;
-mod sources;
+pub(crate) mod sources;
 mod text;
 mod time;
 

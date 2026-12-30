@@ -9,10 +9,14 @@ use std::time::Duration;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use tokio::sync::Semaphore;
 
+use crate::traffic::sources::add_functions;
+
 const SCHEMA: &[&str] = &[include_str!("../schema/001.sql")];
 /// Page caches in KiB. SQLite also spills a sort to a temporary file above the cache size.
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;
+/// Steps of SQLite between two looks at whether a report is still wanted: well under a millisecond.
+const STEPS_PER_CHECK: i32 = 10_000;
 pub const FILE_NAME: &str = "pagepatrol.db";
 /// The end of the name of a copy that is not whole yet.
 pub const PART: &str = ".part";
@@ -66,7 +70,8 @@ impl Db {
         read(&self.main.lock().unwrap())
     }
 
-    /// A read that can take long. All statements of `read` see the same moment.
+    /// A read that can take long. All statements of `read` see the same moment. It stops when the future is dropped, such
+    /// as when a browser no longer waits for the answer.
     pub async fn report<T, F>(&self, read: F) -> Result<T>
     where
         T: Send + 'static,
@@ -74,21 +79,28 @@ impl Db {
     {
         let turn = self.reports.clone().acquire_owned().await.expect("never closed");
         let path = self.path.clone();
-
-        tokio::task::spawn_blocking(move || {
-            // Held by the work itself, which goes on when the request that wanted it is gone.
+        let wanted = Arc::new(());
+        let request = Arc::downgrade(&wanted);
+        let result = tokio::task::spawn_blocking(move || {
+            // Held by the work itself, which takes a moment to stop when the request that wanted it is gone.
             let _turn = turn;
             let mut connection =
                 Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
 
             configure(&connection, REPORT_CACHE_KB)?;
+            connection.progress_handler(STEPS_PER_CHECK, Some(move || request.strong_count() == 0))?;
+            add_functions(&connection)?;
 
             let transaction = connection.transaction()?;
 
             read(&transaction)
         })
         .await
-        .expect("a report panicked")
+        .expect("a report panicked");
+
+        drop(wanted);
+
+        result
     }
 
     /// The size of the file, without the space that deleted rows left free.
@@ -297,6 +309,17 @@ mod tests {
         assert!(tokio::time::timeout(short, db.report(|_| Ok(()))).await.is_err());
         finish.send(()).unwrap();
         db.report(|_| Ok(())).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_report_whose_request_is_gone_stops() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(dir.path()).unwrap();
+        let endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT MAX(i) FROM n";
+        let first = db.report(|connection| connection.query_row(endless, [], |row| row.get::<_, i64>(0)));
+
+        assert!(tokio::time::timeout(Duration::from_millis(50), first).await.is_err());
+        tokio::time::timeout(Duration::from_secs(10), db.report(|_| Ok(()))).await.expect("its turn ends").unwrap();
     }
 
     #[tokio::test]

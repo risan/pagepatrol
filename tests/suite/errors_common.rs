@@ -1,5 +1,4 @@
 //! What the tests of the error tracking share.
-#![allow(dead_code)]
 
 use std::sync::atomic::Ordering;
 

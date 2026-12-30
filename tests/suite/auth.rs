@@ -1,8 +1,6 @@
-mod common;
-
+use crate::common::{PASSWORD, TestApp, owner};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use common::{PASSWORD, TestApp, owner};
 use serde_json::json;
 
 const ME: &str = "/dashboard/api/me";
@@ -47,7 +45,7 @@ async fn a_changed_cookie_is_refused() {
     let ask = |cookie: String| {
         test.send(Request::get(ME).header("host", "a").header("cookie", cookie).body(Body::empty()).unwrap())
     };
-    let far = common::START + 90 * DAY;
+    let far = crate::common::START + 90 * DAY;
 
     for cookie in [
         "pagepatrol_session=".to_string(),
