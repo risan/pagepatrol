@@ -1,5 +1,5 @@
 import type { Breakdown } from '../shared/types';
-import { formatNumber } from '../format';
+import { countOf, formatNumber } from '../format';
 import type { GridColumn } from '../components/data-grid';
 
 interface ComparedViews {
@@ -32,9 +32,9 @@ export function viewsChangeColumn(report: () => Breakdown): GridColumn<ComparedV
         return undefined;
       }
 
-      return `${formatNumber(row.previous_views)} → ${formatNumber(row.views)} views`;
+      return `${formatNumber(row.previous_views)} → ${countOf(row.views, 'view')}`;
     },
-    searchValue: (row) => formatChange(changeValue(row)),
+    searchValue: (row) => (changeValue(row) === Number.POSITIVE_INFINITY ? 'New' : ''),
     align: 'end',
     width: '5rem',
   };

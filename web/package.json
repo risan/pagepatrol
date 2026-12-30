@@ -17,7 +17,6 @@
     "@internationalized/date": "3.12.4",
     "@jridgewell/trace-mapping": "0.3.31",
     "@lucide/vue": "1.96.0",
-    "@tanstack/match-sorter-utils": "9.2.6",
     "@tanstack/vue-table": "9.3.8",
     "country-flag-emoji-json": "3.0.0",
     "country-iso-to-coordinates": "1.0.2",

@@ -13,7 +13,7 @@ import {
 import type { ColumnDef, FilterFn, RowData } from '@tanstack/vue-table';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ArrowDownIcon, ArrowUpIcon, SearchIcon, XIcon } from '@lucide/vue';
-import { displayCellValue, fuzzyMatches, type GridColumn, type GridRemote, type GridSort } from './data-grid';
+import { displayCellValue, matchesSearch, type GridColumn, type GridRemote, type GridSort } from './data-grid';
 import ViewChange from './ViewChange.vue';
 import GridPager from './GridPager.vue';
 
@@ -86,19 +86,19 @@ const gridColumns = computed(() =>
     .join(' '),
 );
 
-const fuzzyFilter: FilterFn<typeof tableFeaturesConfig, TData> = (row, _columnId, rawQuery) => {
+const searchFilter: FilterFn<typeof tableFeaturesConfig, TData> = (row, _columnId, rawQuery) => {
   const searchableValues = props.columns
     .filter((column) => column.sortable !== false || column.searchValue)
     .map((column) => column.searchValue?.(row.original) ?? column.value(row.original));
 
-  return fuzzyMatches(searchableValues, String(rawQuery ?? ''));
+  return matchesSearch(searchableValues, String(rawQuery ?? ''));
 };
 
 const table = useTable({
   features: tableFeaturesConfig,
   columns,
   data: computed(() => props.rows),
-  globalFilterFn: fuzzyFilter,
+  globalFilterFn: searchFilter,
   manualFiltering: !!props.remote,
   manualSorting: !!props.remote,
   manualPagination: !!props.remote,
@@ -147,7 +147,8 @@ watch(
   () => props.remote?.search,
   (value) => {
     // Not while the owner still types: this is the answer to an older text.
-    if (value !== undefined && searchTimer === undefined) {
+    // The server gets the text without spaces around it, and the box keeps them for the next word.
+    if (value !== undefined && searchTimer === undefined && value !== search.value.trim()) {
       search.value = value;
     }
   },
