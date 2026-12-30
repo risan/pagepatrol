@@ -1,5 +1,5 @@
 /** The source maps that the owner chose on this device. They stay in this browser and are never uploaded. */
-export interface MapScope {
+interface MapScope {
   projectId: number;
   release: string;
 }

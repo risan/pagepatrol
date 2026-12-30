@@ -1,4 +1,4 @@
-export type Assistant = 'claude' | 'chatgpt' | 'claude-code' | 'codex' | 'cursor';
+type Assistant = 'claude' | 'chatgpt' | 'claude-code' | 'codex' | 'cursor';
 
 export const assistantTabs: { key: Assistant; label: string; short?: string }[] = [
   { key: 'claude', label: 'Claude' },

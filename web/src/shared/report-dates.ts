@@ -1,11 +1,11 @@
 import type { Period } from './types';
 
-export interface ReportDates {
+interface ReportDates {
   from: string;
   to: string;
 }
 
-export const HOUR_MS = 3_600_000;
+const HOUR_MS = 3_600_000;
 export const DAY_MS = 24 * HOUR_MS;
 
 export function localDate(now: Date, offsetMinutes: number): string {

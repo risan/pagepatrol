@@ -78,7 +78,7 @@ export const metricTones: Record<MetricKey, string> = {
 const metricKeys = new Set<MetricKey>(metricDefinitions.map((metric) => metric.key));
 const idBasedMetrics = new Set<MetricKey>(['visitors', 'views_per_visitor', 'bounce_rate']);
 
-export function visitorsCounted(totals: Totals): boolean {
+function visitorsCounted(totals: Totals): boolean {
   if (totals.views === 0) {
     return true;
   }
@@ -96,7 +96,7 @@ export function visitorCoveragePercent(totals: Totals): number {
   return Math.max(0, Math.min(100, Math.round((identifiedViews / totals.views) * 100)));
 }
 
-export function defaultMetric(data: Breakdown): MetricKey {
+function defaultMetric(data: Breakdown): MetricKey {
   return visitorsCounted(data.summary) && data.summary.visitors > 0 ? 'visitors' : 'views';
 }
 
@@ -166,7 +166,7 @@ export function metricDelta(
   };
 }
 
-export type FilterQuery = Partial<
+type FilterQuery = Partial<
   Record<
     | 'page'
     | 'utm_source'
@@ -238,7 +238,7 @@ function niceStep(raw: number): number {
   return (multiplier ?? 10) * power;
 }
 
-export interface HeatmapPeak {
+interface HeatmapPeak {
   day: number;
   hour: number;
   views: number;
