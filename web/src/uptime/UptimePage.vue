@@ -40,7 +40,7 @@ const checked = computed(() =>
 );
 const others = computed(() => data.value?.sites.filter(({ status }) => status === 'off') ?? []);
 const adding = ref('');
-const addError = ref('');
+const problem = ref('');
 const down = computed(() => data.value?.sites.filter(({ status }) => status === 'down').length ?? 0);
 
 const STATES = {
@@ -118,13 +118,13 @@ function ago(time: number): string {
 
 async function add(id: string): Promise<void> {
   adding.value = id;
-  addError.value = '';
+  problem.value = '';
 
   try {
     await api('/dashboard/api/sites', { method: 'PATCH', json: { id, uptime: true } });
     await Promise.all([refresh(), reloadWorkspace()]);
   } catch (cause) {
-    addError.value = errorText(cause);
+    problem.value = errorText(cause);
   } finally {
     adding.value = '';
   }
@@ -135,11 +135,12 @@ async function openSettings(id: string): Promise<void> {
 
   // Added in another tab, or by an assistant.
   if (!openedEntry.value) {
-    await Promise.all([reloadWorkspace(), refresh()]).catch(() => {});
+    problem.value = '';
+    await Promise.allSettled([reloadWorkspace(), refresh()]);
 
     if (!openedEntry.value) {
       opened.value = undefined;
-      error.value ||= 'The settings could not be opened. Try again.';
+      problem.value = 'The settings could not be opened. Try again.';
     }
   }
 }
@@ -179,8 +180,8 @@ onScopeDispose(() => clearInterval(timer));
     <section class="panel part" aria-labelledby="uptime-title">
       <header>
         <h1 id="uptime-title" class="section-title"><ActivityIcon aria-hidden="true" />Uptime</h1>
-        <div v-if="checked.length" class="tools">
-          <div class="tabs" role="group" aria-label="Period">
+        <div class="tools">
+          <div v-if="checked.length" class="tabs" role="group" aria-label="Period">
             <button
               v-for="(choice, key) in PERIODS"
               :key="key"
@@ -197,7 +198,7 @@ onScopeDispose(() => clearInterval(timer));
           </button>
         </div>
       </header>
-      <p v-if="error" class="problem" role="alert">{{ error }}</p>
+      <p v-if="error || problem" class="problem" role="alert">{{ error || problem }}</p>
       <template v-if="checked.length">
         <p class="muted">
           PagePatrol checks these websites once a minute. After three failed checks in a row a website is down, and you
@@ -280,7 +281,6 @@ onScopeDispose(() => clearInterval(timer));
             </button>
           </li>
         </ul>
-        <p v-if="addError" class="problem" role="alert">{{ addError }}</p>
       </div>
     </section>
 

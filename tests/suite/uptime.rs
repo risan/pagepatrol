@@ -80,8 +80,10 @@ async fn set(test: &TestApp, change: Value) {
 async fn rounds(test: &TestApp, count: usize) {
     for _ in 0..count {
         test.advance(MINUTE);
-        uptime::check_sites(&test.app).await.unwrap();
-        uptime::send_emails(&test.app).await.unwrap();
+
+        if let Some(begin) = uptime::check_sites(&test.app).await.unwrap() {
+            uptime::send_emails(&test.app, begin).await.unwrap();
+        }
     }
 }
 
@@ -223,6 +225,8 @@ async fn without_internet_here_nothing_is_recorded() {
     // No host in `online_addresses` answers.
     server.answers("500 Oops");
     rounds(&test, 5).await;
+
+    assert_eq!(uptime::check_sites(&test.app).await.unwrap(), None);
 
     let seen = overview(&test).await;
 
@@ -585,11 +589,11 @@ async fn an_email_never_tells_an_old_result() {
         fail.store(true, Ordering::SeqCst);
         rounds(&test, 3).await;
         fail.store(false, Ordering::SeqCst);
-        // Rounds without a result, such as without internet.
-        for _ in 0..10 {
-            test.advance(MINUTE);
-            uptime::send_emails(&test.app).await.unwrap();
-        }
+        // A round that leaves this website out, even right after the last one.
+        test.advance(5 * MINUTE);
+        assert!(uptime::check_sites(&test.app).await.unwrap().is_some());
+        test.advance(1000);
+        uptime::send_emails(&test.app, test.app.now()).await.unwrap();
 
         assert!(test.emails().is_empty(), "{news}");
         rounds(&test, 1).await;
@@ -629,5 +633,33 @@ async fn the_pause_between_two_emails_begins_when_the_first_one_is_sent() {
     *during.lock().unwrap() = None;
     assert_eq!(subjects(&test), ["example.com is down"]);
     down_again().await;
+    assert!(test.emails().is_empty());
+}
+
+#[tokio::test]
+async fn an_email_that_it_is_up_again_also_tells_about_the_outages_before() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let outage = async || {
+        server.answers("500 Oops");
+        rounds(&test, 3).await;
+        server.answers("200 OK");
+        rounds(&test, 1).await;
+    };
+
+    rounds(&test, 1).await;
+    outage().await;
+    // Too soon after the first email.
+    outage().await;
+    assert_eq!(subjects(&test), ["example.com is down", "example.com is up again"]);
+    rounds(&test, 22).await;
+    outage().await;
+
+    let emails = test.emails();
+
+    assert_eq!(emails.len(), 2);
+    assert_eq!(emails[1].subject, "example.com is up again");
+    assert_eq!(emails[1].text.matches("Was down for 3 minutes").count(), 2, "{}", emails[1].text);
+    rounds(&test, 60).await;
     assert!(test.emails().is_empty());
 }

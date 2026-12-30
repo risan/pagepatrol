@@ -644,13 +644,9 @@ export function startStreet({ canvas, labels }, sites, tell, broken, off) {
     draw();
   }
 
-  /** The scene stops, so Patch ends the work at once. */
+  /** The scene stops, so Patch ends the repairs at once. A website that is down goes on without Patch. */
   function rest() {
     bugs.forEach(repair);
-    while (cuts.length) {
-      next(cuts[0]);
-    }
-
     still();
   }
 

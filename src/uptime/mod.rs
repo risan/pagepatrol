@@ -12,7 +12,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use rusqlite::{Connection, OptionalExtension, Row, Transaction};
 use serde::Serialize;
-use tokio::sync::Notify;
+use tokio::sync::watch::channel;
 use tokio::task::JoinSet;
 use tokio::time::{Instant, timeout, timeout_at};
 use tokio_util::sync::CancellationToken;
@@ -27,7 +27,7 @@ const MINUTE_MS: i64 = 60_000;
 const DAY_MS: i64 = 24 * 60 * MINUTE_MS;
 /// Away from the full minute, when the other scheduled work runs.
 const OFFSET_MS: i64 = 30_000;
-/// Each open connection takes some tens of kilobytes. With this many, 50 websites that do not answer fit in a round.
+/// Each open connection takes some tens of kilobytes. With this many, 50 websites that do not answer fit in a round, unless the lookups of their names are slow too.
 const CHECKS_AT_ONCE: usize = 13;
 const ROUND_LIMIT: Duration = Duration::from_secs(45);
 /// To find out whether there is internet here. Together with a round it is less than a minute.
@@ -72,7 +72,8 @@ pub fn clean_address(domain: &str, text: &str) -> Option<String> {
 /// Checks all websites once a minute, until `shutdown`. The emails go out next to the checks, because a mail server can be
 /// slow. One that is on its way at the end is waited for, so that nobody gets it again after a restart.
 pub async fn watch(app: Shared, shutdown: CancellationToken) {
-    let checked = Notify::new();
+    // When the last round that was recorded began.
+    let (recorded, mut news) = channel(0);
     let checks = async {
         loop {
             let wait = MINUTE_MS - (app.now() - OFFSET_MS).rem_euclid(MINUTE_MS);
@@ -83,31 +84,31 @@ pub async fn watch(app: Shared, shutdown: CancellationToken) {
             }
 
             tokio::select! {
-                result = check_sites(&app) => log(result),
+                result = check_sites(&app) => match result {
+                    Ok(Some(begin)) => drop(recorded.send(begin)),
+                    Ok(None) => {}
+                    Err(error) => eprintln!("uptime: {error}"),
+                },
                 _ = shutdown.cancelled() => return,
             }
-
-            checked.notify_one();
         }
     };
     let emails = async {
         loop {
             tokio::select! {
-                _ = checked.notified() => {}
+                _ = news.changed() => {}
                 _ = shutdown.cancelled() => return,
             }
 
-            log(send_emails(&app).await);
+            let begin = *news.borrow_and_update();
+
+            if let Err(error) = send_emails(&app, begin).await {
+                eprintln!("uptime: {error}");
+            }
         }
     };
 
     tokio::join!(checks, emails);
-}
-
-fn log(result: rusqlite::Result<()>) {
-    if let Err(error) = result {
-        eprintln!("uptime: {error}");
-    }
 }
 
 struct Watched {
@@ -123,8 +124,9 @@ struct Check {
     result: Result<i64, String>,
 }
 
-/// Checks every website once.
-pub async fn check_sites(app: &Shared) -> rusqlite::Result<()> {
+/// Checks every website once. The time at which that began, or None when nothing was recorded.
+pub async fn check_sites(app: &Shared) -> rusqlite::Result<Option<i64>> {
+    let begin = app.now();
     let sites: Vec<Watched> = app.db.get(|connection| {
         connection
             .prepare(
@@ -136,7 +138,7 @@ pub async fn check_sites(app: &Shared) -> rusqlite::Result<()> {
     })?;
 
     if sites.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
 
     let probe = Arc::new(Probe::new());
@@ -147,11 +149,13 @@ pub async fn check_sites(app: &Shared) -> rusqlite::Result<()> {
         let is_online = timeout(ONLINE_LIMIT, probe.reaches_one_of(&app.config.online_addresses)).await;
 
         if is_online != Ok(true) {
-            return Ok(());
+            return Ok(None);
         }
     }
 
-    app.db.write(|tx| checks.iter().try_for_each(|check| record(tx, check)))
+    app.db.write(|tx| checks.iter().try_for_each(|check| record(tx, check)))?;
+
+    Ok(Some(begin))
 }
 
 /// Leaves out the websites whose check is not done within `limit`. Their turn comes first in the next round.
@@ -270,30 +274,33 @@ pub fn start_over(tx: &Transaction, site: &str, now: i64) -> rusqlite::Result<()
     Ok(())
 }
 
-/// One email about the websites that are down, and one about those that are up again.
-pub async fn send_emails(app: &App) -> rusqlite::Result<()> {
+/// One email about the websites that are down, and one about those that are up again. Only what was checked since `begin`
+/// is news.
+pub async fn send_emails(app: &App, begin: i64) -> rusqlite::Result<()> {
     if app.mailer.is_on() {
-        send_due(app, true).await?;
-        send_due(app, false).await?;
+        send_due(app, begin, true).await?;
+        send_due(app, begin, false).await?;
     }
 
     Ok(())
 }
 
-async fn send_due(app: &App, is_down: bool) -> rusqlite::Result<()> {
+async fn send_due(app: &App, begin: i64, is_down: bool) -> rusqlite::Result<()> {
     let now = app.now();
-    // Only what the last minute showed is news. "Up again" waits when the website already fails again.
+    // "Up again" waits when the website already fails again. It also tells about earlier outages that no email named yet.
     let due: Vec<Outage> = app.db.get(|connection| {
         connection
             .prepare(
                 "SELECT o.id, s.domain, o.started_at, o.ended_at, o.reason
                  FROM outages o JOIN sites s ON s.id = o.site JOIN monitors m ON m.site = o.site
                  WHERE o.told < 2 AND o.quiet_until <= ?1 AND s.uptime = 1 AND s.removed_at IS NULL
-                   AND m.checked_at > ?4 AND (o.told = 1 OR COALESCE(s.down_mailed_at, 0) <= ?5)
+                   AND m.checked_at >= ?4
+                   AND (COALESCE(s.down_mailed_at, 0) <= ?5
+                     OR EXISTS (SELECT 1 FROM outages WHERE site = o.site AND told = 1 AND quiet_until <= ?1))
                    AND CASE WHEN ?3 THEN o.ended_at IS NULL AND o.told = 0 ELSE o.ended_at > ?2 AND m.failures = 0 END
                  ORDER BY o.started_at LIMIT 50",
             )?
-            .query_map((now, now - MAIL_MAX_AGE_MS, is_down, now - MINUTE_MS, now - MAIL_PAUSE_MS), |row| {
+            .query_map((now, now - MAIL_MAX_AGE_MS, is_down, begin, now - MAIL_PAUSE_MS), |row| {
                 Ok(Outage {
                     id: row.get(0)?,
                     domain: row.get(1)?,
@@ -309,24 +316,33 @@ async fn send_due(app: &App, is_down: bool) -> rusqlite::Result<()> {
         return Ok(());
     }
 
-    let update = |sql: &str, value: i64| {
-        app.db.write(|tx| due.iter().try_for_each(|outage| tx.execute(sql, (value, outage.id)).map(drop)))
-    };
-
     // When the send fails, a later round tries again. The same after a crash: twice is better than never.
-    update("UPDATE outages SET quiet_until = ? WHERE id = ?", now + MAIL_RETRY_MS)?;
+    app.db.write(|tx| {
+        due.iter().try_for_each(|outage| {
+            tx.execute("UPDATE outages SET quiet_until = ? WHERE id = ?", (now + MAIL_RETRY_MS, outage.id)).map(drop)
+        })
+    })?;
 
     if !app.mailer.send(mail::compose_outages(&app.config, &due)).await {
         return Ok(());
     }
 
-    if is_down {
-        update("UPDATE sites SET down_mailed_at = ? WHERE id = (SELECT site FROM outages WHERE id = ?)", app.now())?;
-        // Not an outage that the owner's change ended while the email was sent: that one has 2 already.
-        update("UPDATE outages SET told = 1, quiet_until = ? WHERE id = ? AND told < 2", 0)
-    } else {
-        update("UPDATE outages SET told = ? WHERE id = ?", 2)
-    }
+    app.db.write(|tx| {
+        for Outage { id, .. } in &due {
+            if is_down {
+                tx.execute(
+                    "UPDATE sites SET down_mailed_at = ? WHERE id = (SELECT site FROM outages WHERE id = ?)",
+                    (app.now(), id),
+                )?;
+                // Not an outage that the owner's change ended while the email was sent: that one has 2 already.
+                tx.execute("UPDATE outages SET told = 1, quiet_until = 0 WHERE id = ? AND told < 2", [id])?;
+            } else {
+                tx.execute("UPDATE outages SET told = 2 WHERE id = ?", [id])?;
+            }
+        }
+
+        Ok(())
+    })
 }
 
 /// Deletes the numbers and outages that are past their time, and gives up on emails that are too late. Whether that worked.
