@@ -326,10 +326,19 @@
   }
 
   .guides summary {
-    display: block;
+    display: flex;
+    justify-content: space-between;
     padding: 0.5rem 0.75rem;
     font-weight: 600;
     cursor: pointer;
+  }
+
+  .guides summary::after {
+    content: '▾';
+  }
+
+  .guides[open] summary::after {
+    content: '▴';
   }
 
   .guides nav {

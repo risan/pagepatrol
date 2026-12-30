@@ -59,7 +59,10 @@ your key:
 ```js
 import { init } from "./vendor/pagepatrol/index.js";
 
-init({ endpoint: "https://stats.example.com/api/ingest", key: "<public key>" });
+init({
+  endpoint: "https://stats.example.com/api/ingest",
+  key: "<public key>",
+});
 ```
 
 More in [Errors in apps](docs/client.md).
