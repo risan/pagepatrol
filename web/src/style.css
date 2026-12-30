@@ -405,7 +405,7 @@ html:has(.filter-chips) {
 .tab:hover {
   color: var(--ink);
 }
-.tab[aria-selected='true'] {
+.tab:is([aria-selected='true'], [aria-pressed='true']) {
   background: white;
   color: var(--ink);
   border-color: #dde1e7;

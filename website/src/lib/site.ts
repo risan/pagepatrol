@@ -83,7 +83,7 @@ export const GUIDES: Guide[] = [
     tone: 'errors',
     name: 'Uptime',
     title: 'Uptime: know when a website is down',
-    description: 'PagePatrol checks each of your websites once a minute, and sends an email when one is down.',
+    description: 'PagePatrol checks the websites that you choose once a minute, and sends an email when one is down.',
     source: 'docs/uptime.md',
   },
   {

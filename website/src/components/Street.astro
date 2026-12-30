@@ -33,6 +33,7 @@ import { number, websites } from '../lib/demo';
 </div>
 
 <script>
+  import { goOn, pauseOf, type Outage } from '../lib/outage';
   const street = document.querySelector<HTMLElement>('#street')!;
   const cards = new Map([...street.querySelectorAll<HTMLElement>('[data-site]')].map((card) => [card.dataset.site!, card]));
   const status = street.querySelector('[data-status]')!;
@@ -80,6 +81,23 @@ import { number, websites } from '../lib/demo';
     },
   };
 
+  /** Without 3D there is no Patch, but the same happens. */
+  const outages = new Map<string, Outage>();
+  function goOnAlone(outage: Outage) {
+    setTimeout(() => {
+      if (scene) {
+        return;
+      }
+
+      goOn(outage, tell);
+      if (cards.get(outage.site)!.dataset.state) {
+        goOnAlone(outage);
+      } else {
+        outages.delete(outage.site);
+      }
+    }, pauseOf(outage));
+  }
+
   cards.forEach((card, site) => {
     card.querySelector('[data-break]')!.addEventListener('click', () => {
       if (scene) {
@@ -97,9 +115,10 @@ import { number, websites } from '../lib/demo';
         return;
       }
 
+      const outage = { site, done: 0 };
       tell.dark(site);
-      tell.down(site);
-      setTimeout(() => scene || tell.up(site), 6000);
+      outages.set(site, outage);
+      goOnAlone(outage);
     });
   });
 
@@ -117,7 +136,7 @@ import { number, websites } from '../lib/demo';
           const parts = { canvas: street.querySelector('canvas')!, labels: street.querySelector('.labels')! };
           const sites = [...cards.keys()];
           const those = (state: string) => sites.filter((site) => cards.get(site)!.dataset.state === state);
-          scene = startStreet(parts, sites, tell, those('broken'), those('dark'));
+          scene = startStreet(parts, sites, tell, those('broken'), [...outages.values()]);
           street.dataset.ready = '';
         })
         .catch((error) => console.error(error));

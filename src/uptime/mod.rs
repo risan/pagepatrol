@@ -10,11 +10,11 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::get;
-use rusqlite::{Connection, Row, Transaction};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction};
 use serde::Serialize;
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
-use tokio::time::{Instant, timeout_at};
+use tokio::time::{Instant, timeout, timeout_at};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
@@ -27,10 +27,11 @@ const MINUTE_MS: i64 = 60_000;
 const DAY_MS: i64 = 24 * 60 * MINUTE_MS;
 /// Away from the full minute, when the other scheduled work runs.
 const OFFSET_MS: i64 = 30_000;
-/// Each open connection takes some tens of kilobytes. With this many, 40 websites that do not answer fit in a round.
-const CHECKS_AT_ONCE: usize = 10;
-/// Leaves time before the next round to find out whether there is internet here.
+/// Each open connection takes some tens of kilobytes. With this many, 50 websites that do not answer fit in a round.
+const CHECKS_AT_ONCE: usize = 13;
 const ROUND_LIMIT: Duration = Duration::from_secs(45);
+/// To find out whether there is internet here. Together with a round it is less than a minute.
+const ONLINE_LIMIT: Duration = Duration::from_secs(10);
 const FAILURES_TO_BE_DOWN: i64 = 3;
 /// After a longer pause, such as without internet, failed checks are no longer in a row.
 const MAX_GAP_MS: i64 = 5 * MINUTE_MS;
@@ -142,8 +143,12 @@ pub async fn check_sites(app: &Shared) -> rusqlite::Result<()> {
     let checks = check_all(&probe, sites, ROUND_LIMIT, || app.now()).await;
 
     // Without internet here, nobody knows how the websites are. One that answers proves nothing: it can be on this network.
-    if checks.iter().any(|check| check.result.is_err()) && !probe.reaches_one_of(&app.config.online_addresses).await {
-        return Ok(());
+    if checks.iter().any(|check| check.result.is_err()) {
+        let is_online = timeout(ONLINE_LIMIT, probe.reaches_one_of(&app.config.online_addresses)).await;
+
+        if is_online != Ok(true) {
+            return Ok(());
+        }
     }
 
     app.db.write(|tx| checks.iter().try_for_each(|check| record(tx, check)))
@@ -207,6 +212,8 @@ fn record_good(tx: &Transaction, site: &str, ms: i64, now: i64) -> rusqlite::Res
 }
 
 fn record_failed(tx: &Transaction, site: &str, reason: &str, now: i64) -> rusqlite::Result<()> {
+    let before: Option<i64> =
+        tx.query_row("SELECT checked_at FROM monitors WHERE site = ?", [site], |row| row.get(0)).optional()?;
     let (failures, since, has_answered): (i64, i64, bool) = tx.query_row(
         "INSERT INTO monitors (site, checked_at, failures, failing_since, reason) VALUES (?1, ?2, 1, ?2, ?3)
          ON CONFLICT (site) DO UPDATE SET checked_at = ?2, reason = ?3,
@@ -235,14 +242,10 @@ fn record_failed(tx: &Transaction, site: &str, reason: &str, now: i64) -> rusqli
         return Ok(());
     }
 
-    tx.execute(
-        "INSERT INTO outages (site, started_at, reason, quiet_until)
-         SELECT ?1, ?2, ?3, COALESCE(MAX(down_mailed_at) + ?4, 0)
-         FROM outages WHERE site = ?1 AND started_at > ?2 - ?5",
-        (site, since, reason, MAIL_PAUSE_MS, DAY_MS),
-    )?;
+    tx.execute("INSERT INTO outages (site, started_at, reason) VALUES (?, ?, ?)", (site, since, reason))?;
 
-    count(tx, site, now, (0, failures, 0))
+    // The three failed checks, each on its own day.
+    [Some(since), before, Some(now)].into_iter().flatten().try_for_each(|at| count(tx, site, at, (0, 1, 0)))
 }
 
 fn count(tx: &Transaction, site: &str, now: i64, (up, down, ms): (i64, i64, i64)) -> rusqlite::Result<()> {
@@ -279,17 +282,18 @@ pub async fn send_emails(app: &App) -> rusqlite::Result<()> {
 
 async fn send_due(app: &App, is_down: bool) -> rusqlite::Result<()> {
     let now = app.now();
-    // "Up again" waits when the website already fails again.
+    // Only what the last minute showed is news. "Up again" waits when the website already fails again.
     let due: Vec<Outage> = app.db.get(|connection| {
         connection
             .prepare(
                 "SELECT o.id, s.domain, o.started_at, o.ended_at, o.reason
                  FROM outages o JOIN sites s ON s.id = o.site JOIN monitors m ON m.site = o.site
                  WHERE o.told < 2 AND o.quiet_until <= ?1 AND s.uptime = 1 AND s.removed_at IS NULL
+                   AND m.checked_at > ?4 AND (o.told = 1 OR COALESCE(s.down_mailed_at, 0) <= ?5)
                    AND CASE WHEN ?3 THEN o.ended_at IS NULL AND o.told = 0 ELSE o.ended_at > ?2 AND m.failures = 0 END
                  ORDER BY o.started_at LIMIT 50",
             )?
-            .query_map((now, now - MAIL_MAX_AGE_MS, is_down), |row| {
+            .query_map((now, now - MAIL_MAX_AGE_MS, is_down, now - MINUTE_MS, now - MAIL_PAUSE_MS), |row| {
                 Ok(Outage {
                     id: row.get(0)?,
                     domain: row.get(1)?,
@@ -316,19 +320,21 @@ async fn send_due(app: &App, is_down: bool) -> rusqlite::Result<()> {
         return Ok(());
     }
 
-    // Not an outage that the owner's change ended while the email was sent: that one has 2 already.
     if is_down {
-        update("UPDATE outages SET told = 1, quiet_until = 0, down_mailed_at = ? WHERE id = ? AND told < 2", now)
+        update("UPDATE sites SET down_mailed_at = ? WHERE id = (SELECT site FROM outages WHERE id = ?)", app.now())?;
+        // Not an outage that the owner's change ended while the email was sent: that one has 2 already.
+        update("UPDATE outages SET told = 1, quiet_until = ? WHERE id = ? AND told < 2", 0)
     } else {
         update("UPDATE outages SET told = ? WHERE id = ?", 2)
     }
 }
 
-/// Deletes the numbers and outages that are past their time. Whether that worked.
+/// Deletes the numbers and outages that are past their time, and gives up on emails that are too late. Whether that worked.
 pub fn daily(app: &App) -> bool {
     let now = app.now();
     let result = app.db.write(|tx| {
         tx.execute("DELETE FROM uptime_daily WHERE day <= ?", [now.div_euclid(DAY_MS) - DAYS])?;
+        tx.execute("UPDATE outages SET told = 2 WHERE told < 2 AND ended_at < ?", [now - MAIL_MAX_AGE_MS])?;
         tx.execute("DELETE FROM outages WHERE ended_at < ?", [now - DAYS * DAY_MS])
     });
 
@@ -512,7 +518,7 @@ fn overview(connection: &Connection, now: i64) -> rusqlite::Result<Overview> {
 async fn show(State(app): State<Shared>) -> Answer {
     let now = app.now();
 
-    ok(&app.db.get(|connection| overview(connection, now))?)
+    ok(&app.db.report(move |connection| overview(connection, now)).await?)
 }
 
 /// Below `/dashboard/api`. The caller has checked the login and the origin.

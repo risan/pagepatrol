@@ -132,8 +132,8 @@ async function save() {
     popular: editedPopular.value,
     public_stats: editedPublicStats.value,
     uptime: editedUptime.value,
-    // Without the checks its field is hidden, so nobody could correct a wrong one.
-    uptime_address: uptime.value ? editedUptimeAddress.value : undefined,
+    // Without the checks its field is hidden, so nobody could correct a wrong one. An empty one is right: it can take a secret away.
+    uptime_address: uptime.value || !editedUptimeAddress.value ? editedUptimeAddress.value : undefined,
   });
 }
 

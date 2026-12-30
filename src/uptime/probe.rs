@@ -232,7 +232,7 @@ async fn exchange(stream: &mut (impl AsyncRead + AsyncWrite + Unpin), address: &
         let has_ended = stream.read_buf(&mut head).await.map_err(|_| CLOSED)? == 0;
         let is_full = head.len() >= MAX_HEAD;
 
-        if let Some(answer) = read_head(&head, is_full) {
+        if let Some(answer) = read_head(&head) {
             return Ok(answer);
         }
 
@@ -242,8 +242,8 @@ async fn exchange(stream: &mut (impl AsyncRead + AsyncWrite + Unpin), address: &
     }
 }
 
-/// None when more is needed, or when it is no answer at all. `is_full` when no more is read.
-fn read_head(head: &[u8], is_full: bool) -> Option<Answer> {
+/// None when more is needed, or when it is no answer at all.
+fn read_head(head: &[u8]) -> Option<Answer> {
     let text = String::from_utf8_lossy(head);
     let mut rest = &*text;
     let (status, fields) = loop {
@@ -278,7 +278,7 @@ fn read_head(head: &[u8], is_full: bool) -> Option<Answer> {
         }
     }
 
-    is_full.then_some(Answer { status, location: None })
+    None
 }
 
 #[cfg(test)]
@@ -342,27 +342,22 @@ mod tests {
     fn an_answer_is_read_as_soon_as_it_is_enough() {
         let answer = |status, location: Option<&str>| Some(Answer { status, location: location.map(String::from) });
 
-        for (head, is_full, expected) in [
-            ("HTTP/1.1 20", false, None),
-            ("HTTP/1.1 200 OK\r\n", false, answer(200, None)),
-            ("HTTP/1.0 503\r\n", false, answer(503, None)),
-            ("HTTP/1.1 302 Found\r\nLocation: /a", false, None),
-            ("HTTP/1.1 302 Found\r\nLOCATION:  /a \r\n", false, answer(302, Some("/a"))),
-            ("HTTP/1.1 304 Not Modified\r\n\r\nLocation: /body\r\n", false, answer(304, None)),
-            ("HTTP/1.1 302 Found\r\nServer: x\r\n", false, None),
-            ("HTTP/1.1 302 Found\r\nServer: x\r\n", true, answer(302, None)),
-            ("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n", false, None),
-            ("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n", false, None),
-            (
-                "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 503 Oops\r\n",
-                false,
-                answer(503, None),
-            ),
-            ("HTTP/1.1 0\r\n", true, None),
-            ("SSH-2.0-OpenSSH_9\r\n", true, None),
-            ("", true, None),
+        for (head, expected) in [
+            ("HTTP/1.1 20", None),
+            ("HTTP/1.1 200 OK\r\n", answer(200, None)),
+            ("HTTP/1.0 503\r\n", answer(503, None)),
+            ("HTTP/1.1 302 Found\r\nLocation: /a", None),
+            ("HTTP/1.1 302 Found\r\nLOCATION:  /a \r\n", answer(302, Some("/a"))),
+            ("HTTP/1.1 304 Not Modified\r\n\r\nLocation: /body\r\n", answer(304, None)),
+            ("HTTP/1.1 302 Found\r\nServer: x\r\n", None),
+            ("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n", None),
+            ("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n", None),
+            ("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 503 Oops\r\n", answer(503, None)),
+            ("HTTP/1.1 0\r\n", None),
+            ("SSH-2.0-OpenSSH_9\r\n", None),
+            ("", None),
         ] {
-            assert_eq!(read_head(head.as_bytes(), is_full), expected, "{head}");
+            assert_eq!(read_head(head.as_bytes()), expected, "{head}");
         }
     }
 

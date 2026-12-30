@@ -4,6 +4,8 @@
 ALTER TABLE sites ADD COLUMN uptime INTEGER NOT NULL DEFAULT 0;
 -- A path on the domain, or a full address. Empty: the home page.
 ALTER TABLE sites ADD COLUMN uptime_address TEXT NOT NULL DEFAULT '';
+-- When the last email that it is down was sent.
+ALTER TABLE sites ADD COLUMN down_mailed_at INTEGER;
 
 -- One row for each website that was checked. Deleted when its address changes or its checks are switched off.
 CREATE TABLE monitors (
@@ -26,9 +28,8 @@ CREATE TABLE outages (
   reason TEXT NOT NULL,
   -- 0: no email yet, 1: the email that it is down was sent, 2: nothing more to send.
   told INTEGER NOT NULL DEFAULT 0,
-  -- No email before this time.
-  quiet_until INTEGER NOT NULL DEFAULT 0,
-  down_mailed_at INTEGER
+  -- No email before this time, after one that failed.
+  quiet_until INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX outages_site ON outages (site, started_at);

@@ -200,6 +200,8 @@ it('shows which website is down and why, and one that never answered without an 
   expect(document.querySelector('svg.strip')!.getAttribute('aria-label')).toBe('Last 90 days: 1 day with downtime');
 
   // It was added in another tab, so this page does not know its settings yet.
+  button('Settings for Shop').click();
+  await until(() => expect(text()).toContain('The settings could not be opened.'));
   answers['/sites'] = all;
   button('Settings for Shop').click();
   await until(() => expect(dialog()?.textContent).toContain('Check that this site is up'));

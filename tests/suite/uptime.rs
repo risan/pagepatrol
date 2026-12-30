@@ -547,4 +547,87 @@ async fn old_numbers_are_deleted() {
     assert!(uptime::daily(&test.app));
     assert_eq!(test.sql("SELECT COUNT(*) FROM uptime_daily"), 2);
     assert_eq!(test.sql("SELECT COUNT(*) FROM outages"), 2);
+    // No email comes any more about what is over for more than a day.
+    test.advance(25 * 60 * MINUTE);
+    assert!(uptime::daily(&test.app));
+    assert_eq!(test.sql("SELECT COUNT(*) FROM outages WHERE told < 2"), 1);
+}
+
+#[tokio::test]
+async fn failures_count_on_their_own_day() {
+    for (before_midnight, yesterday, today) in [(1, 1, 2), (2, 2, 1)] {
+        let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+        let test = watching(&server).await;
+        let day = 24 * 60 * MINUTE;
+        let to_midnight = day - test.app.now().rem_euclid(day);
+
+        test.advance(to_midnight - (before_midnight + 2) * MINUTE);
+        rounds(&test, 1).await;
+        server.answers("500 Oops");
+        rounds(&test, 3).await;
+
+        let seen = overview(&test).await;
+        let days = seen["sites"][0]["days"].as_array().unwrap();
+
+        assert_eq!((&days[0]["down"], &days[1]["down"]), (&json!(yesterday), &json!(today)));
+    }
+}
+
+#[tokio::test]
+async fn an_email_never_tells_an_old_result() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let Mailer::Fake { fail, .. } = &test.app.mailer else { unreachable!() };
+
+    for (status, news) in [("500 Oops", "example.com is down"), ("200 OK", "example.com is up again")] {
+        rounds(&test, 1).await;
+        server.answers(status);
+        fail.store(true, Ordering::SeqCst);
+        rounds(&test, 3).await;
+        fail.store(false, Ordering::SeqCst);
+        // Rounds without a result, such as without internet.
+        for _ in 0..10 {
+            test.advance(MINUTE);
+            uptime::send_emails(&test.app).await.unwrap();
+        }
+
+        assert!(test.emails().is_empty(), "{news}");
+        rounds(&test, 1).await;
+        assert_eq!(subjects(&test), [news]);
+    }
+}
+
+#[tokio::test]
+async fn the_pause_between_two_emails_begins_when_the_first_one_is_sent() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let Mailer::Fake { fail, during, .. } = &test.app.mailer else { unreachable!() };
+    let down_again = async || {
+        server.answers("200 OK");
+        rounds(&test, 1).await;
+        server.answers("500 Oops");
+        rounds(&test, 3).await;
+    };
+
+    // The mail server is back after two days.
+    fail.store(true, Ordering::SeqCst);
+    down_again().await;
+    test.advance(2 * 24 * 60 * MINUTE);
+    fail.store(false, Ordering::SeqCst);
+    rounds(&test, 1).await;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+    down_again().await;
+    assert_eq!(subjects(&test), ["example.com is up again"]);
+
+    // The owner changes the address while the next one is sent.
+    let app = test.app.clone();
+
+    *during.lock().unwrap() = Some(Box::new(move || {
+        app.db.write(|tx| uptime::start_over(tx, "example.com", app.now())).unwrap();
+    }));
+    rounds(&test, 30).await;
+    *during.lock().unwrap() = None;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+    down_again().await;
+    assert!(test.emails().is_empty());
 }

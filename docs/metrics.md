@@ -54,7 +54,7 @@ each downtime: its begin, its end, and the reason. All of it stays for 12 months
 next one. See [Uptime](uptime.md).
 
 The address to check is a setting, so it stays, also when you switch the checks off or remove the website, and it is in the
-backups. When it holds a secret, such as `/health?key=…`, empty it first.
+backups. When it holds a secret, such as `/health?key=…`, empty it before you switch the checks off or remove the website, and save.
 
 ## What leaves your server
 

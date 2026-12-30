@@ -28,7 +28,7 @@ import { formatLength, formatMs, formatUptime, PERIODS, type Period } from './up
 const SettingsDialog = defineAsyncComponent(() => import('../sites/SettingsDialog.vue'));
 
 const route = useRoute();
-const { data, error, loading, refresh } = useResource<Uptime>(() => '/dashboard/api/uptime');
+const { data, error, loading, kept, refresh } = useResource<Uptime>(() => '/dashboard/api/uptime');
 const opened = ref<string>();
 const openedEntry = computed(() => entries.value.find(({ id }) => id === opened.value));
 const period = ref<Period>('90d');
@@ -70,7 +70,7 @@ const columns = computed<GridColumn<CheckedSite & { long: number | null }>[]>(()
     label: `Last ${PERIODS[period.value].name}`,
     value: () => '',
     sortable: false,
-    width: 'minmax(5rem, 2fr)',
+    width: 'minmax(5.6rem, 2fr)',
   },
   {
     id: 'week',
@@ -135,7 +135,12 @@ async function openSettings(id: string): Promise<void> {
 
   // Added in another tab, or by an assistant.
   if (!openedEntry.value) {
-    await reloadWorkspace().catch(() => {});
+    await Promise.all([reloadWorkspace(), refresh()]).catch(() => {});
+
+    if (!openedEntry.value) {
+      opened.value = undefined;
+      error.value ||= 'The settings could not be opened. Try again.';
+    }
   }
 }
 
@@ -180,6 +185,7 @@ onScopeDispose(() => clearInterval(timer));
               v-for="(choice, key) in PERIODS"
               :key="key"
               type="button"
+              class="tab"
               :aria-pressed="period === key"
               @click="period = key"
             >
@@ -203,6 +209,7 @@ onScopeDispose(() => clearInterval(timer));
           :columns="columns"
           :initial-sort="[{ id: 'status', desc: true }]"
           label="Websites"
+          keep-page
           empty-text="No websites."
         >
           <template #cell-name="{ row }">
@@ -262,7 +269,13 @@ onScopeDispose(() => clearInterval(timer));
         </p>
         <ul>
           <li v-for="site in others" :key="site.id">
-            <button class="btn" type="button" :disabled="adding !== ''" :title="site.domain" @click="add(site.id)">
+            <button
+              class="btn"
+              type="button"
+              :disabled="kept || adding !== ''"
+              :title="site.domain"
+              @click="add(site.id)"
+            >
               <PlusIcon class="icon-14" aria-hidden="true" />{{ site.name }}
             </button>
           </li>
@@ -279,6 +292,7 @@ onScopeDispose(() => clearInterval(timer));
         :columns="outageColumns"
         :initial-sort="[{ id: 'started', desc: true }]"
         label="Downtime"
+        keep-page
         empty-text="No downtime."
       >
         <template #cell-length="{ row }">

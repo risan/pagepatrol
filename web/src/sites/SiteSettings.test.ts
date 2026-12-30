@@ -79,6 +79,21 @@ it('sends the uptime settings, also an address that is empty again', async () =>
   ]);
 });
 
+it('empties the address to check when the checks are switched off with it', async () => {
+  answerChange(() => ({ ok: true }));
+  const address = () => document.querySelector<HTMLInputElement>('input[placeholder*="/health"]')!;
+  const toggle = () => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  toggle().click();
+  await until(() => expect(address()).not.toBeNull());
+  type(address(), '/health?key=secret');
+  type(address(), '');
+  toggle().click();
+  await until(() => expect(address()).toBeNull());
+  button('Save').click();
+  await until(() => expect(saved).toHaveBeenCalledTimes(1));
+  expect(changes()).toEqual([['PATCH', { id: 'site-1', uptime: false, uptime_address: '' }]]);
+});
+
 it('shows what the server has after a failed change', async () => {
   answerChange(() => Response.json({ error: 'Try later' }, { status: 500 }));
   type(nameInput(), 'Store');
