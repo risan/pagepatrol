@@ -33,6 +33,11 @@
 - 2026-12-30: the header became a sidebar (a bar at the bottom on a phone), and the Traffic report has five pages that share
   one answer of the server: Overview, Pages, Engagement, Sources and Visitors (PR #13, squash `8af75f6`). The database copy
   from before it is `/var/lib/pagepatrol/before-2026-12-30-sidebar.db`.
+- 2026-12-30: uptime checks, and a homepage that shows them (PR #16, squash `ce81d99`). App and website are live. The first
+  migration, `schema/002.sql`, only adds. The version before works with it, so going back needs no restore. The database copy
+  from before it is `/var/lib/pagepatrol/before-2026-12-30-uptime.db`. Codex reviewed it in three rounds: 39 findings, 34 fixed.
+- Decision of the owner, 2026-12-30: uptime checks are off until the owner chooses a website. They stay off for the owner's own
+  websites, because these are static Cloudflare Workers.
 - The server knows the client of an app only from its errors and job check-ins, and takes the newest one of 30 days. So a
   site with a new client keeps the mark on **Sites** until its next report, or until the old ones are 30 days old.
 - Known limits: a domain with letters outside English cannot be added, and TypeScript stays on 6 in `web/` and `website/`
