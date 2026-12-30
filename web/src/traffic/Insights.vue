@@ -56,13 +56,14 @@ function insightIcon({ tone, kind }: Insight) {
         >
           <component :is="insightIcon(insight)" :size="20" />
         </span>
-        <div class="copy">
-          <strong>{{ insight.lead }}</strong> {{ insight.text }}
+        <strong>{{ insight.lead }}</strong>
+        <p>
+          {{ insight.text }}
           <button v-if="insight.page && !data.page" type="button" class="insight-link" @click="onInsightPage(insight)">
             Open page
             <ArrowUpRightIcon class="size-3.5" aria-hidden="true" />
           </button>
-        </div>
+        </p>
       </li>
     </ol>
   </section>
@@ -70,20 +71,34 @@ function insightIcon({ tone, kind }: Insight) {
 
 <style scoped>
 .insights {
+  container-type: inline-size;
   display: grid;
-  gap: 10px;
+  gap: 6px;
 }
 
+/* One note below the other, with the details of all notes at the same place. */
 ol {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 14px 22px;
+  grid-template-columns: auto fit-content(45%) minmax(0, 1fr);
 }
 
 li {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 2px 10px;
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+li + li {
+  border-top: 1px solid var(--line);
+}
+
+li:last-child {
+  padding-bottom: 0;
 }
 
 .badge {
@@ -99,17 +114,14 @@ li {
   color: #b5640a;
 }
 
-.copy {
-  min-width: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.copy strong {
+strong {
+  padding-right: 14px;
   color: var(--ink);
   font-weight: 600;
+}
+
+p {
+  color: var(--muted);
 }
 
 .insight-link {
@@ -125,5 +137,15 @@ li {
 
 .insight-link:hover {
   color: var(--accent);
+}
+
+@container (width < 720px) {
+  ol {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  li > p {
+    grid-column: 2;
+  }
 }
 </style>
