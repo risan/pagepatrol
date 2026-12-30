@@ -60,7 +60,7 @@ const data = {
       <script is:inline>
         // On a phone the list would push the guide off the first screen. On a wide screen it is always open.
         {
-          const wide = matchMedia('(min-width: 48.0625rem)');
+          const wide = matchMedia('not all and (max-width: 48rem)');
           const list = document.querySelector('.guides');
           list.open = wide.matches;
           wide.addEventListener('change', () => {

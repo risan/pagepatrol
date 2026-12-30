@@ -68,6 +68,11 @@ it('allows no second change until the list after the first one is there', async 
   button('Resolve').click();
   await until(() => expect(reads).toBe(2));
   expect(button('Resolve').disabled).toBe(true);
+  expect([...document.querySelectorAll<HTMLInputElement>('.check')].map(({ disabled }) => disabled)).toEqual([
+    true,
+    true,
+    true,
+  ]);
 
   next.resolve(issueList(12));
   await until(() => expect(button('Resolve')).toBeUndefined());
@@ -84,6 +89,7 @@ it('shows and changes only the issue in the address, and names it in the title',
   await router.push('/dashboard/errors/12');
   await until(() => expect(calls.at(-1)!.url).toBe('/dashboard/api/errors/issues/12'));
   expect(text()).not.toContain('#11');
+  expect(document.title).toBe('Issue 12 · PagePatrol');
 });
 
 it('shows the list at once on the way back from an issue, so that the place in it can be found', async () => {
@@ -98,6 +104,7 @@ it('shows the list at once on the way back from an issue, so that the place in i
   await router.push('/dashboard/errors?site=site-1&level=error');
   expect(text()).toContain('Problem 31');
   expect(text()).toContain('Problem 32');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Select issue 31"]')!.disabled).toBe(true);
 
   next.resolve(issueList(32));
   await until(() => expect(text()).not.toContain('Problem 31'));
@@ -126,6 +133,28 @@ it('moves away from an empty last page, but not because of a kept answer', async
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(text()).toContain('Problem 31');
   expect(query().start).toBe('25');
+});
+
+it('lets nobody stop watching a job before the server confirmed the list', async () => {
+  const job = { project_id: 1, project_name: 'worker', name: 'backup', every: 60, last_at: 0, due_at: 0, late: false };
+  answers['/errors/jobs'] = () => ({ jobs: [job] });
+  await openApp('/dashboard/jobs');
+  await until(() => expect(button('Stop watching backup')?.disabled).toBe(false));
+  await router.push('/dashboard/sites');
+  const next = Promise.withResolvers<object>();
+  answers['/errors/jobs'] = () => next.promise;
+  await router.push('/dashboard/jobs');
+  await until(() => expect(button('Stop watching backup')?.disabled).toBe(true));
+  next.resolve({ jobs: [job] });
+  await until(() => expect(button('Stop watching backup')?.disabled).toBe(false));
+
+  // After it is gone, the old row must not wait for the next list.
+  answers['/errors/jobs'] = () => (calls.at(-1)!.method === 'DELETE' ? { ok: true } : new Promise(() => {}));
+  button('Stop watching backup').click();
+  await until(() => expect(dialog()).not.toBeNull());
+  button('Stop watching', dialog()!).click();
+  await until(() => expect(dialog()).toBeNull());
+  expect(button('Stop watching backup')).toBeUndefined();
 });
 
 it('lets nobody change an issue before the server confirmed what is shown', async () => {

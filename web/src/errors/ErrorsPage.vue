@@ -472,7 +472,7 @@ function issueLink(id: number) {
                 aria-label="Select all issues on this page"
                 :checked="allSelected && selected.size > 0"
                 :indeterminate="selected.size > 0 && !allSelected"
-                :disabled="!issues.length"
+                :disabled="!issues.length || locked"
                 @change="selectAll(isChecked($event))"
               />
             </template>
@@ -483,6 +483,7 @@ function issueLink(id: number) {
                   class="check"
                   :aria-label="`Select issue ${row.id}`"
                   :checked="selected.has(row.id)"
+                  :disabled="locked"
                   @change="select(row.id, isChecked($event))"
                 />
               </label>

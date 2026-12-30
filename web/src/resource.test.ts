@@ -170,3 +170,27 @@ it('says that a kept answer is not confirmed yet, and forgets a deleted one', as
   expect(after.first).toEqual([null, false]);
   after.scope.stop();
 });
+
+it('keeps the page as it is when a dialog opens during a quiet read', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  let answer: Promise<Response> | Response = Response.json(1);
+  vi.stubGlobal('fetch', async () => answer);
+  const scope = effectScope();
+  const { data } = scope.run(() => useResource<number>(() => '/quiet'))!;
+  await until(() => expect(data.value).toBe(1));
+  const slow = Promise.withResolvers<Response>();
+  answer = slow.promise;
+  vi.setSystemTime(Date.now() + 6 * 60_000);
+  document.dispatchEvent(new Event('visibilitychange'));
+  document.body.innerHTML = '<dialog open></dialog>';
+  slow.resolve(Response.json(2));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(data.value).toBe(1);
+
+  document.body.innerHTML = '';
+  answer = Response.json(3);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await until(() => expect(data.value).toBe(3));
+  scope.stop();
+  vi.useRealTimers();
+});

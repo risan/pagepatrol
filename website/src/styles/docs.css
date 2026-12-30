@@ -24,7 +24,8 @@
   font-size: var(--text-sm);
 }
 
-.guides summary {
+/* Without scripts, a list closed on a narrow screen can be opened again on a wide one. */
+.guides:where([open]) summary {
   display: none;
 }
 

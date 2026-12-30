@@ -12,7 +12,7 @@ import {
   BugIcon,
 } from '@lucide/vue';
 import { api, errorText } from '../api';
-import { refreshWhenStale } from '../resource';
+import { dialogIsOpen, refreshWhenStale } from '../resource';
 import {
   BREAKDOWN_FILTER_KEYS,
   breakdownRequestKey,
@@ -273,7 +273,7 @@ async function loadBreakdown(quiet = false): Promise<void> {
       signal: reading.signal,
     });
 
-    if (!requestSequence.isCurrent(request)) {
+    if (!requestSequence.isCurrent(request) || (quiet && dialogIsOpen())) {
       return;
     }
 
@@ -326,7 +326,10 @@ function refreshLiveWhenVisible() {
 
 /** The report shown while another one loads is not the one of the address. The focus can stay in it, but not act. */
 function holdWhileLoading(event: Event): void {
-  if (loading.value && (!(event instanceof KeyboardEvent) || ['Enter', ' '].includes(event.key))) {
+  // A dialog that is open already can still be closed.
+  const inDialog = (event.target as Element).closest('dialog');
+
+  if (loading.value && !inDialog && (!(event instanceof KeyboardEvent) || ['Enter', ' '].includes(event.key))) {
     event.preventDefault();
     event.stopPropagation();
   }
@@ -587,16 +590,17 @@ onBeforeUnmount(() => {
         <p class="message-copy">Choose another period or check that the analytics script is installed on your site.</p>
         <div><RouterLink class="btn" :to="setupLink">Review site setup</RouterLink></div>
       </div>
-      <Projects
-        v-if="data?.projects"
-        class="mt-3"
-        :data="data"
-        :rows="data.projects"
+      <div
+        v-if="data"
+        class="dashboard-stack mt-3"
         :data-loading="loading"
         :aria-busy="loading"
-        @select="selectSite"
-      />
-      <MissingPages v-if="data" class="mt-3" :data="data" />
+        @click.capture="holdWhileLoading"
+        @keydown.capture="holdWhileLoading"
+      >
+        <Projects v-if="data.projects" :data="data" :rows="data.projects" @select="selectSite" />
+        <MissingPages :data="data" />
+      </div>
     </template>
 
     <div

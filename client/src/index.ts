@@ -6,7 +6,7 @@ import { redactFrames, redactName, redactPath, redactText } from "./redact.js";
 
 export { STALE_FILES } from "./noise.js";
 
-export const SDK_NAME = "ooops-js/0.7.1";
+export const SDK_NAME = "ooops-js/0.7.2";
 
 const DEFAULT_FLUSH_MS = 30_000;
 const MAX_BUFFER_ISSUES = 100;
@@ -506,15 +506,25 @@ export class Client {
   /** What the app writes to its console. An error can stand anywhere among the other values. */
   captureConsole(values: unknown[], level: Level): void {
     try {
-      const text = values.map(safeString).join(" ");
+      // Written once: a getter or toJSON() can give another text the second time.
+      const texts = values.map(safeString);
+
+      if (matchesAny(this.ignore, texts.join(" "))) {
+        return;
+      }
+
       const error = values.find(isError);
+      // An object can say anything about itself, also words that redactText() would keep.
+      const text = values
+        .map((value, index) => (this.redact && Object(value) === value ? `[${typeof value}]` : texts[index]))
+        .filter((_, index) => error === undefined || values[index] !== error)
+        .join(" ");
+      const shown = this.redact ? redactText(text) : text;
 
       if (error === undefined) {
-        this.captureMessage(text, level);
-      } else if (!matchesAny(this.ignore, text)) {
-        const rest = values.filter((value) => value !== error).map(safeString).join(" ");
-
-        this.captureException(error, { level, ...(rest && { extra: { console: this.redact ? redactText(rest) : rest } }) });
+        this.add(level, undefined, shown, undefined, undefined);
+      } else {
+        this.captureException(error, { level, ...(shown && { extra: { console: shown } }) });
       }
     } catch {
       // Never throw into the host app.
