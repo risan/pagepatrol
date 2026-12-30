@@ -28,6 +28,7 @@
 - 2026-12-30: the nine websites with the error client have 0.7.2, in `src/vendor/pagepatrol` (Reksadana: `src/lib/vendor/`).
   Their build secret is still `OOOPS_UPLOAD_TOKEN`, so each build hands it to `publishMaps` as `PAGEPATROL_UPLOAD_TOKEN`.
   Without that, the build only warns, and the source maps are missing. PagePulse has it too, still in
-  `web/vendor/ooops`, because its public guide names that folder.
+  `web/vendor/ooops`, because its public guide names that folder. The app itself (`stats.risanb.com`) still reports its
+  errors to `errors.risanb.com`, so its client must be exported with that address.
 - Known limits: printing a Traffic report before scrolling down can miss the map section, a domain with letters outside
   English cannot be added, and TypeScript stays on 6 in `web/` and `website/` until vue-tsc and @astrojs/check support 7.
