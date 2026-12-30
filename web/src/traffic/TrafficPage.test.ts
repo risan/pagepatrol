@@ -221,7 +221,7 @@ it('rates the speed, and asks again only with a new report', async () => {
       ? {
           lcp: { value: 2600, previous: 1900, views: 1200, good: 600, poor: 300 },
           inp: none,
-          cls: { ...none, value: 0.05, views: 1, good: 1 },
+          cls: { ...none, previous: 0.05, views: 4, good: 4 },
           devices: [{ ...values, name: 'mobile' }],
           pages: [{ ...values, slug: 'slow', path: '/slow/' }],
         }
@@ -233,16 +233,26 @@ it('rates the speed, and asks again only with a new report', async () => {
   expect(cards[0]).toContain('2.6 sFairwas 1.9 s');
   expect(cards[0]).toMatch(/Good 50%Fair 25%Poor 25%Measured on 1,200 views/);
   expect(cards[1]).toContain('Not measured in this period');
-  expect(cards[2]).toContain('0.05Good');
+  // Too few for a number now, but not in the period before.
+  expect(cards[2]).toMatch(/—was 0\.05 ?Measured on 4 views, and 5 are needed/);
   expect(document.querySelector('.speed .pages [title="Poor"]')!.textContent).toBe('4.1 s');
   // The numbers are those of the report on the page.
   expect(reports()).toHaveLength(2);
   expect(reports()[1].url).toContain('asOf=2026-12-26T10%3A00%3A00.000Z');
 
+  // A refresh of the report keeps the list and what is typed there.
+  const search = document.querySelector<HTMLInputElement>('.speed input[type="search"]')!;
+  const answer = answers['/breakdown'];
+  answers['/breakdown'] = (url) =>
+    url.searchParams.has('speed') ? answer(url) : breakdown('site-1', 1, { generated_at: '2026-12-26T10:06:00.000Z' });
+  document.querySelector<HTMLButtonElement>('[aria-label^="Refresh"]')!.click();
+  await until(() => expect(reports()).toHaveLength(4));
+  expect(document.querySelector('.speed input[type="search"]')).toBe(search);
+
   button('Filter by device Phones').click();
   await until(() => expect(query()).toEqual({ site: 'site-1', period: '30d', device: 'mobile' }));
-  await until(() => expect(reports()).toHaveLength(4));
-  expect(reports()[3].url).toMatch(/device=mobile.*speed=1/);
+  await until(() => expect(reports()).toHaveLength(6));
+  expect(reports()[5].url).toMatch(/device=mobile.*speed=1/);
 });
 
 it('has the same pages in the tabs of a phone, and the sections in its bar', async () => {

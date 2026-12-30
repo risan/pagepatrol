@@ -886,5 +886,20 @@ async fn the_speed_report_uses_the_value_that_three_of_four_views_reach() {
         ["other.com/fast", "example.com/slow", "example.com/fast"]
     );
     assert_eq!(status(&test, "breakdown?site=example.com&speed=1&quality=channels").await, 400);
+
+    // Only the 50 slowest pages. Without a number, a page is not one of the slowest by it.
+    add_site(&test.app, "many.com", "Many");
+    seed(
+        &test.app,
+        &(0..60)
+            .flat_map(|page| {
+                repeat(5, json!({ "ago": HOUR, "site": "many.com", "slug": format!("p{page:02}"), "lcp": 1000 + page }))
+            })
+            .collect::<Vec<_>>(),
+    );
+
+    let many = each(&api(&test, "breakdown?site=many.com&period=7d&speed=1").await["pages"], "slug");
+
+    assert_eq!((many.len(), many[0].as_str(), many[49].as_str()), (50, Some("p59"), Some("p10")));
     assert_eq!(status(&test, "breakdown?site=example.com&speed=1&asOf=2026-12-20T11:30:00.000Z").await, 200);
 }

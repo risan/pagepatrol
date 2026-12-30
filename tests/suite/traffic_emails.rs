@@ -144,7 +144,11 @@ async fn the_weekly_email_names_pages_that_became_slower() {
         &test.app,
         &[
             weeks("slow", 20, json!({ "lcp": 2100 }), json!({ "lcp": 3440 })),
-            weeks("jumpy", 20, json!({ "cls": 0, "inp": 150 }), json!({ "cls": 0.24, "inp": 320 })),
+            // One line for a page, however much of it became slower, and with its newest address.
+            weeks("jumpy", 20, json!({ "cls": 0, "inp": 150, "path": "/z-old/" }), json!({ "cls": 0.24, "inp": 320 })),
+            // Exactly a quarter worse, and only the third one of these fits.
+            weeks("exact", 20, json!({ "cls": 0.084 }), json!({ "cls": 0.105 })),
+            weeks("poor", 20, json!({ "lcp": 4100 }), json!({ "lcp": 5400 })),
             // Still good, only a little slower, and too few views.
             weeks("good", 20, json!({ "lcp": 800 }), json!({ "lcp": 2500 })),
             weeks("same", 20, json!({ "lcp": 3000 }), json!({ "lcp": 3700 })),
@@ -159,15 +163,15 @@ async fn the_weekly_email_names_pages_that_became_slower() {
         text.contains(
             "
 Slower than the week before:
-- /jumpy/: page jumps 0.24, was 0.00
-- /jumpy/: answers a click after 320 ms, was 150 ms
-- /slow/: main content after 3.4 s, was 2.1 s
+- /jumpy/: answers a click after 320 ms, was 150 ms; page jumps 0.24, was 0.00
+- /slow/: main content after 3.5 s, was 2.1 s
+- /poor/: main content after 5.4 s, was 4.1 s
 
 Dashboard: "
         ),
         "{text}"
     );
-    assert!(html.contains("<b>Slower than the week before</b><div>/jumpy/: page jumps"), "{html}");
+    assert!(html.contains("<b>Slower than the week before</b><div>/jumpy/: answers a click"), "{html}");
 }
 
 #[tokio::test]
@@ -253,14 +257,23 @@ async fn an_email_with_many_sites_stays_small_enough_for_gmail() {
         for page in 0..5 {
             let path = format!("/{page}{}", "&".repeat(90));
 
-            events.push(json!({ "site": site, "at": "2026-06-10 10:00:00", "slug": page.to_string(), "path": path }));
+            let view = json!({ "site": site, "at": "2026-06-10 10:00:00", "slug": page.to_string(), "path": path });
+
+            events.extend(views(5, view));
         }
     }
 
+    // Fewer views than the others, so it is the last one.
+    for (at, lcp) in [("2026-06-03 10:00:00", 2000), ("2026-06-10 10:00:00", 3000)] {
+        events.extend(views(20, json!({ "site": "last.com", "at": at, "slug": "slow", "lcp": lcp })));
+    }
+
+    add_site(&test.app, "last.com", "Last");
     seed(&test.app, &events);
 
     let html = &hourly(&test).await[0].html;
 
+    assert!(html[html.find("<b>More sites</b>").unwrap()..].contains("/slow/: main content after 3"));
     assert!(html.len() < 100_000, "{}", html.len());
     assert!(html.contains("<b>More sites</b>"));
 

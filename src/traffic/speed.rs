@@ -1,5 +1,7 @@
 //! How fast the pages were for their visitors: the report of the page **Speed**, and the pages that became slower.
 
+use std::collections::BTreeMap;
+
 use rusqlite::functions::{Aggregate, Context, FunctionFlags};
 use rusqlite::{Connection, Row, params};
 use serde::Serialize;
@@ -12,8 +14,6 @@ use super::time::sql_time;
 const MIN_VIEWS: i64 = 5;
 /// An email needs more, so that one slow phone sends none.
 const MIN_EMAIL_VIEWS: i64 = 20;
-/// How much slower a page must be for the email.
-const SLOWER: f64 = 1.25;
 const MAX_SLOWER_PAGES: usize = 3;
 const MEASURED: &str = "(lcp_ms IS NOT NULL OR inp_ms IS NOT NULL OR cls IS NOT NULL)";
 
@@ -47,33 +47,65 @@ impl Metric {
             Metric::Jumps => (0.1, 0.25),
         }
     }
+
+    /// Rounded up, as on the dashboard, so that a value above a limit never looks like the limit.
+    pub fn text(self, value: f64) -> String {
+        let (step, steps_in_unit, digits, unit) = match self {
+            Metric::Content => (100_000.0, 10.0, 1, " s"),
+            Metric::Response => (1000.0, 1.0, 0, " ms"),
+            Metric::Jumps => (10.0, 100.0, 2, ""),
+        };
+        let steps = (thousandths(value) as f64 / step).ceil();
+
+        format!("{:.digits$}{unit}", steps / steps_in_unit)
+    }
+}
+
+/// In thousandths, the numbers are whole ones.
+fn thousandths(value: f64) -> i64 {
+    (value * 1000.0).round() as i64
 }
 
 /// `p75(value, minimum)`: three of four values are this or lower. NULL with fewer values than the minimum.
 struct P75;
 
-impl Aggregate<(Vec<f64>, i64), Option<f64>> for P75 {
-    fn init(&self, _: &mut Context<'_>) -> rusqlite::Result<(Vec<f64>, i64)> {
-        Ok((Vec::new(), 0))
+/// How often each value came. The accepted ranges bound its size, however many views there are.
+type Counts = BTreeMap<i64, i64>;
+
+impl Aggregate<(Counts, i64), Option<f64>> for P75 {
+    fn init(&self, _: &mut Context<'_>) -> rusqlite::Result<(Counts, i64)> {
+        Ok((Counts::new(), 0))
     }
 
-    fn step(&self, context: &mut Context<'_>, (values, minimum): &mut (Vec<f64>, i64)) -> rusqlite::Result<()> {
+    fn step(&self, context: &mut Context<'_>, (counts, minimum): &mut (Counts, i64)) -> rusqlite::Result<()> {
         *minimum = context.get(1)?;
-        values.extend(context.get::<Option<f64>>(0)?);
+
+        if let Some(value) = context.get::<Option<f64>>(0)? {
+            *counts.entry(thousandths(value)).or_default() += 1;
+        }
 
         Ok(())
     }
 
-    fn finalize(&self, _: &mut Context<'_>, state: Option<(Vec<f64>, i64)>) -> rusqlite::Result<Option<f64>> {
-        let (mut values, minimum) = state.unwrap_or_default();
+    fn finalize(&self, _: &mut Context<'_>, state: Option<(Counts, i64)>) -> rusqlite::Result<Option<f64>> {
+        let (counts, minimum) = state.unwrap_or_default();
+        let total: i64 = counts.values().sum();
 
-        if values.is_empty() || (values.len() as i64) < minimum {
+        if total < minimum {
             return Ok(None);
         }
 
-        let rank = (values.len() * 3).div_ceil(4) - 1;
+        let mut reached = 0;
 
-        Ok(Some(*values.select_nth_unstable_by(rank, f64::total_cmp).1))
+        for (value, count) in counts {
+            reached += count;
+
+            if reached * 4 >= total * 3 {
+                return Ok(Some(value as f64 / 1000.0));
+            }
+        }
+
+        Ok(None)
     }
 }
 
@@ -176,8 +208,9 @@ pub fn speed(scope: &Scope, has_previous: bool) -> rusqlite::Result<Speed> {
           SELECT *, ROW_NUMBER() OVER (ORDER BY lcp DESC, slug) AS by_lcp,
             ROW_NUMBER() OVER (ORDER BY inp DESC, slug) AS by_inp, ROW_NUMBER() OVER (ORDER BY cls DESC, slug) AS by_cls
           FROM (SELECT slug, MAX(path) AS path, {values_sql} FROM {rows} GROUP BY slug)
-          WHERE lcp IS NOT NULL OR inp IS NOT NULL OR cls IS NOT NULL
-        ) WHERE min(by_lcp, by_inp, by_cls) <= {PAGE_LIST_LIMIT} ORDER BY by_lcp"
+        ) WHERE (lcp IS NOT NULL AND by_lcp <= {PAGE_LIST_LIMIT}) OR (inp IS NOT NULL AND by_inp <= {PAGE_LIST_LIMIT})
+          OR (cls IS NOT NULL AND by_cls <= {PAGE_LIST_LIMIT})
+        ORDER BY by_lcp"
     );
 
     Ok(Speed {
@@ -192,44 +225,66 @@ pub fn speed(scope: &Scope, has_previous: bool) -> rusqlite::Result<Speed> {
     })
 }
 
-/// A page that is no longer good, and clearly worse than in the week before.
+/// A page with numbers that are not good, and at least a quarter worse than in the week before.
 pub struct SlowerPage {
     pub path: String,
+    pub changes: Vec<Change>,
+}
+
+pub struct Change {
     pub metric: Metric,
     pub before: f64,
     pub now: f64,
 }
 
+impl SlowerPage {
+    /// How many times worse. Without an end when it was 0, such as for a page that never jumped.
+    fn worst(&self) -> f64 {
+        self.changes.iter().map(|change| change.now / change.before).fold(0.0, f64::max)
+    }
+}
+
 /// The pages of a site that changed the most between two weeks: from the first time to the second one, and to the third.
 pub fn slower_pages(connection: &Connection, site: &str, times: [i64; 3]) -> rusqlite::Result<Vec<SlowerPage>> {
-    let mut found = Vec::new();
-
-    for metric in Metric::ALL {
+    let values = Metric::ALL.map(|metric| {
         let column = metric.column();
-        let sql = format!(
-            "SELECT * FROM (
-              SELECT MAX(path) AS path,
-                p75(CASE WHEN created_at < ?3 THEN {column} END, {MIN_EMAIL_VIEWS}) AS before,
-                p75(CASE WHEN created_at >= ?3 THEN {column} END, {MIN_EMAIL_VIEWS}) AS now
-              FROM events WHERE site = ?1 AND created_at >= ?2 AND created_at < ?4 AND type = 'view'
-                AND {column} IS NOT NULL
-              GROUP BY slug
-            ) WHERE now > ?5 AND now >= before * ?6"
-        );
-        let [previous_from, from, end] = times.map(sql_time);
-        let mut statement = connection.prepare(&sql)?;
-        let pages = statement.query_map(params![site, previous_from, from, end, metric.limits().0, SLOWER], |row| {
-            Ok(SlowerPage { path: row.get(0)?, metric, before: row.get(1)?, now: row.get(2)? })
-        })?;
 
-        for page in pages {
-            found.push(page?);
+        format!(
+            "p75(CASE WHEN created_at < ?3 THEN {column} END, {MIN_EMAIL_VIEWS}),
+              p75(CASE WHEN created_at >= ?3 THEN {column} END, {MIN_EMAIL_VIEWS})"
+        )
+    });
+    // With one MAX, SQLite takes the path of that same row, so a page that moved has its new address.
+    let sql = format!(
+        "SELECT path, MAX(created_at), {} FROM events
+        WHERE site = ?1 AND created_at >= ?2 AND created_at < ?4 AND type = 'view' AND {MEASURED} GROUP BY slug",
+        values.join(", ")
+    );
+    let [previous_from, from, end] = times.map(sql_time);
+    let mut statement = connection.prepare(&sql)?;
+    let mut rows = statement.query(params![site, previous_from, from, end])?;
+    let mut found: Vec<SlowerPage> = Vec::new();
+
+    while let Some(row) = rows.next()? {
+        let mut changes = Vec::new();
+
+        for (index, metric) in Metric::ALL.into_iter().enumerate() {
+            let (before, now): (Option<f64>, Option<f64>) = (row.get(2 + index * 2)?, row.get(3 + index * 2)?);
+            let (Some(before), Some(now)) = (before, now) else {
+                continue;
+            };
+
+            if now > metric.limits().0 && thousandths(now) * 4 >= thousandths(before) * 5 {
+                changes.push(Change { metric, before, now });
+            }
+        }
+
+        if !changes.is_empty() {
+            found.push(SlowerPage { path: row.get(0)?, changes });
+            found.sort_by(|a, b| b.worst().total_cmp(&a.worst()));
+            found.truncate(MAX_SLOWER_PAGES);
         }
     }
-
-    // Before can be 0, such as for a page that never jumped.
-    found.sort_by(|a, b| (b.now * a.before).total_cmp(&(a.now * b.before)));
-    found.truncate(MAX_SLOWER_PAGES);
 
     Ok(found)
 }

@@ -26,7 +26,7 @@ const [{ output }] = await build({
 const tracker = output[0].code;
 
 // Every visitor of every website loads it.
-if (gzipSize(tracker) > TRACKER_LIMIT) {
+if (gzipSize(tracker) >= TRACKER_LIMIT) {
   throw new Error(`The tracker has ${gzipSize(tracker)} gzipped bytes, and the limit is ${TRACKER_LIMIT}.`);
 }
 

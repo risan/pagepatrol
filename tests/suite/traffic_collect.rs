@@ -291,18 +291,18 @@ async fn the_speed_of_a_page_comes_with_the_reading_time() {
     let stored = "SELECT json_array(lcp_ms, inp_ms, cls) FROM events";
 
     // A browser leaves out what it cannot measure, and a number that makes no sense counts as that.
-    for (speed, expected) in [
+    for (message, expected) in [
         (json!({}), json!([[null, null, null]])),
         (json!({ "lcp": -1, "inp": "x", "cls": 11 }), json!([[null, null, null]])),
         (json!({ "lcp": 1800.4, "cls": 0 }), json!([[1800, null, 0.0]])),
         (json!({ "inp": 96, "cls": 0.12345 }), json!([[1800, 96, 0.123]])),
-        // An older message can come last.
-        (json!({ "lcp": 1800, "inp": 40, "cls": 0.1 }), json!([[1800, 96, 0.123]])),
-        (json!({ "lcp": 120_001, "inp": 240 }), json!([[1800, 240, 0.123]])),
+        // An older message can come later. It only fills in what is missing.
+        (json!({ "engaged_ms": 4000, "lcp": 900, "inp": 700, "cls": 0.1 }), json!([[1800, 96, 0.123]])),
+        (json!({ "engaged_ms": 6000, "lcp": 120_001, "inp": 40 }), json!([[1800, 40, 0.123]])),
     ] {
         let mut body = json!({ "site": "example.com", "id": id, "engaged_ms": 5000 });
 
-        body.as_object_mut().unwrap().extend(speed.as_object().unwrap().clone());
+        body.as_object_mut().unwrap().extend(message.as_object().unwrap().clone());
         assert_eq!(post(&test, "/api/v1/engagement", body).await.0, 204);
         assert_eq!(rows(&test.app, stored), expected);
     }

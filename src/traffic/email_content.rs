@@ -2,7 +2,7 @@
 
 use super::email_dates::{Week, clock, date_label, time_label};
 use super::report::{TopPage, TopSource};
-use super::speed::{Metric, SlowerPage};
+use super::speed::{Change, Metric, SlowerPage};
 use super::text::{escape_html, fixed, number, page_link, round};
 use super::time::{DAY, HOUR};
 use crate::config::Config;
@@ -356,11 +356,9 @@ fn render_section(section: &Section) -> String {
     parts.push(render_lists(lists));
 
     if !slower.is_empty() {
-        let lines: Vec<_> = slower.iter().map(|line| format!("<div>{}</div>", plain_name(line))).collect();
-
         parts.push(format!(
             r#"<div style="margin:10px 0 0;padding:6px 0 0;border-top:1px solid {LINE};font-size:13px;line-height:18px"><b>Slower than the week before</b>{}</div>"#,
-            lines.join("\n")
+            slower_rows(slower)
         ));
     }
 
@@ -406,6 +404,21 @@ fn render_text(section: &Section) -> String {
     lines.join("\n")
 }
 
+fn slower_rows(slower: &[String]) -> String {
+    slower.iter().map(|line| format!("<div>{}</div>", plain_name(line))).collect::<Vec<_>>().join("\n")
+}
+
+/// A site that gets no panel, because the email would become too large.
+fn render_short(section: &Section) -> String {
+    let mut html = format!("<div>{}: {}</div>", site_name(section), escape_html(&section.lines.join(", ")));
+
+    if !section.slower.is_empty() {
+        html.push_str(&format!("<div>Slower than the week before:</div>{}", slower_rows(&section.slower)));
+    }
+
+    html
+}
+
 fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) -> Email {
     for section in &mut sections {
         section.title = shorten(&section.title);
@@ -422,6 +435,7 @@ fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) 
     // Sites without traffic need no panel each.
     let (active, quiet): (Vec<_>, Vec<_>) =
         sections.iter().partition(|section| !section.stats.is_empty() || section.intro.is_some());
+    let short: Vec<_> = active.iter().map(|section| render_short(section)).collect();
     let mut panels = Vec::new();
     let mut used = quiet.len() * SUMMARY_BYTES;
 
@@ -430,22 +444,17 @@ fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) 
 
         used += panel.len();
 
-        if used + (active.len() - index - 1) * SUMMARY_BYTES > MAX_BYTES {
+        if used + short[index + 1..].iter().map(String::len).sum::<usize>() > MAX_BYTES {
             break;
         }
 
         panels.push(panel);
     }
 
-    let short = &active[panels.len()..];
+    let short = &short[panels.len()..];
 
     if !short.is_empty() {
-        let rows: Vec<_> = short
-            .iter()
-            .map(|section| format!("<div>{}: {}</div>", site_name(section), escape_html(&section.lines.join(", "))))
-            .collect();
-
-        panels.push(format!("{}<b>More sites</b>{}</div>", panel(";font-size:13px"), rows.join("\n")));
+        panels.push(format!("{}<b>More sites</b>{}</div>", panel(";font-size:13px"), short.join("\n")));
     }
 
     if !quiet.is_empty() {
@@ -527,16 +536,22 @@ fn week_section(site: &SiteWeek, sites: &[SiteWeek], week: &Week, config: &Confi
     }
 }
 
-fn slower_line(SlowerPage { path, metric, before, now }: &SlowerPage) -> String {
+fn slower_line(SlowerPage { path, changes }: &SlowerPage) -> String {
     let page = if path == "/" { "Home page".to_string() } else { shorten(path) };
-    let (what, unit, factor, digits) = match metric {
-        Metric::Content => ("main content after", " s", 1000.0, 1),
-        Metric::Response => ("answers a click after", " ms", 1.0, 0),
-        Metric::Jumps => ("page jumps", "", 1.0, 2),
-    };
-    let [before, now] = [before, now].map(|value| format!("{}{unit}", fixed(value / factor, digits)));
+    let changes: Vec<_> = changes
+        .iter()
+        .map(|Change { metric, before, now }| {
+            let what = match metric {
+                Metric::Content => "main content after",
+                Metric::Response => "answers a click after",
+                Metric::Jumps => "page jumps",
+            };
 
-    format!("{page}: {what} {now}, was {before}")
+            format!("{what} {}, was {}", metric.text(*now), metric.text(*before))
+        })
+        .collect();
+
+    format!("{page}: {}", changes.join("; "))
 }
 
 fn title(name: &str, domain: &str) -> String {

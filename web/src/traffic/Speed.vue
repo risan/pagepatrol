@@ -34,15 +34,32 @@ const emit = defineEmits<{ filter: [patch: Record<string, string | null>] }>();
 
 const route = useRoute();
 const address = shallowRef<string | null>(null);
+const speed = shallowRef<SpeedReport | null>(null);
+let selection = '';
 // With the report and not with the address of the page, which changes before the new report is there.
 watch(
   () => props.data,
   ({ tz_offset, generated_at }) => {
-    address.value = buildBreakdownUrl(trafficQuery(route.query), tz_offset, generated_at) + '&speed=1';
+    const query = trafficQuery(route.query);
+    address.value = buildBreakdownUrl(query, tz_offset, generated_at) + '&speed=1';
+
+    if (selection !== (selection = JSON.stringify(query))) {
+      speed.value = null;
+    }
   },
   { immediate: true },
 );
-const { data: speed, error, refresh } = useResource<SpeedReport>(() => address.value);
+const { data: answer, error, refresh } = useResource<SpeedReport>(() => address.value);
+// A refresh keeps the numbers until the new ones are there, and with them the search and the order of the list.
+watch(
+  answer,
+  (value) => {
+    if (value) {
+      speed.value = value;
+    }
+  },
+  { immediate: true },
+);
 
 const icons = { lcp: ImageIcon, inp: MousePointerClickIcon, cls: MoveVerticalIcon };
 const ratings: Record<Rating, { label: string; icon: typeof CircleCheckIcon }> = {
@@ -53,7 +70,9 @@ const ratings: Record<Rating, { label: string; icon: typeof CircleCheckIcon }> =
 const deviceNames: Record<string, string> = { mobile: 'Phones', desktop: 'Computers', tablet: 'Tablets' };
 const expanded = ref<{ search: string; sort: GridSort } | null>(null);
 const filters = computed(() => ({ ...pickFilters(route.query), page: props.data.page }));
-const measured = computed(() => speed.value && speedKeys.some((key) => speed.value![key].views > 0));
+const measured = computed(() =>
+  speedKeys.some((key) => speed.value?.[key].views || typeof speed.value?.[key].previous === 'number'),
+);
 
 const cards = computed(() =>
   speedKeys.map((key) => {
@@ -66,7 +85,7 @@ const cards = computed(() =>
       help,
       value: format(value),
       rating: rate(key, value),
-      previous: value !== null && previous !== null ? format(previous) : null,
+      previous: previous === null ? null : format(previous),
       views,
       parts: [
         { rating: 'good' as const, views: good },
@@ -133,7 +152,7 @@ const empty = 'No page has 5 measured views yet.';
         </span>
         <span v-if="card.previous" class="muted">was {{ card.previous }}</span>
       </p>
-      <template v-if="card.views">
+      <template v-if="card.rating">
         <div class="bar" aria-hidden="true">
           <span
             v-for="part in card.parts.filter(({ views }) => views)"
@@ -150,7 +169,8 @@ const empty = 'No page has 5 measured views yet.';
         </ul>
       </template>
       <p class="muted">
-        {{ card.views ? `Measured on ${countOf(card.views, 'view')}` : 'Not measured in this period' }}
+        {{ card.views ? `Measured on ${countOf(card.views, 'view')}` : 'Not measured in this period'
+        }}{{ card.views && !card.rating ? ', and 5 are needed' : '' }}
       </p>
     </section>
 
@@ -316,7 +336,12 @@ dl > div {
   gap: 8px;
 }
 .device {
+  flex-wrap: wrap;
   min-height: 28px;
+}
+dl:hover :deep(.row-actions),
+dl:focus-within :deep(.row-actions) {
+  opacity: 1;
 }
 .device dt {
   font-size: 13px;
@@ -350,7 +375,7 @@ dd:not(.muted) {
 @media (min-width: 760px) and (max-width: 1179px) {
   .devices {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 32px;
   }
 

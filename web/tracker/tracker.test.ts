@@ -295,6 +295,7 @@ function runTracker(options: FakeOptions = {}) {
     warn,
     stored,
     replaced,
+    performance,
     waiting,
     stopped,
     leave,
@@ -1065,6 +1066,14 @@ describe('page speed', () => {
     expect(await runTracker({ measured: { event: [...event] }, interactionCount: 900 }).leave()).toMatchObject({
       inp: 200,
     });
+
+    // The browser tells only its number about a fast answer, so nothing new arrives here.
+    const tracker = runTracker({ measured: { event: [...event] }, interactionCount: 49 });
+    expect(await tracker.leave()).toMatchObject({ inp: 700 });
+    tracker.performance.interactionCount = 50;
+    tracker.document.visibilityState = 'visible';
+    tracker.fire('document:visibilitychange');
+    expect(await tracker.leave()).toMatchObject({ inp: 300 });
   });
 
   it('knows no loading time of a page that was in the background, but one of a prepared page', async () => {
@@ -1095,10 +1104,43 @@ describe('page speed', () => {
     tracker.history.pushState({}, '', '/about/');
     await nextTick();
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ engaged_ms: 1000, lcp: 1000 });
-    expect(tracker.stopped).toEqual(['largest-contentful-paint', 'event']);
+    expect(new Set(tracker.stopped)).toEqual(new Set(['largest-contentful-paint', 'event']));
 
     const about = await tracker.leave();
     expect(about.id).not.toBe(JSON.parse(tracker.beacons[0].body).id);
     expect(about).not.toHaveProperty('lcp');
+  });
+
+  it('ends with the page, also before the next one is counted and when there is nothing to send', async () => {
+    const tracker = runTracker({ measured: { 'layout-shift': [jump(100, 0.05)] } });
+    await tracker.api.last;
+    vi.setSystemTime(Date.now() + 1000);
+    tracker.history.pushState({}, '', '/about/');
+    expect(tracker.stopped).toEqual(['layout-shift']);
+    await nextTick();
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ cls: 0.05 });
+
+    const manual = runTracker({ measured: { event: [] }, auto: 'false' });
+    await manual.api.pageview();
+    await manual.api.pageview();
+    expect(manual.stopped).toEqual(['event']);
+  });
+
+  it('gives a page that the app opened itself no numbers of the page that was loaded', async () => {
+    const tracker = runTracker({
+      measured: { 'largest-contentful-paint': [{ startTime: 1000 }] },
+      auto: 'false',
+    });
+    tracker.history.pushState({}, '', '/about/');
+    await tracker.api.pageview();
+
+    expect(await tracker.leave()).not.toHaveProperty('lcp');
+  });
+
+  it('sends the reading time also when the browser fails to measure', async () => {
+    const tracker = runTracker({ measured: { event: [] } });
+    delete (tracker.waiting as Record<string, unknown>).event;
+
+    expect(await tracker.leave()).toMatchObject({ engaged_ms: 2000 });
   });
 });

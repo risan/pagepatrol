@@ -97,7 +97,7 @@ calls them Core Web Vitals, and uses them in its search results.
 | Number | Meaning | Good | Poor | Name at Google |
 | :--- | :--- | :--- | :--- | :--- |
 | **Main content** | The time until the largest text or picture shows | up to 2.5&nbsp;s | over 4&nbsp;s | LCP |
-| **Click response** | The time until the page reacts to a click, a tap or a key. The slowest one of the visit counts | up to 200&nbsp;ms | over 500&nbsp;ms | INP |
+| **Click response** | The time until the page reacts to a click, a tap or a key. The slowest one of the visit counts, but on a page with many clicks one in 50 is left out | up to 200&nbsp;ms | over 500&nbsp;ms | INP |
 | **Page jumps** | How much the page moves by itself, such as when a picture loads late | up to 0.1 | over 0.25 | CLS |
 
 - **The value** is the one that three of four views reach or beat. So a few very slow visits do not change it. It needs at
@@ -105,8 +105,8 @@ calls them Core Web Vitals, and uses them in its search results.
 - **Not every view has all three.** Safari and Firefox do not measure page jumps, and old browsers measure nothing.
   Without a click there is no click response. A page that loads in a background tab has no time for the main content.
 - **In a single-page app,** only the page that the browser loaded is measured, not the next ones that the app opens.
-- **The weekly email** names up to three pages of each website that became slower: a number is no longer good, and at least
-  a quarter worse than in the week before. Both weeks need 20 views that measured it.
+- **The weekly email** names up to three pages of each website that became slower: a number is not good now, and at least a
+  quarter worse than in the week before. Both weeks need 20 views that measured it.
 
 ## Ways through a website
 

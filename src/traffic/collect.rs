@@ -438,6 +438,8 @@ async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer
     let cls = speed("cls", MAX_CLS).map(|cls| (cls * 1000.0).round() / 1000.0);
     let now = app.now();
 
+    // Messages can arrive in another order. The newest one has the longest time, and its speed counts: the click response
+    // can also become lower.
     app.db.write(|tx| {
         tx.execute(
             "UPDATE events
@@ -447,9 +449,9 @@ async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer
                 WHEN ?2 IS NULL THEN scroll_depth
                 ELSE MAX(COALESCE(scroll_depth, 0), ?2)
               END,
-              lcp_ms = COALESCE(MAX(lcp_ms, ?6), lcp_ms, ?6),
-              inp_ms = COALESCE(MAX(inp_ms, ?7), inp_ms, ?7),
-              cls = COALESCE(MAX(cls, ?8), cls, ?8)
+              lcp_ms = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?6, lcp_ms), COALESCE(lcp_ms, ?6)),
+              inp_ms = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?7, inp_ms), COALESCE(inp_ms, ?7)),
+              cls = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?8, cls), COALESCE(cls, ?8))
             WHERE id = ?3 AND site = ?4 AND visitor_hash = ?5 AND type = 'view'",
             params![engaged_ms, scroll_depth, id, ingest.site.id, ingest.visitor(tx, now)?, lcp, inp, cls],
         )
