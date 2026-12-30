@@ -30,7 +30,7 @@ Memory is the main constraint, so these rules decide many details:
 - **The web files are never unpacked.** The kernel reads them from the binary and drops them again when it needs room.
 - **Nothing is cached without a fixed bound.** The rate limits keep at most 65,536 entries, one for
   each address and kind of request, and forget them each minute.
-- **A check of a website keeps nothing.** At most four run at once, each on a new connection, and it reads only the start of
+- **A check of a website keeps nothing.** At most ten run at once, each on a new connection, and it reads only the start of
   the answer. The day has one row with its counts, not one for each check.
 - **mimalloc** gives freed memory back at once (`src/main.rs`), and no large pages are used.
 
