@@ -8,13 +8,18 @@ import { entryOfQuery, trafficQuery } from './workspace';
 
 const route = useRoute();
 
+// As one text, so that a change of only the query leaves the title that the page of an issue gave itself.
 watch(
-  () =>
-    route.name === 'traffic'
-      ? [viewOf(route.params).label, entryOfQuery(trafficQuery(route.query))?.site?.domain]
-      : [route.meta.title],
-  (titles) => {
-    document.title = [...titles, 'PagePatrol'].filter(Boolean).join(' · ');
+  () => {
+    const titles =
+      route.name === 'traffic'
+        ? [viewOf(route.params).label, entryOfQuery(trafficQuery(route.query))?.site?.domain]
+        : [route.meta.title];
+
+    return [...titles, 'PagePatrol'].filter(Boolean).join(' · ');
+  },
+  (title) => {
+    document.title = title;
   },
 );
 </script>

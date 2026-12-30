@@ -610,7 +610,7 @@ function toggleMobileSortDirection(): void {
 }
 
 @media (min-width: 761px) {
-  .analytics-grid-table:is([data-columns='8'], [data-columns='10']) {
+  .analytics-grid-table {
     overflow-x: auto;
   }
   @container (width < 545px) {
@@ -632,7 +632,7 @@ function toggleMobileSortDirection(): void {
     .analytics-grid-body .analytics-grid-first-cell {
       flex-wrap: wrap;
     }
-    .analytics-grid-body .analytics-grid-first-cell :deep(.acquisition-value) {
+    .analytics-grid-body .analytics-grid-first-cell :deep(.list-value) {
       flex-basis: 65px;
     }
   }

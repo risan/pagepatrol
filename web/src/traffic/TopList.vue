@@ -22,7 +22,9 @@ const route = useRoute();
 <template>
   <section class="panel top-list" :aria-label="title">
     <header>
-      <h2 class="section-title"><component :is="icon" aria-hidden="true" />{{ title }}</h2>
+      <h2 class="section-title">
+        <component :is="icon" aria-hidden="true" />{{ title }}<span class="unit">by page views</span>
+      </h2>
       <RouterLink class="more" :to="{ name: 'traffic', params: viewParams(view), query: route.query }">
         {{ more }}<ArrowRightIcon :size="14" aria-hidden="true" />
       </RouterLink>
@@ -65,6 +67,11 @@ header {
 }
 .more:hover {
   text-decoration: underline;
+}
+.unit {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
 }
 ol {
   display: grid;

@@ -19,5 +19,8 @@ export function viewParams(key: TrafficView): { view: string | null } {
 }
 
 export function viewOf(params: RouteParams): (typeof trafficViews)[number] {
-  return trafficViews.find(({ key }) => key === params.view) ?? trafficViews[0];
+  // The router takes capitals in an address too.
+  const view = String(params.view).toLowerCase();
+
+  return trafficViews.find(({ key }) => key === view) ?? trafficViews[0];
 }

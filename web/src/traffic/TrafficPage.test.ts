@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { router } from '../router';
 import { closeApp, openApp } from '../testing/app';
 import { breakdown, site } from '../testing/data';
@@ -140,7 +141,7 @@ it.each(['', '/pages', '/engagement', '/sources', '/visitors'])(
   async (view) => {
     await openApp(`/dashboard${view}?site=site-1`);
     await until(() =>
-      expect(document.querySelector('[aria-label="1 visitor online in the last five minutes"]')).not.toBeNull(),
+      expect(document.querySelector('.online-status')?.textContent).toContain('1 visitor online in the last five'),
     );
     await until(() => expect(document.querySelector('.dashboard-stack .panel')).not.toBeNull());
     // "0 of 1 page views" is right.
@@ -149,9 +150,14 @@ it.each(['', '/pages', '/engagement', '/sources', '/visitors'])(
 );
 
 it('names each city for a screen reader', async () => {
-  answers['/breakdown'] = () => breakdown('site-1', 1, { cities: [{ city: 'London', country: 'GB', views: 1 }] });
+  answers['/breakdown'] = () =>
+    breakdown('site-1', 1, {
+      countries: [{ code: 'GB', views: 1 }],
+      cities: [{ city: 'London', country: 'GB', views: 1 }],
+    });
   await openApp('/dashboard/visitors?site=site-1');
   await until(() => expect(text()).toContain('London'));
+  await until(() => expect(text()).toContain('1 page view'));
   const labels = [...document.querySelectorAll('.panel button')].map((item) => item.getAttribute('aria-label'));
   expect(labels.filter((label) => label?.includes('London'))).not.toHaveLength(0);
   expect(labels.join(' ')).not.toContain('GB:London');
@@ -177,6 +183,93 @@ it('shows all pages of the report from one answer, and keeps the period and the 
 
   expect(router.currentRoute.value.path).toBe('/dashboard');
   expect(reports()).toHaveLength(1);
+});
+
+it('has the same pages in the tabs of a phone, and the sections in its bar', async () => {
+  await openApp('/dashboard/Sources?site=site-1&period=30d');
+  await until(() => expect(views()).toContain('Campaigns'));
+  expect([...document.querySelectorAll('.list-card h2')].map((item) => item.textContent)).toEqual([
+    'Channels',
+    'Websites & apps',
+    'Campaigns',
+  ]);
+  const places = (nav: string) =>
+    [...document.querySelectorAll(`${nav} a`)].map((item) => item.getAttribute('href')!.split('?')[0]);
+  const current = (nav: string) => document.querySelector(`${nav} [aria-current="page"]`)!.textContent!.trim();
+
+  expect(places('.view-tabs')).toEqual(
+    ['', '/pages', '/engagement', '/sources', '/visitors'].map((view) => '/dashboard' + view),
+  );
+  expect(places('.phone-nav')).toEqual(['', '/errors', '/jobs', '/sites'].map((view) => '/dashboard' + view));
+  expect([current('.side-nav'), current('.view-tabs'), current('.phone-nav')]).toEqual([
+    'Sources',
+    'Sources',
+    'Traffic',
+  ]);
+  document.querySelector<HTMLElement>('.view-tabs a[href*="/pages"]')!.click();
+  await until(() => expect(views()).toContain('Page transitions'));
+  expect(query()).toEqual({ site: 'site-1', period: '30d' });
+});
+
+it('keeps the total of the exits, which can be more than the listed pages have', async () => {
+  answers['/breakdown'] = () => {
+    const report = breakdown('site-1', 60, { exits: [{ path: '/a', exits: 1, eligible_views: 2 }] });
+
+    return { ...report, reader_totals: { ...report.reader_totals, exits: 51 } };
+  };
+  await openApp('/dashboard/pages?site=site-1');
+  await until(() => expect(document.querySelector('#page-tab-exit')).not.toBeNull());
+  document
+    .querySelector('#page-tab-exit')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  document.querySelector<HTMLElement>('#page-tab-exit')!.click();
+  await until(() => expect(document.querySelector('.exit-total')?.textContent).toBe('51 estimated exits'));
+});
+
+it('ranks only pages with views on the overview', async () => {
+  answers['/breakdown'] = () =>
+    breakdown('site-1', 1, {
+      pages: [
+        { ...page, slug: 'seen', path: '/seen' },
+        { ...page, slug: 'liked', path: '/liked', views: 0, visitors: 0, likes: 1 },
+      ],
+    });
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(document.querySelectorAll('.top-list li')).toHaveLength(1));
+  expect(document.querySelector('.top-list li')!.textContent).toContain('/seen');
+});
+
+it('never names another period than the one of the numbers', async () => {
+  const shown = () => document.querySelector('.period-text')!.textContent!.trim();
+  await openApp('/dashboard?site=site-1&period=7d');
+  await until(() => expect(shown()).toBe('Last 7 daysDec 24–25, 2026'));
+
+  const slow = Promise.withResolvers<object>();
+  answers['/breakdown'] = () => slow.promise;
+  await router.push('/dashboard?site=site-1&period=7d&back=1');
+  await until(() => expect(shown()).toBe('Earlier dates'));
+  document.querySelector<HTMLElement>('.period-button')!.click();
+  await until(() => expect(link('Last 7 days')).toBeDefined());
+  expect(link('Last 7 days').getAttribute('aria-current')).toBeNull();
+  slow.resolve(breakdown('site-1'));
+  await until(() => expect(shown()).toBe('Dec 24–25, 2026'));
+});
+
+it('does not open the calendar in a menu that was closed and opened again', async () => {
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(document.querySelector('.period-button')).not.toBeNull());
+  const period = () => document.querySelector<HTMLElement>('.period-button')!;
+  period().click();
+  await until(() => expect(button('Custom dates')).toBeDefined());
+  const choice = button('Custom dates');
+  choice.click();
+  period().click();
+  await nextTick();
+  period().click();
+  await until(() => expect(button('Custom dates')).toBeDefined());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(button('Apply dates')).toBeUndefined();
+  expect(button('Custom dates')).toBeDefined();
 });
 
 it('stays on the page of the report when a filter changes', async () => {

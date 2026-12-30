@@ -143,9 +143,9 @@ const exitsSort: GridSort[] = [{ id: 'exits', desc: true }];
       <TabList id="page-tab" v-model="pageMode" panel="page-tabpanel" label="Page list" :tabs="pageTabs" />
 
       <div id="page-tabpanel" role="tabpanel" :aria-labelledby="`page-tab-${pageMode}`">
+        <p v-if="pageMode === 'exit'" class="exit-total">{{ countOf(data.reader_totals.exits, 'estimated exit') }}</p>
         <AnalyticsGrid
           v-if="pageMode === 'exit'"
-          :scope="countOf(data.reader_totals.exits, 'estimated exit')"
           :rows="data.exits"
           :columns="exitColumns"
           :initial-sort="exitsSort"
@@ -218,3 +218,11 @@ const exitsSort: GridSort[] = [{ id: 'exits', desc: true }];
     />
   </div>
 </template>
+
+<style scoped>
+.exit-total {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+</style>

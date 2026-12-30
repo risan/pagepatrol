@@ -6,13 +6,14 @@ import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal } from 'reka
 import { patchQuery } from '../dashboard-data';
 import { capitalize, PERIOD_WORDS } from '../format';
 import type { Breakdown, Period } from '../shared/types';
+import PartStatus from './PartStatus.vue';
 
 type Dates = { from: string; to: string; period: 'custom'; back: null };
 
 defineProps<{
   periods: Period[];
   current: Period;
-  /** The dates that the report shows. */
+  /** The dates of the period, once they are known. */
   range?: string;
   /** The report is about an earlier period, so only its dates name it. */
   past?: boolean;
@@ -25,17 +26,37 @@ const open = ref(false);
 const content = ref<HTMLElement>();
 /** Loaded when somebody asks for it. */
 const calendar = shallowRef<typeof import('../traffic/CalendarPicker.vue').default>();
+const failure = ref<Error>();
+let request = 0;
 
 function toggle(show: boolean): void {
   open.value = show;
   calendar.value = undefined;
+  failure.value = undefined;
+  request++;
 }
 
 async function showCalendar(): Promise<void> {
-  calendar.value = (await import('../traffic/CalendarPicker.vue')).default;
-  await nextTick();
-  // The button that had the focus is gone.
-  content.value?.querySelector('button')?.focus();
+  const asked = ++request;
+
+  try {
+    const { default: loaded } = await import('../traffic/CalendarPicker.vue');
+
+    // The menu can be closed by now, or open again.
+    if (asked === request) {
+      calendar.value = loaded;
+    }
+  } catch (error) {
+    if (asked === request) {
+      failure.value = error as Error;
+    }
+  }
+
+  if (asked === request) {
+    await nextTick();
+    // The button that had the focus is gone.
+    content.value?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  }
 }
 
 function apply(dates: Dates): void {
@@ -49,7 +70,9 @@ function apply(dates: Dates): void {
     <PopoverTrigger class="period-button" title="Change the period">
       <CalendarDaysIcon :size="15" aria-hidden="true" />
       <span class="period-text" aria-live="polite">
-        <strong v-if="!range || (!past && current !== 'custom')">{{ capitalize(PERIOD_WORDS[current].now) }}</strong>
+        <strong v-if="!range || (!past && current !== 'custom')">{{
+          past ? 'Earlier dates' : capitalize(PERIOD_WORDS[current].now)
+        }}</strong>
         <span v-if="range">{{ range }}</span>
       </span>
       <ChevronDownIcon :size="15" aria-hidden="true" />
@@ -71,17 +94,18 @@ function apply(dates: Dates): void {
             @apply="apply"
             @cancel="toggle(false)"
           />
+          <PartStatus v-else-if="failure" :error="failure" />
           <nav v-else aria-label="Report period">
             <RouterLink
               v-for="period in periods"
               :key="period"
               class="period-choice"
               :to="{ query: patchQuery(route.query, { period, days: null, from: null, to: null, back: null }) }"
-              :aria-current="current === period ? 'page' : undefined"
+              :aria-current="current === period && !past ? 'page' : undefined"
               @click="toggle(false)"
             >
               {{ capitalize(PERIOD_WORDS[period].now) }}
-              <CheckIcon v-if="current === period" :size="15" aria-hidden="true" />
+              <CheckIcon v-if="current === period && !past" :size="15" aria-hidden="true" />
             </RouterLink>
             <button
               v-if="data !== undefined"
@@ -180,12 +204,18 @@ button.period-choice {
   border-top: 1px solid var(--line);
   border-radius: 0 0 6px 6px;
 }
-@media (max-width: 899px) {
-  .period-button {
-    flex: 1;
-  }
+@media (max-width: 1100px) {
   .period-text strong + span {
     display: none;
+  }
+}
+@media (max-width: 899px) {
+  /* Dates in two years can need two lines. */
+  .period-button {
+    flex: 1;
+    height: auto;
+    min-height: var(--toolbar-height);
+    white-space: normal;
   }
 }
 </style>

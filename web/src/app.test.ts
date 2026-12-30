@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { router } from './router';
 import { closeApp, openApp } from './testing/app';
 import { breakdown, issue, issueList, project, site } from './testing/data';
@@ -84,6 +85,9 @@ it('allows no second change until the list after the first one is there', async 
 it('shows and changes only the issue in the address, and names it in the title', async () => {
   await openApp('/dashboard/errors/11');
   await until(() => expect(text()).toContain('#11'));
+  expect(document.title).toBe('TypeError: Problem 11 · PagePatrol');
+  await router.replace('/dashboard/errors/11?period=7d');
+  await nextTick();
   expect(document.title).toBe('TypeError: Problem 11 · PagePatrol');
 
   await router.push('/dashboard/errors/12');

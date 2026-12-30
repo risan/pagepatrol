@@ -284,7 +284,11 @@ const tableRows = computed(() =>
 );
 
 const topPages = computed(() =>
-  props.data.pages.slice(0, 5).map(({ slug, path, views }) => ({ key: slug, label: path, views })),
+  props.data.pages
+    // A page can have a like in this period, and its views in another one.
+    .filter(({ views }) => views > 0)
+    .slice(0, 5)
+    .map(({ slug, path, views }) => ({ key: slug, label: path, views })),
 );
 const topSources = computed(() =>
   props.data.channels

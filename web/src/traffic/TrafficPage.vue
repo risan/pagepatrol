@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ChevronLeftIcon,
@@ -44,9 +44,7 @@ import type { Filters } from './saved-filters';
 import SavedFilters from './SavedFilters.vue';
 import Sources from './Sources.vue';
 import { viewOf } from './views';
-
-// The globe, the map and the flags are the heaviest part of the report.
-const Visitors = defineAsyncComponent(() => import('./Visitors.vue'));
+import Visitors from './Visitors.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -82,6 +80,7 @@ const loading = ref(false);
 const loadError = ref<string | null>(null);
 const dataLoadedAt = ref<number | null>(null);
 let shownReport = '';
+const shownPeriod = ref('');
 const currentTime = ref(Date.now());
 let clockTimer: number | null = null;
 const liveCount = ref<{ url: string; live: number | null } | null>(null);
@@ -93,6 +92,7 @@ const reportQuery = computed(() => trafficQuery(route.query));
 // Only the count for the filters in the address, never the one of the report shown before.
 const live = computed(() => (liveCount.value?.url === buildLiveUrl(reportQuery.value) ? liveCount.value.live : null));
 const currentPeriod = computed(() => normalizedPeriod(route.query));
+const periodKey = computed(() => ['period', 'from', 'to', 'back'].map((key) => queryString(route.query, key)).join());
 /** An app has no traffic, but the choice in the header can be one after a visit to the error pages. */
 const appOnly = computed(() => {
   const entry = entryOfQuery(route.query);
@@ -138,8 +138,8 @@ const noReportData = computed(() =>
 const prevStep = computed(() => data.value && stepPeriod(data.value, route.query, -1, new Date(currentTime.value)));
 const nextStep = computed(() => data.value && stepPeriod(data.value, route.query, 1, new Date(currentTime.value)));
 const reportRange = computed(() => {
-  // All time starts long before the first visit.
-  if (!data.value || data.value.period === 'all') {
+  // All time starts long before the first visit. And while another period loads, the report has the dates of the last one.
+  if (!data.value || data.value.period === 'all' || shownPeriod.value !== periodKey.value) {
     return '';
   }
 
@@ -259,6 +259,7 @@ async function loadBreakdown(quiet = false): Promise<void> {
   reading.abort();
   reading = new AbortController();
   const requested = breakdownRequestKey(reportQuery.value);
+  const requestedPeriod = periodKey.value;
 
   if (!quiet) {
     loading.value = true;
@@ -277,6 +278,7 @@ async function loadBreakdown(quiet = false): Promise<void> {
     data.value = breakdown;
     loadError.value = null;
     shownReport = requested;
+    shownPeriod.value = requestedPeriod;
     const generated = Date.parse(breakdown.generated_at);
     dataLoadedAt.value = Number.isFinite(generated) ? generated : Date.now();
     loading.value = false;
@@ -428,13 +430,13 @@ onBeforeUnmount(() => {
       v-if="live !== null"
       class="online-status"
       :data-zero="live === 0"
-      :aria-label="`${countOf(live, 'visitor')} online in the last five minutes`"
       title="Visitors in the last five minutes"
-      aria-live="polite"
+      role="status"
     >
+      <span class="sr-only">{{ countOf(live, 'visitor') }} online in the last five minutes</span>
       <span class="online-dot" aria-hidden="true" />
-      <span class="tabular-nums">{{ formatNumber(live) }}</span>
-      <span>online now</span>
+      <span class="tabular-nums" aria-hidden="true">{{ formatNumber(live) }}</span>
+      <span aria-hidden="true">online now</span>
     </span>
   </Teleport>
 

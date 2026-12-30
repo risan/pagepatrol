@@ -81,7 +81,7 @@
 
 html {
   /* What gets the focus must not hide behind the bars. */
-  scroll-padding-block: 72px calc(12px + var(--phone-nav));
+  scroll-padding-block: 108px calc(12px + var(--phone-nav));
   min-width: 320px;
   background: var(--canvas);
 }
@@ -120,6 +120,10 @@ textarea:focus-visible,
 [role='combobox']:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+html:has(.filter-chips) {
+  scroll-padding-top: 212px;
 }
 
 #app {
@@ -541,8 +545,9 @@ textarea:focus-visible,
   border-color: transparent;
   background: none;
 }
+/* Below this width it goes to the next line, before the search gets too small. */
 .report-actions {
-  flex: 1;
+  flex: 1 1 340px;
   min-width: 0;
   justify-content: flex-end;
 }
@@ -582,6 +587,11 @@ input[type='search']::-webkit-search-cancel-button {
   flex-wrap: wrap;
   gap: 6px;
   flex-basis: 100%;
+  /* Many filters scroll here, and do not cover the report. The padding is for the outline of the focus. */
+  max-height: 96px;
+  overflow-y: auto;
+  margin: -4px;
+  padding: 4px;
 }
 
 .filter-chip {
@@ -1036,6 +1046,17 @@ input[type='search']::-webkit-search-cancel-button {
   }
 }
 
+/* A phone on its side has no room for a bar that stays. */
+@media (max-height: 480px) {
+  html:root {
+    scroll-padding-top: 12px;
+  }
+
+  .report-bar {
+    position: static;
+  }
+}
+
 /* Without room for a sidebar: the picker is at the top, and the sections are at the bottom, near the thumb. */
 @media (max-width: 899px) {
   :root {
@@ -1108,6 +1129,8 @@ input[type='search']::-webkit-search-cancel-button {
   .view-tabs {
     display: flex;
     justify-content: space-between;
+    overflow-x: auto;
+    scrollbar-width: none;
     margin: -16px calc(-1 * var(--gutter)) 16px;
     padding-inline: calc(var(--gutter) - 6px);
     border-bottom: 1px solid var(--line);
@@ -1206,14 +1229,33 @@ input[type='search']::-webkit-search-cancel-button {
 }
 
 @media print {
+  .shell {
+    display: block;
+  }
+
   .sidebar,
   .view-tabs,
-  .phone-nav {
+  .phone-nav,
+  .report-actions {
     display: none;
   }
 
   .report-bar {
     position: static;
+  }
+
+  .filter-chips {
+    max-height: none;
+  }
+
+  /* On paper, the title also names the site: the picker is not there. */
+  .shell .app-main .report-bar :is(.page-title, .page-title .sr-only) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+    white-space: normal;
   }
 }
 
