@@ -296,7 +296,7 @@ async fn send_due(app: &App, begin: i64, is_down: bool) -> rusqlite::Result<()> 
                  WHERE o.told < 2 AND o.quiet_until <= ?1 AND s.uptime = 1 AND s.removed_at IS NULL
                    AND m.checked_at >= ?4
                    AND (COALESCE(s.down_mailed_at, 0) <= ?5
-                     OR EXISTS (SELECT 1 FROM outages WHERE site = o.site AND told = 1 AND quiet_until <= ?1))
+                     OR NOT ?3 AND EXISTS (SELECT 1 FROM outages WHERE site = o.site AND told = 1 AND quiet_until <= ?1))
                    AND CASE WHEN ?3 THEN o.ended_at IS NULL AND o.told = 0 ELSE o.ended_at > ?2 AND m.failures = 0 END
                  ORDER BY o.started_at LIMIT 50",
             )?
