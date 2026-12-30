@@ -43,6 +43,7 @@ import Projects from './Projects.vue';
 import type { Filters } from './saved-filters';
 import SavedFilters from './SavedFilters.vue';
 import Sources from './Sources.vue';
+import Speed from './Speed.vue';
 import { viewOf } from './views';
 import Visitors from './Visitors.vue';
 
@@ -600,7 +601,8 @@ onBeforeUnmount(() => {
       <Pages v-else-if="view.key === 'pages'" :data="data" @filter="updateFilter" />
       <Engagement v-else-if="view.key === 'engagement'" :data="data" @filter="updateFilter" />
       <Sources v-else-if="view.key === 'sources'" :data="data" @filter="updateFilter" />
-      <Visitors v-else :data="data" @filter="updateFilter" />
+      <Visitors v-else-if="view.key === 'visitors'" :data="data" @filter="updateFilter" />
+      <Speed v-else :data="data" @filter="updateFilter" />
     </div>
   </template>
 </template>

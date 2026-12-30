@@ -25,8 +25,9 @@ Memory is the main constraint, so these rules decide many details:
   millisecond, so nothing waits long.
 - **A report gets its own thread and connection, one at a time.** Both end with the report, and so does their memory.
   Large sorts go to a temporary file. A report stops when the browser no longer waits for it.
-- **SQLite calls two small functions of the program** to name the source of a view (`src/traffic/sources.rs`). As plain SQL,
-  the list of known websites made a report several times slower.
+- **SQLite calls small functions of the program** to name the source of a view (`src/traffic/sources.rs`), and to find the
+  value that three of four views reach (`src/traffic/speed.rs`). As plain SQL, the list of known websites made a report
+  several times slower.
 - **The web files are never unpacked.** The kernel reads them from the binary and drops them again when it needs room.
 - **Nothing is cached without a fixed bound.** The rate limits keep at most 65,536 entries, one for
   each address and kind of request, and forget them each minute.

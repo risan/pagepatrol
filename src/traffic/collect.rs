@@ -28,6 +28,9 @@ const CLICKS_PER_MINUTE: u32 = 120;
 const LIKES_PER_MINUTE: u32 = 30;
 const POPULAR_PER_MINUTE: u32 = 120;
 const MAX_ENGAGED_MS: f64 = 30.0 * 60.0 * 1000.0;
+/// A page that needs longer was asleep, such as on a closed laptop.
+const MAX_SPEED_MS: f64 = 2.0 * 60.0 * 1000.0;
+const MAX_CLS: f64 = 10.0;
 const MAX_DAILY_LIKES: i64 = 10;
 const MAX_BATCH_SLUGS: usize = 50;
 const MAX_POPULAR_PAGES: usize = 100;
@@ -428,8 +431,15 @@ async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer
         Some(Value::Number(depth)) => depth.as_f64().map(|depth| text::round(depth.clamp(0.0, 100.0))),
         _ => None,
     };
+    // Without a value when the browser did not measure it, or it makes no sense.
+    let speed = |name, max| Some(ingest.number(name)).filter(|value| (0.0..=max).contains(value));
+    let lcp = speed("lcp", MAX_SPEED_MS).map(text::round);
+    let inp = speed("inp", MAX_SPEED_MS).map(text::round);
+    let cls = speed("cls", MAX_CLS).map(|cls| (cls * 1000.0).round() / 1000.0);
     let now = app.now();
 
+    // Messages can arrive in another order. The newest one has the longest time, and its speed counts: the click response
+    // can also become lower.
     app.db.write(|tx| {
         tx.execute(
             "UPDATE events
@@ -438,9 +448,12 @@ async fn engagement(State(app): State<Shared>, request: Request<Body>) -> Answer
               scroll_depth = CASE
                 WHEN ?2 IS NULL THEN scroll_depth
                 ELSE MAX(COALESCE(scroll_depth, 0), ?2)
-              END
+              END,
+              lcp_ms = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?6, lcp_ms), COALESCE(lcp_ms, ?6)),
+              inp_ms = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?7, inp_ms), COALESCE(inp_ms, ?7)),
+              cls = IIF(?1 >= COALESCE(engaged_ms, 0), COALESCE(?8, cls), COALESCE(cls, ?8))
             WHERE id = ?3 AND site = ?4 AND visitor_hash = ?5 AND type = 'view'",
-            params![engaged_ms, scroll_depth, id, ingest.site.id, ingest.visitor(tx, now)?],
+            params![engaged_ms, scroll_depth, id, ingest.site.id, ingest.visitor(tx, now)?, lcp, inp, cls],
         )
     })?;
 

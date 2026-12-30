@@ -1138,10 +1138,10 @@ input[type='search']::-webkit-search-cancel-button {
   }
 
   .view-tabs a {
-    padding: 11px 6px 9px;
+    padding: 11px clamp(2px, 1vw, 6px) 9px;
     border-bottom: 3px solid transparent;
     color: var(--muted);
-    font-size: 13px;
+    font-size: clamp(11px, 3.3vw, 13px);
     font-weight: 550;
     text-decoration: none;
   }

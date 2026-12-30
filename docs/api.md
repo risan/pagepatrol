@@ -75,7 +75,7 @@ await fetch('https://stats.example.com/api/v1/likes', {
 | :--- | :--- | :--- |
 | `POST /api/v1/views` | `site`, `path`, and optional `slug`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `ref` | `{ ok, id, views, likes }` |
 | `POST /api/v1/likes` | `site`, `slug` or `path`, and optional `count` (1 to 10) | `{ ok, views, likes }` |
-| `POST /api/v1/engagement` | `site`, `id` of the view, `engaged_ms` (up to 30 minutes), and optional `scroll_depth` (0 to 100) | `204`, no body |
+| `POST /api/v1/engagement` | `site`, `id` of the view, `engaged_ms` (up to 30 minutes), and optional `scroll_depth` (0 to 100), `lcp` and `inp` (milliseconds), `cls` | `204`, no body |
 | `POST /api/v1/outbound` | `site`, `id` of the view, `destination` (hostname or `github.com/owner/repo`) | `204`, no body |
 | `POST /api/v1/clicks` | `site`, `id` of the view, `name` (up to 64 characters) | `204`, no body |
 | `POST /api/v1/missing` | `site`, `path`, and optional `referrer` | `204`, no body |

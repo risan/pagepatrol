@@ -113,6 +113,20 @@ export interface Insight {
   page?: string;
 }
 
+/** The short names of Google: LCP, INP and CLS. */
+export type SpeedMetric = 'lcp' | 'inp' | 'cls';
+
+/** Each value is the one that three of four views reach or beat. Null with fewer than 5 measured views. */
+type SpeedValues = Record<SpeedMetric, number | null> & { measured: number };
+
+export type SpeedReport = Record<
+  SpeedMetric,
+  { value: number | null; previous: number | null; views: number; good: number; poor: number }
+> & {
+  devices: (SpeedValues & { name: string })[];
+  pages: (SpeedValues & { slug: string; path: string })[];
+};
+
 export interface BucketDetails {
   views: number;
   pages: TopPage[];

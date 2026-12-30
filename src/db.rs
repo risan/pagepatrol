@@ -9,9 +9,10 @@ use std::time::Duration;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use tokio::sync::Semaphore;
 
-use crate::traffic::sources::add_functions;
+use crate::traffic::{sources, speed};
 
-const SCHEMA: &[&str] = &[include_str!("../schema/001.sql"), include_str!("../schema/002.sql")];
+const SCHEMA: &[&str] =
+    &[include_str!("../schema/001.sql"), include_str!("../schema/002.sql"), include_str!("../schema/003.sql")];
 /// Page caches in KiB. SQLite also spills a sort to a temporary file above the cache size.
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;
@@ -89,7 +90,8 @@ impl Db {
 
             configure(&connection, REPORT_CACHE_KB)?;
             connection.progress_handler(STEPS_PER_CHECK, Some(move || request.strong_count() == 0))?;
-            add_functions(&connection)?;
+            sources::add_functions(&connection)?;
+            speed::add_functions(&connection)?;
 
             let transaction = connection.transaction()?;
 
@@ -190,6 +192,32 @@ mod tests {
             .unwrap();
 
         assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn a_database_of_an_older_version_keeps_its_data() {
+        let mut connection = Connection::open_in_memory().unwrap();
+
+        SCHEMA[..2].iter().for_each(|sql| connection.execute_batch(sql).unwrap());
+        connection
+            .execute_batch(
+                "PRAGMA user_version = 2;
+                INSERT INTO sites (id, name, domain, created_at) VALUES ('a.com', 'A', 'a.com', '2026-01-01 00:00:00');
+                INSERT INTO events (site, type, slug, path, source_group, created_at, engaged_ms)
+                VALUES ('a.com', 'view', 'a', '/a/', 'direct', '2026-01-01 00:00:00', 7);",
+            )
+            .unwrap();
+        // The second time there is nothing to do.
+        migrate(&mut connection).unwrap();
+        migrate(&mut connection).unwrap();
+
+        let row: (i64, Option<i64>, Option<f64>) = connection
+            .query_row("SELECT engaged_ms, lcp_ms, cls FROM events", [], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .unwrap();
+
+        assert_eq!(row, (7, None, None));
     }
 
     #[test]

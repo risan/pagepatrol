@@ -8,7 +8,7 @@ import { build } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = join(root, 'dist');
-const TRACKER_LIMIT = 2300;
+const TRACKER_LIMIT = 3000;
 
 function gzipSize(content) {
   return gzipSync(content, { level: 9 }).byteLength;
@@ -26,7 +26,7 @@ const [{ output }] = await build({
 const tracker = output[0].code;
 
 // Every visitor of every website loads it.
-if (gzipSize(tracker) > TRACKER_LIMIT) {
+if (gzipSize(tracker) >= TRACKER_LIMIT) {
   throw new Error(`The tracker has ${gzipSize(tracker)} gzipped bytes, and the limit is ${TRACKER_LIMIT}.`);
 }
 

@@ -43,11 +43,12 @@ pub fn run(app: &App, sql: &str) {
 /// `at`, or `ago` milliseconds before now.
 pub fn seed(app: &App, rows: &[Value]) {
     let sql = "INSERT INTO events (site, type, slug, path, referrer, source_group, country, city, browser, os, device,
-          visitor_hash, value, engaged_ms, scroll_depth, utm_source, utm_medium, utm_campaign, created_at)
+          visitor_hash, value, engaged_ms, scroll_depth, lcp_ms, inp_ms, cls, utm_source, utm_medium, utm_campaign,
+          created_at)
         SELECT ?1 ->> 'site', ?1 ->> 'type', ?1 ->> 'slug', coalesce(?1 ->> 'path', '/' || (?1 ->> 'slug') || '/'),
           ?1 ->> 'referrer', ?1 ->> 'group', ?1 ->> 'country', ?1 ->> 'city', ?1 ->> 'browser', ?1 ->> 'os',
-          ?1 ->> 'device', ?1 ->> 'hash', ?1 ->> 'value', ?1 ->> 'engaged', ?1 ->> 'scroll', ?1 ->> '$.utm[0]',
-          ?1 ->> '$.utm[1]', ?1 ->> '$.utm[2]',
+          ?1 ->> 'device', ?1 ->> 'hash', ?1 ->> 'value', ?1 ->> 'engaged', ?1 ->> 'scroll', ?1 ->> 'lcp',
+          ?1 ->> 'inp', ?1 ->> 'cls', ?1 ->> '$.utm[0]', ?1 ->> '$.utm[1]', ?1 ->> '$.utm[2]',
           coalesce(?1 ->> 'at', datetime((?2 - coalesce(?1 ->> 'ago', 0)) / 1000, 'unixepoch'))";
 
     app.db

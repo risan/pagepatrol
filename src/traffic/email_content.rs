@@ -2,6 +2,7 @@
 
 use super::email_dates::{Week, clock, date_label, time_label};
 use super::report::{TopPage, TopSource};
+use super::speed::{Change, Metric, SlowerPage};
 use super::text::{escape_html, fixed, number, page_link, round};
 use super::time::{DAY, HOUR};
 use crate::config::Config;
@@ -26,6 +27,7 @@ pub struct SiteWeek {
     pub sources: Vec<TopSource>,
     /// Views on each day, Monday first.
     pub days: Vec<i64>,
+    pub slower: Vec<SlowerPage>,
 }
 
 pub struct Spike {
@@ -72,6 +74,8 @@ struct Section {
     intro: Option<String>,
     chart: Option<Chart>,
     lists: Vec<(&'static str, Vec<Row>)>,
+    /// One sentence for each page that became slower.
+    slower: Vec<String>,
 }
 
 const INK: &str = "#132238";
@@ -322,7 +326,7 @@ fn panel(style: &str) -> String {
 }
 
 fn render_section(section: &Section) -> String {
-    let Section { title, domain, link, stats, intro, chart, lists, .. } = section;
+    let Section { title, domain, link, stats, intro, chart, lists, slower, .. } = section;
     let below_title = if title.contains(domain) {
         String::new()
     } else {
@@ -350,6 +354,14 @@ fn render_section(section: &Section) -> String {
 
     parts.extend(chart.as_ref().map(render_chart));
     parts.push(render_lists(lists));
+
+    if !slower.is_empty() {
+        parts.push(format!(
+            r#"<div style="margin:10px 0 0;padding:6px 0 0;border-top:1px solid {LINE};font-size:13px;line-height:18px"><b>Slower than the week before</b>{}</div>"#,
+            slower_rows(slower)
+        ));
+    }
+
     parts.retain(|part| !part.is_empty());
 
     parts.join("\n") + "\n</div>"
@@ -382,9 +394,29 @@ fn render_text(section: &Section) -> String {
         lines.extend(rows.iter().map(|row| format!("- {}: {}", row.name, number(row.views))));
     }
 
+    if !section.slower.is_empty() {
+        lines.push("\nSlower than the week before:".to_string());
+        lines.extend(section.slower.iter().map(|line| format!("- {line}")));
+    }
+
     lines.extend(section.link.as_ref().map(|link| format!("\nDashboard: {link}")));
 
     lines.join("\n")
+}
+
+fn slower_rows(slower: &[String]) -> String {
+    slower.iter().map(|line| format!("<div>{}</div>", plain_name(line))).collect::<Vec<_>>().join("\n")
+}
+
+/// A site that gets no panel, because the email would become too large.
+fn render_short(section: &Section) -> String {
+    let mut html = format!("<div>{}: {}</div>", site_name(section), escape_html(&section.lines.join(", ")));
+
+    if !section.slower.is_empty() {
+        html.push_str(&format!("<div>Slower than the week before:</div>{}", slower_rows(&section.slower)));
+    }
+
+    html
 }
 
 fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) -> Email {
@@ -403,6 +435,7 @@ fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) 
     // Sites without traffic need no panel each.
     let (active, quiet): (Vec<_>, Vec<_>) =
         sections.iter().partition(|section| !section.stats.is_empty() || section.intro.is_some());
+    let short: Vec<_> = active.iter().map(|section| render_short(section)).collect();
     let mut panels = Vec::new();
     let mut used = quiet.len() * SUMMARY_BYTES;
 
@@ -411,22 +444,17 @@ fn render(subject: &str, heading: &str, mut sections: Vec<Section>, note: &str) 
 
         used += panel.len();
 
-        if used + (active.len() - index - 1) * SUMMARY_BYTES > MAX_BYTES {
+        if used + short[index + 1..].iter().map(String::len).sum::<usize>() > MAX_BYTES {
             break;
         }
 
         panels.push(panel);
     }
 
-    let short = &active[panels.len()..];
+    let short = &short[panels.len()..];
 
     if !short.is_empty() {
-        let rows: Vec<_> = short
-            .iter()
-            .map(|section| format!("<div>{}: {}</div>", site_name(section), escape_html(&section.lines.join(", "))))
-            .collect();
-
-        panels.push(format!("{}<b>More sites</b>{}</div>", panel(";font-size:13px"), rows.join("\n")));
+        panels.push(format!("{}<b>More sites</b>{}</div>", panel(";font-size:13px"), short.join("\n")));
     }
 
     if !quiet.is_empty() {
@@ -504,7 +532,26 @@ fn week_section(site: &SiteWeek, sites: &[SiteWeek], week: &Week, config: &Confi
         intro: None,
         chart: (current.views > 0).then_some(chart),
         lists: top_lists(domain, &site.pages, &site.sources),
+        slower: site.slower.iter().map(slower_line).collect(),
     }
+}
+
+fn slower_line(SlowerPage { path, changes }: &SlowerPage) -> String {
+    let page = if path == "/" { "Home page".to_string() } else { shorten(path) };
+    let changes: Vec<_> = changes
+        .iter()
+        .map(|Change { metric, before, now }| {
+            let what = match metric {
+                Metric::Content => "main content after",
+                Metric::Response => "answers a click after",
+                Metric::Jumps => "page jumps",
+            };
+
+            format!("{what} {}, was {}", metric.text(*now), metric.text(*before))
+        })
+        .collect();
+
+    format!("{page}: {}", changes.join("; "))
 }
 
 fn title(name: &str, domain: &str) -> String {
@@ -544,6 +591,7 @@ pub fn spike_email(spike: &Spike, end: i64, config: &Config) -> Email {
         stats: Vec::new(),
         chart: Some(Chart { title: "Page views per hour", bars, axis: [0, 6, 12, 18].map(hour_name).to_vec() }),
         lists: top_lists(domain, &spike.pages, &spike.sources),
+        slower: Vec::new(),
     };
 
     render(

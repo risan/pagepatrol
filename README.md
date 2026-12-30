@@ -2,7 +2,8 @@
 
 Web analytics, uptime checks and error tracking in one small program, for your own websites and apps, on your own server.
 
-- **Traffic:** views, visitors, sources, countries, devices, reading time, likes and button clicks. No cookies.
+- **Traffic:** views, visitors, sources, countries, devices, reading time, page speed, likes and button clicks. No
+  cookies.
 - **Errors:** errors of your apps, grouped into issues, with source maps, releases, alerts by email, and a watch on
   scheduled jobs.
 - **Uptime:** a check once a minute of the websites that you choose, with an email when one is down.
