@@ -60,6 +60,7 @@ it('sends the uptime settings, also an address that is empty again', async () =>
   type(address(), '');
   button('Save').click();
   await until(() => expect(saved).toHaveBeenCalledTimes(1));
+  type(address(), 'not an address');
   document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
   await until(() => expect(address()).toBeNull());
   button('Save').click();

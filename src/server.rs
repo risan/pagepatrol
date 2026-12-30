@@ -131,12 +131,12 @@ pub async fn run_due(app: &Shared, last_hour: &mut i64) {
         return;
     }
 
-    uptime::daily(app);
-
+    let uptime_is_done = uptime::daily(app);
     let salts_are_gone = traffic::daily(app);
 
     if backup::daily(app).await
         && salts_are_gone
+        && uptime_is_done
         && let Err(error) = app.db.write(|tx| set_state(tx, DONE, &day))
     {
         eprintln!("daily work: {error}");

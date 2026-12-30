@@ -2,8 +2,8 @@ import { countOf, formatNumber, formatUtcDay } from '../format';
 import type { CheckedDay } from './types';
 
 export const SHOWN_DAYS = 90;
-/** Below this share of good checks, a day is a bad one: more than an hour of downtime. */
-const BAD_DAY = 0.95;
+/** A day with more failed checks is a bad one: more than an hour of downtime, with one check a minute. */
+const BAD_DAY = 60;
 
 export interface DayMark {
   day: number;
@@ -52,7 +52,6 @@ export function dayMarks(days: CheckedDay[], today: number): DayMark[] {
     const day = today - SHOWN_DAYS + 1 + index;
     const date = formatUtcDay(day);
     const { up, down, up_ms } = known.get(day) ?? { up: 0, down: 0, up_ms: 0 };
-    const share = up / (up + down);
 
     if (up + down === 0) {
       return { day, state: 'none', text: `${date}: no checks` };
@@ -64,10 +63,9 @@ export function dayMarks(days: CheckedDay[], today: number): DayMark[] {
       return { day, state: 'good', text: `${date}: no downtime${speed}` };
     }
 
-    // There is one check a minute.
-    const text = `${date}: ${formatUptime(share)} up, down for about ${formatLength(down * 60_000)}${speed}`;
+    const text = `${date}: ${formatUptime(up / (up + down))} up, down for about ${formatLength(down * 60_000)}${speed}`;
 
-    return { day, state: share < BAD_DAY ? 'bad' : 'some', text };
+    return { day, state: down > BAD_DAY ? 'bad' : 'some', text };
   });
 }
 

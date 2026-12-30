@@ -34,7 +34,7 @@ you change the address, it must answer once before it can be down.
 
 > [!NOTE]
 > The checks are normal requests. They run no scripts, so they are not in your traffic report. Your host can count them:
-> one website gets 1,440 requests a day.
+> one website gets 1,440 requests a day, and more when its address redirects.
 
 ## Emails
 
@@ -48,19 +48,21 @@ When a website goes down again and again, there are at least 30 minutes between 
 ## Read the numbers
 
 - **Last 90 days:** one mark for each day in UTC. Green is a day without downtime, yellow a day with some, and red a day
-  with more than about an hour. Point at a mark to read its numbers.
+  with more than an hour. Point at a mark to read its numbers.
 - **Up:** the share of good checks. It is rounded down, so 100% means no downtime at all.
 - **Answer time:** the average of 7 days. It is the time until the first part of the answer, with the lookup of the name and
   the secure connection.
-- **Downtime:** when a website went down, for how long, and why. It stays for 90 days.
+- **Downtime:** when a website went down, for how long, and why. It stays for 90 days, and the page lists the newest 200.
 
-[AI assistants](mcp.md) can read all this too.
+[AI assistants](mcp.md) can read the current state, the numbers and the 20 newest downtimes too. They do not see the
+address that is checked, because it can hold a secret.
 
 ## Who watches PagePatrol?
 
 PagePatrol sees your websites from one place, its own server.
 
-- **When its server has no internet,** all your websites would look down. So when websites fail, and no other one answered,
-  PagePatrol first tries to reach `one.one.one.one` and `dns.google`. When it cannot, it records nothing.
+- **When its server has no internet,** all your websites would look down. So when a website fails,
+  PagePatrol also opens `one.one.one.one`, and `dns.google` when that fails too. When neither answers, it records
+  nothing.
 - **When PagePatrol itself is down,** it cannot write to you. Let a free service from outside, such as
   [UptimeRobot](https://uptimerobot.com), check `https://stats.example.com/api/health`.

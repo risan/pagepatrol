@@ -2,6 +2,8 @@
 //! captured text in them, and mail clients turn even bare domains and addresses into links. In the text part brackets
 //! prevent that, in the HTML part an invisible space does.
 
+use std::collections::HashSet;
+
 use jiff::Timestamp;
 
 use super::grouped;
@@ -453,8 +455,6 @@ pub struct Outage {
     pub started_at: i64,
     pub ended_at: Option<i64>,
     pub reason: String,
-    /// 0 when no email was sent about it yet.
-    pub told: i64,
 }
 
 /// Such as "2 hours 5 minutes": the largest unit and the next one.
@@ -471,11 +471,12 @@ fn duration(ms: i64) -> String {
 /// kind.
 pub fn compose_outages(config: &Config, outages: &[Outage]) -> Email {
     let first = &outages[0];
-    let place = match outages {
-        [only] => one_line(&only.domain),
-        _ => quantity(outages.len() as i64, "website"),
+    // One website can have several short outages in one email.
+    let websites: HashSet<&str> = outages.iter().map(|outage| outage.domain.as_str()).collect();
+    let (place, verb) = match websites.len() {
+        1 => (one_line(&first.domain), "is"),
+        number => (quantity(number as i64, "website"), "are"),
     };
-    let verb = if outages.len() == 1 { "is" } else { "are" };
     let what = match first.ended_at {
         Some(_) => format!("{verb} up again"),
         None => format!("{verb} down"),

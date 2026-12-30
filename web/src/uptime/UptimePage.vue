@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, onScopeDispose, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
   ActivityIcon,
@@ -17,8 +17,8 @@ import type { GridColumn } from '../components/data-grid';
 import Tip from '../components/Tip.vue';
 import { elapsedLabel } from '../dashboard-data';
 import { countOf, formatTime } from '../format';
-import { useResource } from '../resource';
-import { entries } from '../workspace';
+import { dialogIsOpen, useResource } from '../resource';
+import { entries, reloadWorkspace } from '../workspace';
 import DayStrip from './DayStrip.vue';
 import type { CheckedSite, Outage, Uptime } from './types';
 import { formatLength, formatMs, formatUptime } from './uptime';
@@ -98,10 +98,35 @@ function ago(time: number): string {
   return elapsedLabel(Date.now() - time);
 }
 
+async function openSettings(id: string): Promise<void> {
+  opened.value = id;
+
+  // Added in another tab, or by an assistant.
+  if (!openedEntry.value) {
+    await reloadWorkspace().catch(() => {});
+  }
+}
+
 function closeSettings(): void {
   opened.value = undefined;
   void refresh();
 }
+
+// A website that is removed takes its dialog away, before the dialog can say that it is done.
+watch(openedEntry, (entry, before) => {
+  if (before && !entry && opened.value) {
+    closeSettings();
+  }
+});
+
+// There is a new check every minute.
+const timer = setInterval(() => {
+  if (document.visibilityState === 'visible' && !loading.value && !dialogIsOpen()) {
+    void refresh();
+  }
+}, 60_000);
+
+onScopeDispose(() => clearInterval(timer));
 </script>
 
 <template>
@@ -171,7 +196,7 @@ function closeSettings(): void {
                 class="site-icon-button"
                 type="button"
                 :aria-label="`Settings for ${row.name}`"
-                @click="opened = row.id"
+                @click="openSettings(row.id)"
               >
                 <SettingsIcon class="size-[17px]" aria-hidden="true" />
               </button>

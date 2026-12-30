@@ -97,6 +97,9 @@ fn iso(ms: &Value) -> Value {
         .map_or(Value::Null, |time| Value::from(time.to_string()))
 }
 
+/// Not the address that is checked: it can hold a secret.
+const SITE_COLUMNS: &[&str] = &["id", "name", "domain", "created_at", "popular", "public_stats"];
+
 fn pick(row: &Value, names: &[&str]) -> Value {
     names.iter().map(|name| (name.to_string(), row[*name].clone())).collect::<Map<_, _>>().into()
 }
@@ -493,7 +496,7 @@ impl Tools {
                     .into_iter()
                     .flatten()
                     .map(|site| {
-                        let mut site = pick(site, &["id", "name", "domain", "created_at", "popular", "public_stats"]);
+                        let mut site = pick(site, SITE_COLUMNS);
                         let seen =
                             activity["activity"].as_array().into_iter().flatten().find(|row| row["id"] == site["id"]);
 
@@ -632,7 +635,7 @@ impl Tools {
                     answer["site"]["id"].as_str().unwrap_or_default()
                 );
 
-                Ok(text(&json!({ "site": answer["site"], "script_tag": tag })))
+                Ok(text(&json!({ "site": pick(&answer["site"], SITE_COLUMNS), "script_tag": tag })))
             }
             .await,
         )
@@ -692,7 +695,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Read whether each website is up, from one check a minute: status (up, down, waiting: it never answered yet, off: not checked), why the last check failed, answer times in milliseconds, and the share of good checks in the last 7, 30 and 90 UTC days, from 0 to 1. Also the newest outages.",
+        description = "Read whether each website is up, from one check a minute: status (up, down, waiting: it never answered yet, off: not checked), why the last check failed, answer times in milliseconds, and the share of good checks in the last 7, 30 and 90 UTC days, from 0 to 1. Also the 20 newest outages.",
         annotations(title = "Get uptime", read_only_hint = true, open_world_hint = false)
     )]
     async fn get_uptime(&self) -> CallToolResult {

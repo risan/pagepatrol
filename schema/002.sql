@@ -31,6 +31,7 @@ CREATE TABLE outages (
 );
 
 CREATE INDEX outages_site ON outages (site, started_at);
+CREATE UNIQUE INDEX outages_open ON outages (site) WHERE ended_at IS NULL;
 CREATE INDEX outages_untold ON outages (quiet_until) WHERE told < 2;
 
 -- The checks of one UTC day. A failed check counts only when it belongs to an outage.

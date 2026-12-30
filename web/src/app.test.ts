@@ -5,7 +5,7 @@ import { router } from './router';
 import { closeApp, openApp } from './testing/app';
 import { breakdown, issue, issueList, project, site } from './testing/data';
 import { button, fakeApi, link, text, until, type Answer, type Call } from './testing/dom';
-import { entries } from './workspace';
+import { entries, reloadWorkspace } from './workspace';
 
 const shop = site('site-1', 'example.com');
 
@@ -187,7 +187,9 @@ it('shows which website is down and why, and one that never answered without an 
     reason: null,
     days: [],
   };
+  const all = answers['/sites'];
   answers['/uptime'] = () => ({ today: 20_800, sites: [checked, waiting], outages: [] });
+  answers['/sites'] = () => ({ sites: [] });
   await openApp('/dashboard/uptime');
   await until(() => expect(text()).toContain('1 website is down now.'));
   expect(text()).toContain('for 6m. Answered with error 503');
@@ -195,8 +197,17 @@ it('shows which website is down and why, and one that never answered without an 
   expect(text()).toContain('No answer yet');
   expect(document.querySelector('svg.strip')!.getAttribute('aria-label')).toBe('Last 90 days: 1 day with downtime');
 
+  // It was added in another tab, so this page does not know its settings yet.
+  answers['/sites'] = all;
   button('Settings for Shop').click();
   await until(() => expect(dialog()?.textContent).toContain('Check that this site is up'));
+
+  // It is removed there, so its row goes away too.
+  answers['/sites'] = () => ({ sites: [] });
+  answers['/uptime'] = () => ({ today: 20_800, sites: [waiting], outages: [] });
+  await reloadWorkspace();
+  await until(() => expect(text()).not.toContain('is down now'));
+  expect(dialog()).toBeNull();
 });
 
 it('lets nobody change an issue before the server confirmed what is shown', async () => {

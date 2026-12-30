@@ -50,12 +50,19 @@ text in messages, stack traces and paths, but not in `tags` and `extra`. What an
 ## What is stored for uptime
 
 For each website and day: how many checks were good, how many failed during downtime, and the time of the answers. For
-each downtime: its begin, its end, and the reason. All of it stays for 90 days. See [Uptime](uptime.md).
+each downtime: its begin, its end, and the reason. All of it stays for 90 days. The last check of each website is stored too, until the
+next one. See [Uptime](uptime.md).
+
+The address to check is a setting, so it stays, also when you switch the checks off or remove the website, and it is in the
+backups. When it holds a secret, such as `/health?key=…`, empty it first.
 
 ## What leaves your server
 
 Your data leaves the server in emails, in what a connected [AI assistant](mcp.md) reads, and in what you make public:
 the view and like counters, the popular list, and the [public statistics page](dashboard.md#public-statistics-page).
+
+The [uptime checks](uptime.md) open your websites from your server. Only when one fails, they also open `one.one.one.one`
+or `dns.google`, to see whether the server has internet. They send nothing about you or your websites there.
 
 ## Main numbers
 

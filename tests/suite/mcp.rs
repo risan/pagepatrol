@@ -175,4 +175,12 @@ async fn get_uptime_tells_when_a_website_went_down() {
     assert_eq!(answer["sites"][0]["down_since"], "2026-06-10T11:58:00Z");
     assert_eq!(answer["outages"][0]["ended_at"], Value::Null);
     assert!(!tool(&test, "list_sites", json!({})).await.0.contains("secret"));
+
+    // A website that comes back has its old settings.
+    test.app.db.write(|tx| tx.execute("UPDATE sites SET removed_at = '2026-01-01 00:00:00'", [])).unwrap();
+
+    let (text, is_error) = tool(&test, "add_site", json!({ "domain": "a.com" })).await;
+
+    assert!(!is_error && text.contains("a.com") && !text.contains("secret"), "{text}");
+    assert_eq!(test.sql("SELECT COUNT(*) FROM sites WHERE uptime_address LIKE '%secret%' AND removed_at IS NULL"), 1);
 }

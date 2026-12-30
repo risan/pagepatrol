@@ -24,12 +24,9 @@ const MAX_REDIRECTS: usize = 5;
 const MAX_HEAD: usize = 16 << 10;
 const NO_ANSWER: &str = "No answer within 10 seconds";
 
-pub struct Outcome {
-    /// The milliseconds until the answer, or why the website counts as failed.
-    pub result: Result<i64, String>,
-    /// Whether a server proved with its certificate that it is the right one: then our own internet works.
-    pub is_online: bool,
-}
+/// A lookup of a name takes one of the two threads for blocking work, so there is one at a time, also when the one before
+/// belongs to a round that has ended.
+static LOOKUP: Mutex<()> = Mutex::const_new(());
 
 /// The time that is left. Waiting for a turn does not count.
 struct Budget(Duration);
@@ -47,8 +44,6 @@ impl Budget {
 
 pub struct Probe {
     tls: TlsConnector,
-    /// A lookup of a name takes one of the two threads for blocking work, so there is one at a time.
-    lookups: Arc<Mutex<()>>,
 }
 
 impl Probe {
@@ -66,22 +61,21 @@ impl Probe {
 
         config.resumption = Resumption::disabled();
 
-        Probe { tls: Arc::new(config).into(), lookups: Default::default() }
+        Probe { tls: Arc::new(config).into() }
     }
 
-    pub async fn check(&self, address: Url) -> Outcome {
+    /// The milliseconds until the answer, or why the website counts as failed.
+    pub async fn check(&self, address: Url) -> Result<i64, String> {
         let mut budget = Budget(TIME_LIMIT);
-        let mut is_online = false;
-        let result = self.follow(address, &mut budget, &mut is_online).await;
 
-        Outcome { result: result.map(|()| (TIME_LIMIT - budget.0).as_millis() as i64), is_online }
+        self.follow(address, &mut budget).await?;
+
+        Ok((TIME_LIMIT - budget.0).as_millis() as i64)
     }
 
-    async fn follow(&self, mut address: Url, budget: &mut Budget, is_online: &mut bool) -> Result<(), String> {
+    async fn follow(&self, mut address: Url, budget: &mut Budget) -> Result<(), String> {
         for _ in 0..=MAX_REDIRECTS {
             let answer = self.ask(&address, budget).await?;
-
-            *is_online |= address.scheme() == "https";
 
             if answer.status >= 400 {
                 return Err(format!("Answered with error {}", answer.status));
@@ -97,11 +91,11 @@ impl Probe {
         Err("Too many redirects".to_string())
     }
 
-    /// Whether a connection to one of `hosts`, such as `example.com:443`, works.
-    pub async fn reaches_one_of(&self, hosts: &[String]) -> bool {
-        for host in hosts {
-            if let Ok(address) = Url::parse(&format!("https://{host}"))
-                && self.connect(&address, &mut Budget(TIME_LIMIT)).await.is_ok()
+    /// Whether one of `addresses` answers. With https its certificate proves that it was not a device on the way.
+    pub async fn reaches_one_of(&self, addresses: &[String]) -> bool {
+        for address in addresses {
+            if let Ok(address) = Url::parse(address)
+                && self.ask(&address, &mut Budget(TIME_LIMIT / 2)).await.is_ok()
             {
                 return true;
             }
@@ -156,12 +150,12 @@ impl Probe {
             Some(Host::Domain(name)) => name.to_string(),
             None => return Err("The address is not valid".to_string()),
         };
-        let turn = self.lookups.clone().lock_owned().await;
+        let turn = LOOKUP.lock().await;
         // Measured on the thread, because a report or an email can keep both threads busy for a while.
         let (took, found) = tokio::task::spawn_blocking(move || {
             let _turn = turn;
             let begin = Instant::now();
-            let found = (name.as_str(), port).to_socket_addrs().map(|all| all.take(MAX_ADDRESSES).collect::<Vec<_>>());
+            let found = (name.as_str(), port).to_socket_addrs().map(|all| mixed(all.collect()));
 
             (begin.elapsed(), found)
         })
@@ -172,6 +166,22 @@ impl Probe {
 
         found.map_err(|_| "The domain name was not found".to_string())
     }
+}
+
+/// The first addresses, IPv6 and IPv4 in turns, because often one of the two does not work at all.
+fn mixed(all: Vec<SocketAddr>) -> Vec<SocketAddr> {
+    let is_first_v6 = all.first().is_some_and(SocketAddr::is_ipv6);
+    let (first, second): (Vec<_>, Vec<_>) = all.into_iter().partition(|address| address.is_ipv6() == is_first_v6);
+    let mut mixed = Vec::with_capacity(MAX_ADDRESSES);
+
+    for index in 0..MAX_ADDRESSES {
+        mixed.extend(first.get(index));
+        mixed.extend(second.get(index));
+    }
+
+    mixed.truncate(MAX_ADDRESSES);
+
+    mixed
 }
 
 /// With or without "www.", on any port.
@@ -219,23 +229,34 @@ async fn exchange(stream: &mut (impl AsyncRead + AsyncWrite + Unpin), address: &
     stream.flush().await.map_err(|_| CLOSED)?;
 
     loop {
-        let has_ended = stream.read_buf(&mut head).await.map_err(|_| CLOSED)? == 0 || head.len() >= MAX_HEAD;
+        let has_ended = stream.read_buf(&mut head).await.map_err(|_| CLOSED)? == 0;
+        let is_full = head.len() >= MAX_HEAD;
 
-        if let Some(answer) = read_head(&head, has_ended) {
+        if let Some(answer) = read_head(&head, is_full) {
             return Ok(answer);
         }
 
-        if has_ended {
+        if has_ended || is_full {
             return Err(if head.is_empty() { CLOSED } else { "The answer is not a web page" }.to_string());
         }
     }
 }
 
-/// None when more is needed, or when it is no answer at all.
-fn read_head(head: &[u8], has_ended: bool) -> Option<Answer> {
+/// None when more is needed, or when it is no answer at all. `is_full` when no more is read.
+fn read_head(head: &[u8], is_full: bool) -> Option<Answer> {
     let text = String::from_utf8_lossy(head);
-    let (line, fields) = text.split_once('\n')?;
-    let status = line.strip_prefix("HTTP/1.")?.split_ascii_whitespace().nth(1)?.parse().ok()?;
+    let mut rest = &*text;
+    let (status, fields) = loop {
+        let (line, fields) = rest.split_once('\n')?;
+        let status: u16 = line.strip_prefix("HTTP/1.")?.split_ascii_whitespace().nth(1)?.parse().ok()?;
+
+        match status {
+            0..100 => return None,
+            // Such as "103 Early Hints": the answer comes after it.
+            100..200 => rest = rest.split_once("\r\n\r\n")?.1,
+            _ => break (status, fields),
+        }
+    };
 
     if !(300..400).contains(&status) {
         return Some(Answer { status, location: None });
@@ -257,7 +278,7 @@ fn read_head(head: &[u8], has_ended: bool) -> Option<Answer> {
         }
     }
 
-    has_ended.then_some(Answer { status, location: None })
+    is_full.then_some(Answer { status, location: None })
 }
 
 #[cfg(test)]
@@ -270,7 +291,7 @@ mod tests {
 
     use super::*;
 
-    async fn check(probe: &Probe, address: &str) -> Outcome {
+    async fn check(probe: &Probe, address: &str) -> Result<i64, String> {
         probe.check(Url::parse(address).unwrap()).await
     }
 
@@ -283,12 +304,13 @@ mod tests {
 
         let trusted = check(&Probe::with_roots(roots), &address).await;
 
-        assert!(trusted.result.is_ok_and(|ms| ms < 5000) && trusted.is_online);
+        assert!(trusted.is_ok_and(|ms| ms < 5000));
 
         let unknown = check(&Probe::new(), &address).await;
 
-        assert_eq!(unknown.result, Err("The certificate is not valid".to_string()));
-        assert!(!unknown.is_online);
+        assert_eq!(unknown, Err("The certificate is not valid".to_string()));
+        // So a device on the way that answers for everyone is no proof of internet either.
+        assert!(!Probe::new().reaches_one_of(&[address]).await);
     }
 
     #[tokio::test]
@@ -302,8 +324,8 @@ mod tests {
         let probe = Probe::new();
         let (first, ()) = tokio::join!(check(&probe, &address), silent);
 
-        assert_eq!(first.result, Err("The server closed the connection without an answer".to_string()));
-        assert_eq!(check(&probe, &address).await.result, Err("The server refused the connection".to_string()));
+        assert_eq!(first, Err("The server closed the connection without an answer".to_string()));
+        assert_eq!(check(&probe, &address).await, Err("The server refused the connection".to_string()));
     }
 
     #[tokio::test]
@@ -311,7 +333,7 @@ mod tests {
         // Connections wait in its queue.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = Url::parse(&format!("https://{}/", listener.local_addr().unwrap())).unwrap();
-        let result = Probe::new().follow(address, &mut Budget(Duration::from_millis(50)), &mut false).await;
+        let result = Probe::new().follow(address, &mut Budget(Duration::from_millis(50))).await;
 
         assert_eq!(result, Err(NO_ANSWER.to_string()));
     }
@@ -320,19 +342,37 @@ mod tests {
     fn an_answer_is_read_as_soon_as_it_is_enough() {
         let answer = |status, location: Option<&str>| Some(Answer { status, location: location.map(String::from) });
 
-        for (head, has_ended, expected) in [
+        for (head, is_full, expected) in [
             ("HTTP/1.1 20", false, None),
             ("HTTP/1.1 200 OK\r\n", false, answer(200, None)),
             ("HTTP/1.0 503\r\n", false, answer(503, None)),
             ("HTTP/1.1 302 Found\r\nLocation: /a", false, None),
             ("HTTP/1.1 302 Found\r\nLOCATION:  /a \r\n", false, answer(302, Some("/a"))),
             ("HTTP/1.1 304 Not Modified\r\n\r\nLocation: /body\r\n", false, answer(304, None)),
+            ("HTTP/1.1 302 Found\r\nServer: x\r\n", false, None),
             ("HTTP/1.1 302 Found\r\nServer: x\r\n", true, answer(302, None)),
+            ("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n", false, None),
+            ("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n", false, None),
+            (
+                "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 503 Oops\r\n",
+                false,
+                answer(503, None),
+            ),
+            ("HTTP/1.1 0\r\n", true, None),
             ("SSH-2.0-OpenSSH_9\r\n", true, None),
             ("", true, None),
         ] {
-            assert_eq!(read_head(head.as_bytes(), has_ended), expected, "{head}");
+            assert_eq!(read_head(head.as_bytes(), is_full), expected, "{head}");
         }
+    }
+
+    #[test]
+    fn both_kinds_of_ip_addresses_are_tried() {
+        let all =
+            ["[::1]:1", "[::2]:1", "[::3]:1", "[::4]:1", "[::5]:1", "1.1.1.1:1"].map(|text| text.parse().unwrap());
+
+        assert_eq!(mixed(all.to_vec()), [all[0], all[5], all[1], all[2]]);
+        assert_eq!(mixed(vec![all[5]]), [all[5]]);
     }
 
     #[test]

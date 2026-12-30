@@ -58,7 +58,7 @@ impl Server {
 async fn watching(server: &Server) -> TestApp {
     // The server answers, so there is internet, whatever its status is.
     let host = server.host.clone();
-    let mut test = TestApp::with(|config| config.online_hosts = vec![host]).await;
+    let mut test = TestApp::with(|config| config.online_addresses = vec![format!("http://{host}/online")]).await;
 
     test.log_in(crate::common::PASSWORD).await;
     test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
@@ -80,7 +80,8 @@ async fn set(test: &TestApp, change: Value) {
 async fn rounds(test: &TestApp, count: usize) {
     for _ in 0..count {
         test.advance(MINUTE);
-        uptime::round(&test.app).await.unwrap();
+        uptime::check_sites(&test.app).await.unwrap();
+        uptime::send_emails(&test.app).await.unwrap();
     }
 }
 
@@ -219,7 +220,7 @@ async fn without_internet_here_nothing_is_recorded() {
     test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
     set(&test, json!({ "uptime_address": format!("http://{}", server.host) })).await;
     rounds(&test, 1).await;
-    // No host in `online_hosts` answers.
+    // No host in `online_addresses` answers.
     server.answers("500 Oops");
     rounds(&test, 5).await;
 
@@ -252,7 +253,10 @@ async fn redirects_are_followed_only_on_the_same_website() {
     server.answers("301 Moved\r\nLocation: /health?full=1");
     rounds(&test, 1).await;
     assert_eq!(overview(&test).await["sites"][0]["reason"], "Too many redirects");
-    assert_eq!(server.requests().len(), 6);
+
+    let checks = server.requests().into_iter().filter(|request| request.starts_with("GET /health")).count();
+
+    assert_eq!(checks, 6);
 }
 
 #[tokio::test]
@@ -337,9 +341,119 @@ async fn a_website_that_goes_down_again_and_again_sends_few_emails() {
 
     assert_eq!(overview(&test).await["outages"].as_array().unwrap().len(), 15);
 
-    let count = test.emails().len();
+    let sent = subjects(&test);
 
-    assert!((2..=6).contains(&count), "{count} emails");
+    assert_eq!(
+        sent,
+        ["example.com is down", "example.com is up again", "example.com is down", "example.com is up again"]
+    );
+
+    // The short ones that no email named yet come together, once the website is up.
+    server.answers("200 OK");
+    rounds(&test, 10).await;
+
+    let emails = test.emails();
+
+    assert_eq!(emails.len(), 1);
+    assert_eq!(emails[0].subject, "example.com is up again");
+    assert!(emails[0].text.matches("Was down for 3 minutes").count() > 1, "{}", emails[0].text);
+}
+
+#[tokio::test]
+async fn an_email_that_it_is_up_again_does_not_delay_the_next_one_that_it_is_down() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let outage = async || {
+        server.answers("500 Oops");
+        rounds(&test, 3).await;
+        server.answers("200 OK");
+        rounds(&test, 1).await;
+    };
+
+    rounds(&test, 1).await;
+    outage().await;
+    assert_eq!(subjects(&test), ["example.com is down", "example.com is up again"]);
+    // Minute 9. This one is too soon, so it gets one email in minute 34, when it is over.
+    outage().await;
+    rounds(&test, 24).await;
+    assert!(test.emails().is_empty());
+    rounds(&test, 1).await;
+    assert_eq!(subjects(&test), ["example.com is up again"]);
+
+    server.answers("500 Oops");
+    rounds(&test, 3).await;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+}
+
+#[tokio::test]
+async fn a_website_that_is_removed_while_an_email_is_sent_gets_no_other_email() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let Mailer::Fake { during, .. } = &test.app.mailer else { unreachable!() };
+
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    test.advance(MINUTE);
+    uptime::check_sites(&test.app).await.unwrap();
+    rounds(&test, 1).await;
+
+    let app = test.app.clone();
+
+    *during.lock().unwrap() = Some(Box::new(move || {
+        app.db.write(|tx| uptime::start_over(tx, "example.com", app.now())).unwrap();
+    }));
+    rounds(&test, 1).await;
+    *during.lock().unwrap() = None;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+    server.answers("200 OK");
+    rounds(&test, 10).await;
+    assert!(test.emails().is_empty());
+
+    // As an older version removes it, without the end of the outage.
+    server.answers("500 Oops");
+    test.advance(MINUTE);
+    uptime::check_sites(&test.app).await.unwrap();
+    test.advance(MINUTE);
+    uptime::check_sites(&test.app).await.unwrap();
+    test.advance(MINUTE);
+    uptime::check_sites(&test.app).await.unwrap();
+    assert_eq!(test.sql("SELECT COUNT(*) FROM outages WHERE ended_at IS NULL"), 1);
+    test.app.db.write(|tx| tx.execute("UPDATE sites SET removed_at = '2026-01-01 00:00:00'", [])).unwrap();
+    rounds(&test, 1).await;
+    assert!(test.emails().is_empty());
+
+    test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "waiting");
+    assert_eq!(test.sql("SELECT COUNT(*) FROM outages WHERE ended_at IS NULL"), 0);
+}
+
+#[tokio::test]
+async fn the_checks_and_the_emails_run_until_the_server_stops() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let shutdown = tokio_util::sync::CancellationToken::new();
+
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    // The clock of the test stands still, just before the next round.
+    test.advance(MINUTE / 2 - 10);
+
+    let watch = tokio::spawn(uptime::watch(test.app.clone(), shutdown.clone()));
+    let mut sent = Vec::new();
+
+    for _ in 0..200 {
+        sent.extend(subjects(&test));
+
+        if !sent.is_empty() {
+            break;
+        }
+
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+
+    shutdown.cancel();
+    tokio::time::timeout(std::time::Duration::from_secs(5), watch).await.expect("it did not stop").unwrap();
+    assert_eq!(sent, ["example.com is down"]);
 }
 
 #[tokio::test]
@@ -381,7 +495,7 @@ async fn old_numbers_are_deleted() {
             ))
         })
         .unwrap();
-    uptime::daily(&test.app);
+    assert!(uptime::daily(&test.app));
     assert_eq!(test.sql("SELECT COUNT(*) FROM uptime_daily"), 2);
     assert_eq!(test.sql("SELECT COUNT(*) FROM outages"), 2);
 }

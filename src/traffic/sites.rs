@@ -109,6 +109,9 @@ fn insert(tx: &Transaction, domain: &str, name: &str, now: i64) -> rusqlite::Res
     );
 
     if let Some(site) = tx.query_row(&restore, [domain, name], Site::read).optional()? {
+        // Version 1 of the database removed a site without this.
+        crate::uptime::start_over(tx, &site.id, now)?;
+
         return Ok(Some(site));
     }
 
