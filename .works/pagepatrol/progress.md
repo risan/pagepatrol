@@ -23,14 +23,17 @@
   owner knows that the homepage has no automatic browser tests.
 - 2026-12-30: review of everything (PR #9, squash `9fc15b1`): bugs, faster reports, tests, dependencies, new look and texts
   of the docs. Then PR #10 (`cb36e4e`, code in the docs without scripts) and PR #11 (`1abe206`, error client 0.7.2). All
-  live, without a migration. The reviews of Codex are clean. On the server, `/usr/local/bin/pagepatrol.prev` is PR
-  #9, and `/var/lib/pagepatrol/before-2026-12-30-follow-ups.db` is the database copy from before PR #11.
+  live, without a migration. The reviews of Codex are clean. On the server, `/usr/local/bin/pagepatrol.prev` is always the
+  version before the live one, and `/var/lib/pagepatrol/before-2026-12-30-follow-ups.db` is the database copy from before PR #11.
 - 2026-12-30: the nine websites with the error client have 0.7.2, in `src/vendor/pagepatrol` (Reksadana: `src/lib/vendor/`).
   Their build secret is still `OOOPS_UPLOAD_TOKEN`, so each build hands it to `publishMaps` as `PAGEPATROL_UPLOAD_TOKEN`.
   Without that, the build only warns, and the source maps are missing. PagePulse has it too, still in
   `web/vendor/ooops`, because its public guide names that folder. The app itself (`stats.risanb.com`) still reports its
   errors to `errors.risanb.com`, so its client must be exported with that address.
 - 2026-12-30: the header became a sidebar (a bar at the bottom on a phone), and the Traffic report has five pages that share
-  one answer of the server: Overview, Pages, Engagement, Sources and Visitors.
+  one answer of the server: Overview, Pages, Engagement, Sources and Visitors (PR #13, squash `8af75f6`). The database copy
+  from before it is `/var/lib/pagepatrol/before-2026-12-30-sidebar.db`.
+- The server knows the client of an app only from its errors and job check-ins, and takes the newest one of 30 days. So a
+  site with a new client keeps the mark on **Sites** until its next report, or until the old ones are 30 days old.
 - Known limits: a domain with letters outside English cannot be added, and TypeScript stays on 6 in `web/` and `website/`
   until vue-tsc and @astrojs/check support 7.

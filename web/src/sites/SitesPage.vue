@@ -190,10 +190,10 @@ const columns: GridColumn<Row>[] = [
             v-if="row.project?.client_outdated"
             class="old-client text-button"
             type="button"
-            :title="`Version ${latestClient} of the error client is out`"
+            :title="`Version ${latestClient} is out. This goes away with the first report from it.`"
             @click="opened = { dialog: 'setup', id: row.id }"
           >
-            Old error client {{ row.project.client }}
+            Last error came from client {{ row.project.client }}
           </button>
         </span>
       </template>
