@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { formatNumber } from '../format';
 import { DownloadIcon, XIcon } from '@lucide/vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { csvText } from '../chart-logic';
+import { onBackdropClick } from './backdrop';
 
+/** Mounted only while it is open. */
 const props = defineProps<{
-  open: boolean;
   title: string;
   fileName: string;
   headers: string[];
@@ -22,26 +23,11 @@ const titleId = computed(() => {
   return `chart-dialog-title-${suffix || 'data'}`;
 });
 
-function syncDialog(open: boolean): void {
-  const element = dialog.value;
-  if (!element) {
-    return;
-  }
-
-  if (open && !element.open) {
-    element.showModal();
-  } else if (!open && element.open) {
-    element.close();
-  }
-}
-
 function closeDialog(): void {
   dialog.value?.close();
 }
 
-function onClose(): void {
-  emit('close');
-}
+const backdrop = onBackdropClick(closeDialog);
 
 function safeFileName(): string {
   const base = props.fileName
@@ -67,12 +53,11 @@ function downloadCsv(): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-watch(() => props.open, syncDialog);
-onMounted(() => syncDialog(props.open));
+onMounted(() => dialog.value?.showModal());
 </script>
 
 <template>
-  <dialog ref="dialog" class="chart-data-dialog" :aria-labelledby="titleId" @close="onClose" @click.self="closeDialog">
+  <dialog ref="dialog" class="chart-data-dialog" :aria-labelledby="titleId" @close="emit('close')" v-on="backdrop">
     <div class="chart-data-heading">
       <div>
         <h2 :id="titleId" class="chart-data-title">{{ title }}</h2>
@@ -135,10 +120,6 @@ onMounted(() => syncDialog(props.open));
   background: var(--panel);
   color: var(--ink);
   box-shadow: 0 24px 60px rgb(23 32 51 / 22%);
-}
-
-.chart-data-dialog:not([open]) {
-  display: none;
 }
 
 .chart-data-dialog[open] {

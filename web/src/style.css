@@ -447,6 +447,26 @@ textarea:focus-visible,
 .app-main {
   width: 100%;
   padding: 22px clamp(16px, 2.7vw, 40px) 40px;
+  outline: none;
+}
+
+/* Only for the keyboard: it shows when it has the focus. */
+.skip-link {
+  position: absolute;
+  z-index: 100;
+  top: 8px;
+  left: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
 }
 
 .refresh-button {
@@ -956,7 +976,7 @@ input[type='search']::-webkit-search-cancel-button {
   animation: spinner 900ms linear infinite;
 }
 
-.dashboard-stack[data-loading='true'] {
+[data-loading='true'] {
   opacity: 0.5;
   pointer-events: none;
   transition: opacity 120ms ease;

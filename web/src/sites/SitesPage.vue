@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   BugIcon,
   ChartColumnIcon,
@@ -16,15 +16,16 @@ import { api, errorText } from '../api';
 import AnalyticsGrid from '../components/AnalyticsGrid.vue';
 import type { GridColumn } from '../components/data-grid';
 import Tip from '../components/Tip.vue';
-import { createRequestSequence, siteQuery, siteViews } from '../dashboard-data';
+import { createRequestSequence, patchQuery, siteQuery, siteViews } from '../dashboard-data';
 import type { Usage } from '../errors/types';
 import { formatBytes, formatDate, formatNumber } from '../format';
 import type { SiteActivity } from '../shared/types';
 import { entries, latestClient, reloadWorkspace, type Entry } from '../workspace';
-import AddDialog from './AddDialog.vue';
 import { REPORT_HINT } from './project-form';
-import SettingsDialog from './SettingsDialog.vue';
-import SetupDialog from './SetupDialog.vue';
+
+const AddDialog = defineAsyncComponent(() => import('./AddDialog.vue'));
+const SettingsDialog = defineAsyncComponent(() => import('./SettingsDialog.vue'));
+const SetupDialog = defineAsyncComponent(() => import('./SetupDialog.vue'));
 
 const route = useRoute();
 const activity = shallowRef(new Map<string, SiteActivity>());
@@ -32,9 +33,13 @@ const usage = shallowRef<Usage>();
 const loadError = ref('');
 const loadedAt = ref(Date.now());
 const requests = createRequestSequence();
-const adding = ref(false);
+const router = useRouter();
+// Other pages link here with `?add=1` or `?setup=<id>`, to open a dialog.
+const adding = ref(route.query.add === '1');
 /** By ID: the entry itself changes when the lists are read again, and goes away when the site is removed. */
-const opened = ref<{ dialog: 'setup' | 'settings'; id: string }>();
+const opened = ref<{ dialog: 'setup' | 'settings'; id: string } | undefined>(
+  typeof route.query.setup === 'string' ? { dialog: 'setup', id: route.query.setup } : undefined,
+);
 const openedEntry = computed(() => entries.value.find(({ id }) => id === opened.value?.id));
 
 type Row = Entry & Partial<ReturnType<typeof siteViews>>;
@@ -85,8 +90,18 @@ onBeforeUnmount(() => {
   window.clearInterval(refreshTimer);
 });
 
-function openAdded(id: string): void {
+/** Also from the address, so that a reload does not open the dialog again. */
+function closeDialog(): void {
   adding.value = false;
+  opened.value = undefined;
+
+  if (route.query.add || route.query.setup) {
+    void router.replace({ query: patchQuery(route.query, { add: null, setup: null }) });
+  }
+}
+
+function openAdded(id: string): void {
+  closeDialog();
   opened.value = { dialog: 'setup', id };
   void load();
 }
@@ -264,10 +279,10 @@ const columns: GridColumn<Row>[] = [
       Database: {{ formatBytes(usage.db_bytes) }} of {{ formatBytes(usage.max_db_bytes) }}
     </p>
 
-    <AddDialog v-if="adding" @close="adding = false" @added="openAdded" />
+    <AddDialog v-if="adding" @close="closeDialog" @added="openAdded" />
     <template v-if="opened && openedEntry">
-      <SetupDialog v-if="opened.dialog === 'setup'" :entry="openedEntry" @close="opened = undefined" />
-      <SettingsDialog v-else :entry="openedEntry" @close="opened = undefined" />
+      <SetupDialog v-if="opened.dialog === 'setup'" :entry="openedEntry" @close="closeDialog" />
+      <SettingsDialog v-else :entry="openedEntry" @close="closeDialog" />
     </template>
   </section>
 </template>

@@ -35,26 +35,35 @@ export function useLocalList<T>(kind: 'notes' | 'recent', site: string, valid: (
   const error = ref('');
   let snapshot: string | null | undefined;
 
+  /** Drops what cannot be used, so that one bad entry does not block the list for good. */
+  function stored(raw: string | null): T[] {
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(raw ?? '[]');
+    } catch {
+      return [];
+    }
+
+    const entries = Array.isArray(parsed) ? parsed.filter(valid) : [];
+
+    if (kind !== 'recent') {
+      return entries;
+    }
+
+    // The history holds each page once, and at most eight of them.
+    const slugs = entries.map((entry) => (entry as RecentPage).slug);
+    return entries.filter((_, index) => slugs.indexOf(slugs[index]) === index).slice(0, 8);
+  }
+
   function read() {
     const raw = localStorage.getItem(key);
-    if (snapshot === raw) {
-      return items.value;
+
+    if (snapshot !== raw) {
+      snapshot = raw;
+      items.value = stored(raw);
     }
 
-    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.every(valid)) {
-      throw new Error('Invalid list');
-    }
-
-    if (kind === 'recent') {
-      const slugs = new Set(parsed.map((item) => (item as RecentPage).slug));
-      if (parsed.length > 8 || slugs.size !== parsed.length) {
-        throw new Error('Invalid history');
-      }
-    }
-
-    snapshot = raw;
-    items.value = parsed;
     return items.value;
   }
 
@@ -71,8 +80,7 @@ export function useLocalList<T>(kind: 'notes' | 'recent', site: string, valid: (
 
   async function save(change: Parameters<SaveList<T>>[0] | null) {
     try {
-      // Storage events alone cannot serialize a read followed by a write in two tabs.
-      return await navigator.locks.request(key, () => {
+      const write = () => {
         const next = change ? change(read()) : [];
         if (!next) {
           return false;
@@ -89,7 +97,11 @@ export function useLocalList<T>(kind: 'notes' | 'recent', site: string, valid: (
         items.value = next;
         error.value = '';
         return true;
-      });
+      };
+
+      // Storage events alone cannot serialize a read followed by a write in two tabs.
+      // A page on plain http, such as one in a home network, has no locks.
+      return await (navigator.locks ? navigator.locks.request(key, write) : write());
     } catch {
       error.value = 'Could not save in this browser. Check browser storage and try again.';
       return false;

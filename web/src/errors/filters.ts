@@ -6,7 +6,7 @@ import type { IssueSort, Level, Status } from './types';
 
 export const ISSUES_PER_PAGE = 25;
 
-export interface IssueFilters {
+interface IssueFilters {
   status: Status | 'all';
   level: Level | null;
   bots: 'all' | 'hide' | 'only';
@@ -58,8 +58,9 @@ export function isFiltered(filters: IssueFilters): boolean {
 
 export const REPORT_DAYS = [7, 30, 90];
 
+/** Without `days`, the period of the traffic report counts, when it is one of these. */
 export function reportDays(query: LocationQuery): number {
-  return REPORT_DAYS.find((days) => String(days) === query.days) ?? 7;
+  return REPORT_DAYS.find((days) => (query.days ? query.days === String(days) : query.period === `${days}d`)) ?? 7;
 }
 
 type Scope = Entry | typeof ALL_SITES;

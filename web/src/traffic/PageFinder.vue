@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { nextTick, computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue';
 import { SearchIcon, HistoryIcon, XIcon } from '@lucide/vue';
 import { ALL_SITES } from '../shared/all-sites';
 import type { Breakdown } from '../shared/types';
@@ -12,7 +12,7 @@ const { items: recent, save, error: storageError } = useLocalList('recent', prop
 const open = ref(false);
 const search = ref('');
 const query = computed(() => search.value.trim());
-const results = ref<RecentPage[]>([]);
+const results = shallowRef<RecentPage[]>([]);
 const more = ref(false);
 const offset = ref(0);
 const busy = ref(false);
@@ -119,7 +119,15 @@ function shortcut(e: KeyboardEvent) {
 
 function choose(page: RecentPage) {
   remember(page);
-  dismiss();
+
+  // The focus would keep the keyboard of a phone open over the report.
+  if (window.matchMedia('(pointer: coarse)').matches) {
+    input.value?.blur();
+    close();
+  } else {
+    dismiss();
+  }
+
   emit('filter', { page: page.slug, excludePage: null });
 }
 

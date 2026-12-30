@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { LocationQuery } from 'vue-router';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { createRequestSequence, queryString } from './dashboard-data';
 import type { ListedProject, Project } from './errors/types';
 import { ALL_SITES } from './shared/all-sites';
@@ -70,6 +70,19 @@ export function trafficQuery(query: LocationQuery): LocationQuery {
 /** Shows a change that the server confirmed, without reading the lists again. */
 export function patchProject(id: number, fields: Partial<ListedProject>): void {
   projects.value = projects.value.map((project) => (project.id === id ? { ...project, ...fields } : project));
+}
+
+export async function trackErrors(siteId: string): Promise<void> {
+  try {
+    await api('/dashboard/api/errors/projects', { method: 'POST', json: { site_id: siteId } });
+  } catch (cause) {
+    // The website got its project since the lists were read. Then it only has to be shown.
+    if (!(cause instanceof ApiError && cause.status === 409)) {
+      throw cause;
+    }
+  }
+
+  await reloadWorkspace();
 }
 
 export function addProject(project: Project): void {

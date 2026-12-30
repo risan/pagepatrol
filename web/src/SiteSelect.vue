@@ -27,7 +27,7 @@ const emit = defineEmits<{
 }>();
 
 const options = computed(() => [
-  ...(props.allLabel ? [{ id: ALL_SITES, name: 'All projects', detail: props.allLabel }] : []),
+  ...(props.allLabel ? [{ id: ALL_SITES, name: 'All sites', detail: props.allLabel }] : []),
   ...props.entries.map((entry) => ({
     id: entry.id,
     name: entry.name,

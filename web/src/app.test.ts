@@ -1,106 +1,62 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createApp, type App as VueApp } from 'vue';
-import App from './App.vue';
 import { router } from './router';
+import { closeApp, openApp } from './testing/app';
+import { breakdown, issue, issueList, project, site } from './testing/data';
+import { button, fakeApi, link, text, until, type Answer, type Call } from './testing/dom';
 import { entries } from './workspace';
 
-type Answer = object | Promise<object>;
-
-const site = { id: 'site-1', domain: 'example.com', name: '', created_at: '2026-12-01 10:00:00' };
-const project = (id: number, name: string, siteId: string | null = null) => ({
-  id,
-  name,
-  site_id: siteId,
-  address: null,
-  created_at: 0,
-  daily_item_cap: 1000,
-  today_items: 3,
-  today_dropped: 0,
-  alert_environments: [],
-});
-const issue = (id: number) => ({
-  id,
-  project_id: 1,
-  message: `Problem ${id}`,
-  status: 'open',
-  level: 'error',
-  environments: [],
-});
-const list = (...ids: number[]) => ({
-  issues: ids.map((id) => ({ ...issue(id), traffic: 2 })),
-  total: ids.length,
-  counts: { open: ids.length, resolved: 0, ignored: 0 },
-  environments: [],
-  releases: [],
-});
+const shop = site('site-1', 'example.com');
 
 let answers: Record<string, (url: URL) => Answer>;
-let calls: { method: string; url: string; body: unknown }[];
-let app: VueApp;
+let calls: Call[];
 
 beforeEach(() => {
-  calls = [];
   answers = {
     '/me': () => ({ public_url: '' }),
-    '/sites': () => ({ sites: [site] }),
-    '/errors/projects': () => ({ projects: [project(1, 'example.com', site.id), project(2, 'worker')] }),
-    '/errors/issues': () => list(11, 12),
+    '/sites': () => ({ sites: [shop] }),
+    '/errors/projects': () => ({ projects: [project(1, 'example.com', shop.id), project(2, 'worker')] }),
+    '/errors/issues': () => issueList(11, 12),
+    '/errors/issues/11': () => ({ issue: issue(11), samples: [], daily: [], today: 20_800 }),
+    '/breakdown': () => breakdown(shop.id),
   };
-  vi.stubGlobal('fetch', async (path: string, { method = 'GET', body }: { method?: string; body?: string }) => {
-    const url = new URL(path, 'http://localhost');
-    calls.push({ method, url: path, body: body && JSON.parse(body) });
-    const answer = await answers[url.pathname.replace('/dashboard/api', '')]?.(url);
-
-    // Without an answer, the request stays on its way.
-    return answer instanceof Response ? answer : answer ? Response.json(answer) : new Promise(() => {});
-  });
+  calls = fakeApi(answers);
 });
 
 afterEach(() => {
-  app.unmount();
-  document.body.innerHTML = '';
+  closeApp();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-async function open(path: string): Promise<void> {
-  document.body.innerHTML = '<div id="app"></div>';
-  app = createApp(App).use(router);
-  await router.push(path);
-  app.mount('#app');
-}
-
-const text = () => document.body.textContent;
 const picker = () => document.querySelector('.site-select-wrap')?.textContent;
-const button = (name: string) =>
-  [...document.querySelectorAll('button')].find(
-    (item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === name,
-  )!;
+const dialog = () => document.querySelector('dialog');
+const query = () => router.currentRoute.value.query;
 
 it('drops the issues and the selection of one project as soon as another one is chosen', async () => {
-  await open('/dashboard/errors?site=site-1');
-  await vi.waitFor(() => expect(text()).toContain('Problem 11'));
+  await openApp('/dashboard/errors?site=site-1');
+  await until(() => expect(text()).toContain('Problem 11'));
   const search = document.querySelector('input[type="search"]');
   document.querySelector<HTMLInputElement>('[aria-label="Select issue 11"]')!.click();
-  await vi.waitFor(() => expect(button('Resolve').disabled).toBe(false));
+  await until(() => expect(button('Resolve').disabled).toBe(false));
 
   const next = Promise.withResolvers<object>();
   answers['/errors/issues'] = () => next.promise;
   await router.push('/dashboard/errors?site=app:2&q=disk');
-  await vi.waitFor(() => expect(text()).toContain('Loading issues'));
+  await until(() => expect(text()).toContain('Loading issues'));
   expect(text()).not.toContain('Problem 11');
   expect(button('Resolve')).toBeUndefined();
   expect(document.querySelector('input[type="search"]')).toBe(search);
 
-  next.resolve(list(21));
-  await vi.waitFor(() => expect(text()).toContain('Problem 21'));
+  next.resolve(issueList(21));
+  await until(() => expect(text()).toContain('Problem 21'));
 });
 
 it('allows no second change until the list after the first one is there', async () => {
-  await open('/dashboard/errors?site=site-1');
-  await vi.waitFor(() => expect(text()).toContain('Problem 11'));
+  await openApp('/dashboard/errors?site=site-1');
+  await until(() => expect(text()).toContain('Problem 11'));
   document.querySelector<HTMLInputElement>('[aria-label="Select issue 11"]')!.click();
-  await vi.waitFor(() => expect(button('Resolve')).toBeDefined());
+  await until(() => expect(button('Resolve')).toBeDefined());
 
   const next = Promise.withResolvers<object>();
   let reads = 0;
@@ -110,72 +66,109 @@ it('allows no second change until the list after the first one is there', async 
     return reads === 1 ? { ok: true } : next.promise;
   };
   button('Resolve').click();
-  await vi.waitFor(() => expect(reads).toBe(2));
-  await new Promise((resolve) => setTimeout(resolve));
+  await until(() => expect(reads).toBe(2));
   expect(button('Resolve').disabled).toBe(true);
 
-  next.resolve(list(12));
-  await vi.waitFor(() => expect(button('Resolve')).toBeUndefined());
+  next.resolve(issueList(12));
+  await until(() => expect(button('Resolve')).toBeUndefined());
   expect(calls.filter(({ method }) => method === 'PATCH').map(({ body }) => body)).toEqual([
     { ids: [11], status: 'resolved' },
   ]);
 });
 
-it('shows and changes only the issue in the address', async () => {
-  answers['/errors/issues/11'] = () => ({ issue: issue(11), samples: [], daily: [] });
-  await open('/dashboard/errors/11');
-  await vi.waitFor(() => expect(text()).toContain('#11'));
+it('shows and changes only the issue in the address, and names it in the title', async () => {
+  await openApp('/dashboard/errors/11');
+  await until(() => expect(text()).toContain('#11'));
+  expect(document.title).toBe('TypeError: Problem 11 · PagePatrol');
+
   await router.push('/dashboard/errors/12');
-  await vi.waitFor(() => expect(calls.at(-1)!.url).toBe('/dashboard/api/errors/issues/12'));
+  await until(() => expect(calls.at(-1)!.url).toBe('/dashboard/api/errors/issues/12'));
   expect(text()).not.toContain('#11');
 });
 
-it('keeps the choice of all projects on Traffic, and shows the only website there', async () => {
-  await open('/dashboard?site=all&period=7d');
-  await vi.waitFor(() => expect(calls.some(({ url }) => url.includes('/breakdown?site=site-1&'))).toBe(true));
-  expect(router.currentRoute.value.query.site).toBe('all');
+it('shows the list at once on the way back from an issue, so that the place in it can be found', async () => {
+  answers['/errors/issues'] = () => issueList(31, 32);
+  await openApp('/dashboard/errors?site=site-1&level=error');
+  await until(() => expect(text()).toContain('Problem 31'));
+  await router.push('/dashboard/errors/11?site=site-1&level=error');
+  await until(() => expect(text()).toContain('#11'));
+
+  const next = Promise.withResolvers<object>();
+  answers['/errors/issues'] = () => next.promise;
+  await router.push('/dashboard/errors?site=site-1&level=error');
+  expect(text()).toContain('Problem 31');
+  expect(text()).toContain('Problem 32');
+
+  next.resolve(issueList(32));
+  await until(() => expect(text()).not.toContain('Problem 31'));
+});
+
+it('keeps the choice of all sites on Traffic, and shows the only website there', async () => {
+  await openApp('/dashboard?site=all&period=7d');
+  await until(() => expect(calls.some(({ url }) => url.includes('/breakdown?site=site-1&'))).toBe(true));
+  expect(query().site).toBe('all');
   expect(picker()).toContain('example.com');
 
-  await router.push({ name: 'errors', query: router.currentRoute.value.query });
-  await vi.waitFor(() => expect(picker()).toContain('All projects'));
+  await router.push({ name: 'errors', query: query() });
+  await until(() => expect(picker()).toContain('All sites'));
+});
+
+it('keeps the period between Traffic and Errors', async () => {
+  await openApp('/dashboard?site=site-1&period=30d');
+  await until(() => expect(link('30d')).toBeDefined());
+  link('Errors').click();
+  await until(() => expect(text()).toContain('last 30 days'));
+  expect(calls.some(({ url }) => url === '/dashboard/api/errors/analytics?days=30&project_id=1')).toBe(true);
+
+  link('90d').click();
+  await until(() => expect(text()).toContain('last 90 days'));
+  link('Traffic').click();
+  await until(() => expect(link('90d').getAttribute('aria-current')).toBe('page'));
 });
 
 it('shows no names of the last login after a log out or an expired one', async () => {
   answers['/logout'] = () => ({ ok: true });
-  await open('/dashboard/jobs');
-  await vi.waitFor(() => expect(text()).not.toContain('Loading dashboard'));
+  await openApp('/dashboard/errors?site=site-1&level=info');
+  await until(() => expect(text()).toContain('Problem 11'));
   button('Log out').click();
-  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'));
+  await until(() => expect(router.currentRoute.value.name).toBe('login'));
   expect(entries.value).toEqual([]);
+
+  // Nothing that was read before shows again.
+  answers['/errors/issues'] = () => new Promise(() => {});
+  await router.push('/dashboard/errors?site=site-1&level=info');
+  await until(() => expect(text()).toContain('Loading issues'));
+  expect(text()).not.toContain('Problem 11');
+  await router.push('/dashboard/login');
 
   const lists = Promise.withResolvers<object>();
   const expired = answers['/sites'];
   answers['/sites'] = () => lists.promise;
   await router.push('/dashboard/errors');
-  await vi.waitFor(() => expect(text()).toContain('Loading dashboard'));
+  await until(() => expect(text()).toContain('Loading dashboard'));
   expect(picker()).toBeUndefined();
 
   answers['/sites'] = expired;
   lists.resolve(Response.json({}, { status: 401 }));
-  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'));
+  await until(() => expect(router.currentRoute.value.name).toBe('login'));
   expect(entries.value).toEqual([]);
   await router.push('/dashboard/errors');
-  await vi.waitFor(() => expect(picker()).toContain('All projects'));
+  await until(() => expect(picker()).toContain('All sites'));
 
   answers['/errors/issues'] = () => Response.json({}, { status: 401 });
   await router.push('/dashboard/errors?status=all');
-  await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'));
+  await until(() => expect(router.currentRoute.value.name).toBe('login'));
   expect(entries.value).toEqual([]);
   answers['/me'] = () => Response.json({ error: 'Try later' }, { status: 500 });
   await router.push('/dashboard/errors');
-  await vi.waitFor(() => expect(text()).toContain('Try later'));
+  await until(() => expect(text()).toContain('Try later'));
   expect(picker()).toBeUndefined();
 });
 
 it.each([
   ['makes the project', () => ({ id: 1 })],
   ['has it already', () => Response.json({ error: 'this site has a project already' }, { status: 409 })],
-])('adds errors to a website with only its ID, when the server %s', async (_, answer) => {
+])('tracks errors right on the Errors page, when the server %s', async (_, answer) => {
   let linked = false;
   answers['/errors/projects'] = () => {
     if (calls.at(-1)!.method === 'POST') {
@@ -184,19 +177,81 @@ it.each([
       return answer();
     }
 
-    return { projects: linked ? [project(1, 'example.com 2', site.id)] : [] };
+    return { projects: linked ? [project(1, 'example.com 2', shop.id)] : [] };
   };
-  await open('/dashboard/sites');
-  await vi.waitFor(() => expect(text()).toContain('Reports today'));
-  button('Setup code for example.com').click();
-  await vi.waitFor(() => expect(button('Errors')).toBeDefined());
-  button('Errors').click();
-  await vi.waitFor(() => expect(button('Track errors')).toBeDefined());
+  await openApp('/dashboard/errors?site=site-1');
+  await until(() => expect(button('Track errors')).toBeDefined());
   button('Track errors').click();
-  await vi.waitFor(() => expect(text()).toContain('Start the error client'));
+  await until(() => expect(dialog()?.textContent).toContain('Start the error client'));
   expect(calls.find(({ method }) => method === 'POST')).toEqual({
     method: 'POST',
     url: '/dashboard/api/errors/projects',
     body: { site_id: 'site-1' },
   });
+});
+
+it('leads to the dialog that the reader needs, and drops it from the address when it closes', async () => {
+  answers['/breakdown'] = () => breakdown(shop.id, 0);
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(link('Review site setup')).toBeDefined());
+  link('Review site setup').click();
+  await until(() => expect(dialog()?.textContent).toContain('Paste this tag'));
+  button('Close', dialog()!).click();
+  await until(() => expect(query()).toEqual({ site: 'site-1' }));
+  expect(dialog()).toBeNull();
+
+  answers['/sites'] = () => ({ sites: [] });
+  answers['/errors/projects'] = () => ({ projects: [] });
+  await openApp('/dashboard/login');
+  await router.push('/dashboard');
+  await until(() => expect(link('Manage sites')).toBeDefined());
+  link('Manage sites').click();
+  await until(() => expect(dialog()?.textContent).toContain('Add a site or an app'));
+  // The form starts in its first field.
+  expect(document.activeElement?.getAttribute('name')).toBe('domain');
+  button('Close', dialog()!).click();
+  await until(() => expect(query()).toEqual({}));
+});
+
+it('does not let the dialog of a new upload token close by accident', async () => {
+  answers['/errors/projects/1'] = () => ({ ...project(1, 'example.com', shop.id), upload_token: 'secret-token' });
+  await openApp('/dashboard/sites?setup=site-1');
+  await until(() => expect(button('Source maps')).toBeDefined());
+  button('Source maps').click();
+  await until(() => expect(button('Create token')).toBeDefined());
+  button('Create token').click();
+  await until(() => expect(text()).toContain('Copy the token now'));
+
+  const close = () => button('Close', dialog()!);
+  expect(close().disabled).toBe(true);
+  expect(dialog()!.dispatchEvent(new Event('cancel', { cancelable: true }))).toBe(false);
+
+  button('I saved the token').click();
+  await until(() => expect(close().disabled).toBe(false));
+  expect(document.querySelector('input[value="secret-token"]')).toBeNull();
+});
+
+it('loads the whole page once for each address when a part of it is gone', async () => {
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  router.addRoute({ path: '/dashboard/gone', component: () => Promise.reject(new TypeError('Failed to fetch')) });
+  await openApp('/dashboard/jobs');
+
+  for (let click = 0; click < 2; click += 1) {
+    await expect(router.push('/dashboard/gone?tab=1')).rejects.toThrow('Failed to fetch');
+  }
+
+  expect(assign.mock.calls).toEqual([['/dashboard/gone?tab=1']]);
+
+  // What Vite sends when a part that no page change asked for cannot load.
+  window.dispatchEvent(new Event('vite:preloadError'));
+  window.dispatchEvent(new Event('vite:preloadError'));
+  expect(assign.mock.calls).toEqual([['/dashboard/gone?tab=1'], ['/dashboard/jobs']]);
+});
+
+it('moves past the header with the skip link, without a change of the address', async () => {
+  await openApp('/dashboard/jobs?site=site-1');
+  await until(() => expect(link('Skip to content')).toBeDefined());
+  link('Skip to content').click();
+  expect(document.activeElement).toBe(document.querySelector('main'));
+  expect(router.currentRoute.value.fullPath).toBe('/dashboard/jobs?site=site-1');
 });

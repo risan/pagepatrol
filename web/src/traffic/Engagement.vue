@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import Tip from '../components/Tip.vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { ClockIcon, MouseIcon, Grid3x3Icon } from '@lucide/vue';
 import type { Breakdown } from '../shared/types';
@@ -8,22 +7,20 @@ import CardHelp from '../components/CardHelp.vue';
 import ViewDataButton from '../components/ViewDataButton.vue';
 import ChartDataDialog from '../components/ChartDataDialog.vue';
 import { BREAKDOWN_FILTER_KEYS, queryString } from '../dashboard-data';
-import { buildHeatmapGrid, heatLevel } from '../chart-logic';
+import { buildHeatmapGrid } from '../chart-logic';
 import { formatNumber, formatPercent, formatShare, PERIOD_WORDS } from '../format';
+import ActivityHeatmap from './ActivityHeatmap.vue';
 
 const props = defineProps<{
   data: Breakdown;
 }>();
 
 const route = useRoute();
-const heatTable = ref<HTMLTableElement | null>(null);
 const heatTableOpen = ref(false);
 const timeTableOpen = ref(false);
 const scrollTableOpen = ref(false);
-const activeHeatCell = ref({ day: 0, hour: 0 });
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const dayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const heatmap = computed(() => buildHeatmapGrid(props.data.hours ?? []));
 const routeScope = computed(() => {
   const labels = BREAKDOWN_FILTER_KEYS.filter((key) => queryString(route.query, key)).map((key) => {
@@ -45,18 +42,6 @@ const heatRows = computed(() =>
     ...heatmap.value.rows.map((row) => row[hour]),
   ]),
 );
-const heatPeak = computed(() => {
-  const peak = heatmap.value.peak;
-  return peak
-    ? `Busiest hour: ${dayShort[peak.day]} ${String(peak.hour).padStart(2, '0')}:00, ${formatNumber(peak.views)} ${peak.views === 1 ? 'view' : 'views'}`
-    : '';
-});
-const activeHeatLabel = computed(() => {
-  const { day, hour } = activeHeatCell.value;
-  const views = heatmap.value.rows[day]?.[hour] ?? 0;
-  return `${days[day]}, ${String(hour).padStart(2, '0')}:00–${String((hour + 1) % 24).padStart(2, '0')}:00: ${formatNumber(views)} ${views === 1 ? 'page view' : 'page views'}`;
-});
-
 const timeBins = computed(() => props.data.engagement.bins ?? []);
 const timeTotal = computed(() => props.data.engagement.total ?? 0);
 const timeMaximum = computed(() => timeBins.value.reduce((maximum, bin) => Math.max(maximum, bin.views), 0));
@@ -89,41 +74,6 @@ const emptyScrollText = computed(() =>
     ? 'No scroll depth overall. It is reported when readers hide or leave the page.'
     : `No scroll depth yet in the ${props.data.ongoing ? PERIOD_WORDS[props.data.period].now : 'selected range'}. It is reported when readers hide or leave the page.`,
 );
-
-function onHeatKeydown(event: KeyboardEvent, day: number, hour: number): void {
-  const next = { day, hour };
-  if (event.key === 'ArrowRight') {
-    next.hour = (hour + 1) % 24;
-    if (next.hour === 0) {
-      next.day = (day + 1) % 7;
-    }
-  } else if (event.key === 'ArrowLeft') {
-    next.hour = (hour + 23) % 24;
-    if (next.hour === 23) {
-      next.day = (day + 6) % 7;
-    }
-  } else if (event.key === 'ArrowDown') {
-    next.day = (day + 1) % 7;
-  } else if (event.key === 'ArrowUp') {
-    next.day = (day + 6) % 7;
-  } else if (event.key === 'Home') {
-    next.hour = 0;
-  } else if (event.key === 'End') {
-    next.hour = 23;
-  } else {
-    return;
-  }
-
-  event.preventDefault();
-  activeHeatCell.value = next;
-  nextTick(() => {
-    heatTable.value?.querySelector<HTMLElement>(`[data-heat-cell="${next.day}-${next.hour}"]`)?.focus();
-  });
-}
-
-function activateHeatCell(day: number, hour: number): void {
-  activeHeatCell.value = { day, hour };
-}
 
 function barWidth(value: number, maximum: number): string {
   if (maximum <= 0) {
@@ -159,62 +109,11 @@ function barWidth(value: number, maximum: number): string {
               : `No page views in the ${data.ongoing ? PERIOD_WORDS[data.period].now : 'selected range'}.`
           }}
         </p>
-        <div v-else class="heatmap-content">
-          <table
-            ref="heatTable"
-            class="heatmap-table"
-            role="grid"
-            :aria-label="`Page views by weekday and hour in your local time. Use arrow keys to inspect cells. ${routeScope}`"
-          >
-            <thead>
-              <tr role="row">
-                <th scope="col" role="columnheader" class="heatmap-day-heading">Day</th>
-                <th v-for="hour in 24" :key="hour" scope="col" role="columnheader" class="heatmap-hour-heading">
-                  {{ String(hour - 1).padStart(2, '0') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(row, day) in heatmap.rows" :key="day" role="row">
-                <th scope="row" role="rowheader" class="heatmap-day-heading heatmap-row-heading">
-                  {{ dayShort[day] }}
-                </th>
-                <Tip
-                  v-for="(views, hour) in row"
-                  :key="hour"
-                  :text="`${days[day]}, ${String(hour).padStart(2, '0')}:00–${String((hour + 1) % 24).padStart(2, '0')}:00 · ${formatNumber(views)} ${views === 1 ? 'view' : 'views'}`"
-                  :delay="0"
-                >
-                  <td
-                    role="gridcell"
-                    :data-heat-cell="`${day}-${hour}`"
-                    :tabindex="activeHeatCell.day === day && activeHeatCell.hour === hour ? 0 : -1"
-                    :aria-label="`${days[day]}, ${String(hour).padStart(2, '0')}:00 to ${String((hour + 1) % 24).padStart(2, '0')}:00, ${formatNumber(views)} ${views === 1 ? 'page view' : 'page views'}`"
-                    class="heatmap-cell"
-                    @focus="activateHeatCell(day, hour)"
-                    @pointerenter="activateHeatCell(day, hour)"
-                    @keydown="onHeatKeydown($event, day, hour)"
-                  >
-                    <span
-                      class="heatmap-cell-fill"
-                      :class="`heat-level-${heatLevel(views, heatmap.percentileMax)}`"
-                      aria-hidden="true"
-                    />
-                  </td>
-                </Tip>
-              </tr>
-            </tbody>
-          </table>
-          <div class="heatmap-footer">
-            <p class="heatmap-peak">{{ heatPeak }}</p>
-            <div class="heatmap-legend" aria-hidden="true">
-              <span>Fewer</span>
-              <span v-for="level in 5" :key="level" class="heatmap-legend-swatch" :class="`heat-level-${level}`" />
-              <span>More</span>
-            </div>
-          </div>
-          <p class="sr-only" aria-live="polite">{{ activeHeatLabel }}</p>
-        </div>
+        <ActivityHeatmap
+          v-else
+          :heatmap="heatmap"
+          :label="`Page views by weekday and hour in your local time. Use arrow keys to inspect cells. ${routeScope}`"
+        />
       </section>
 
       <section class="panel engagement-card" aria-labelledby="time-title">
@@ -320,7 +219,7 @@ function barWidth(value: number, maximum: number): string {
     </div>
 
     <ChartDataDialog
-      :open="heatTableOpen"
+      v-if="heatTableOpen"
       title="Activity by hour"
       :file-name="`arrival-heatmap-${data.period}`"
       :headers="heatHeaders"
@@ -328,7 +227,7 @@ function barWidth(value: number, maximum: number): string {
       @close="heatTableOpen = false"
     />
     <ChartDataDialog
-      :open="timeTableOpen"
+      v-if="timeTableOpen"
       title="Time on page"
       :file-name="`time-on-page-${data.period}`"
       :headers="['Time on page', 'Measured views', 'Share of measured views']"
@@ -336,7 +235,7 @@ function barWidth(value: number, maximum: number): string {
       @close="timeTableOpen = false"
     />
     <ChartDataDialog
-      :open="scrollTableOpen"
+      v-if="scrollTableOpen"
       title="Scroll depth"
       :file-name="`scroll-depth-${data.period}`"
       :headers="['Scroll depth', 'Measured views', 'Share of measured views']"
@@ -373,94 +272,6 @@ function barWidth(value: number, maximum: number): string {
   color: var(--muted);
   font-size: 12px;
   text-align: center;
-}
-
-.heatmap-content {
-  container-type: inline-size;
-  min-width: 0;
-}
-
-.heatmap-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 2px;
-  padding: 0;
-  text-align: center;
-  font-size: 11px;
-}
-
-.heatmap-day-heading {
-  width: 32px;
-  padding: 1px;
-  color: var(--muted);
-  text-align: left;
-  font-weight: 550;
-}
-
-.heatmap-row-heading {
-  color: var(--ink);
-}
-
-.heatmap-hour-heading {
-  min-width: 0;
-  padding: 6px 1px;
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.heatmap-cell {
-  width: 100%;
-  height: 19px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  cursor: default;
-  outline: none;
-}
-
-.heatmap-cell:hover,
-.heatmap-cell:focus-visible {
-  outline: 2px solid var(--accent-dark);
-  outline-offset: 1px;
-}
-
-.heatmap-cell-fill {
-  display: block;
-  width: 100%;
-  height: 19px;
-  border-radius: 2px;
-}
-
-.heatmap-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.heatmap-peak {
-  margin: 0;
-  color: var(--ink);
-  font-weight: 550;
-}
-
-.heatmap-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.heatmap-legend-swatch {
-  width: 11px;
-  height: 11px;
-  border-radius: 2px;
 }
 
 .engagement-note {
@@ -539,40 +350,5 @@ function barWidth(value: number, maximum: number): string {
   color: var(--muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.heat-level-0 {
-  background: var(--canvas);
-}
-
-.heat-level-1 {
-  background: color-mix(in srgb, var(--chart) 10%, var(--panel));
-}
-
-.heat-level-2 {
-  background: color-mix(in srgb, var(--chart) 20%, var(--panel));
-}
-
-.heat-level-3 {
-  background: color-mix(in srgb, var(--chart) 35%, var(--panel));
-}
-
-.heat-level-4 {
-  background: color-mix(in srgb, var(--chart) 55%, var(--panel));
-}
-
-.heat-level-5 {
-  background: var(--chart);
-}
-
-/* The whole day fits on a phone, with a label for every third hour. */
-@container (width < 460px) {
-  .heatmap-table {
-    border-spacing: 1px;
-  }
-
-  .heatmap-hour-heading:not(:nth-child(3n + 2)) {
-    color: transparent;
-  }
 }
 </style>

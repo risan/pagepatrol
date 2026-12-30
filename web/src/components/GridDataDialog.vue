@@ -22,7 +22,6 @@ const csvRows = computed(() => gridCsvRows(grid.value?.resultRows ?? props.rows,
 
 <template>
   <ChartDataDialog
-    open
     :title="title"
     :file-name="fileName"
     :headers="columns.map((column) => column.label)"
