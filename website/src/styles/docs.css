@@ -218,8 +218,13 @@
   vertical-align: 0.15em;
 }
 
-.prose :is(p, ul, ol, .scroll, .copyable, .tip) {
+.prose :is(p, ul, ol, pre, .scroll, .copyable, .tip) {
   margin-top: 0.625rem;
+}
+
+/* The script puts a block of code in a box with a button. The box has the space then. */
+.prose .copyable pre {
+  margin-top: 0;
 }
 
 .prose :is(ul, ol) {
@@ -291,7 +296,7 @@
 }
 
 /* Code is the dark window of the homepage. */
-.copyable pre {
+.prose pre {
   padding: 0.75rem 5rem 0.75rem 1rem;
   border: 0;
   border-radius: 0.5rem;
@@ -299,7 +304,7 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 3px 0 #0a1226;
 }
 
-.copyable pre:focus-visible {
+.prose pre:focus-visible {
   outline-color: var(--tone);
 }
 
@@ -376,7 +381,7 @@
     padding: 0 1rem 1.25rem;
   }
 
-  .copyable pre {
+  .prose pre {
     padding: 2.25rem 1rem 0.75rem;
   }
 
