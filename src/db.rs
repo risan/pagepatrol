@@ -11,7 +11,7 @@ use tokio::sync::Semaphore;
 
 use crate::traffic::sources::add_functions;
 
-const SCHEMA: &[&str] = &[include_str!("../schema/001.sql")];
+const SCHEMA: &[&str] = &[include_str!("../schema/001.sql"), include_str!("../schema/002.sql")];
 /// Page caches in KiB. SQLite also spills a sort to a temporary file above the cache size.
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;

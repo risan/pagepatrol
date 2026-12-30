@@ -161,6 +161,44 @@ it('lets nobody stop watching a job before the server confirmed the list', async
   expect(button('Stop watching backup')).toBeUndefined();
 });
 
+it('shows which website is down and why, and one that never answered without an alarm', async () => {
+  const checked = {
+    id: 'site-1',
+    name: 'Shop',
+    domain: 'example.com',
+    address: 'https://example.com/',
+    status: 'down',
+    checked_at: Date.now(),
+    down_since: Date.now() - 6 * 60_000,
+    reason: 'Answered with error 503',
+    ms: 80,
+    ms_7d: 90,
+    uptime_7d: 0.9995,
+    uptime_30d: 1,
+    uptime_90d: 1,
+    days: [{ day: 20_800, up: 1434, down: 6, up_ms: 1434 * 90 }],
+  };
+  const waiting = {
+    ...checked,
+    id: 'site-2',
+    name: 'New',
+    status: 'waiting',
+    down_since: null,
+    reason: null,
+    days: [],
+  };
+  answers['/uptime'] = () => ({ today: 20_800, sites: [checked, waiting], outages: [] });
+  await openApp('/dashboard/uptime');
+  await until(() => expect(text()).toContain('1 website is down now.'));
+  expect(text()).toContain('for 6m. Answered with error 503');
+  expect(text()).toContain('99.95%');
+  expect(text()).toContain('No answer yet');
+  expect(document.querySelector('svg.strip')!.getAttribute('aria-label')).toBe('Last 90 days: 1 day with downtime');
+
+  button('Settings for Shop').click();
+  await until(() => expect(dialog()?.textContent).toContain('Check that this site is up'));
+});
+
 it('lets nobody change an issue before the server confirmed what is shown', async () => {
   answers['/errors/issues/31'] = () => ({ issue: issue(31), samples: [], daily: [], today: 0 });
   await openApp('/dashboard/errors/31');

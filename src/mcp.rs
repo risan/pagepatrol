@@ -493,7 +493,7 @@ impl Tools {
                     .into_iter()
                     .flatten()
                     .map(|site| {
-                        let mut site = site.clone();
+                        let mut site = pick(site, &["id", "name", "domain", "created_at", "popular", "public_stats"]);
                         let seen =
                             activity["activity"].as_array().into_iter().flatten().find(|row| row["id"] == site["id"]);
 
@@ -686,6 +686,44 @@ impl Tools {
                 }
 
                 Ok(text(&answer["jobs"]))
+            }
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Read whether each website is up, from one check a minute: status (up, down, waiting: it never answered yet, off: not checked), why the last check failed, answer times in milliseconds, and the share of good checks in the last 7, 30 and 90 UTC days, from 0 to 1. Also the newest outages.",
+        annotations(title = "Get uptime", read_only_hint = true, open_world_hint = false)
+    )]
+    async fn get_uptime(&self) -> CallToolResult {
+        const OUTAGES: usize = 20;
+
+        finish(
+            async {
+                let answer = self.read("/uptime").await?;
+                let rows = |name: &str, columns: &[&str], times: &[&str]| -> Vec<Value> {
+                    let rows = answer[name].as_array().into_iter().flatten().map(|row| {
+                        let mut picked = pick(row, columns);
+
+                        for time in times {
+                            picked[*time] = iso(&row[*time]);
+                        }
+
+                        picked
+                    });
+
+                    rows.collect()
+                };
+                let sites = rows(
+                    "sites",
+                    &["id", "domain", "status", "reason", "ms", "ms_7d", "uptime_7d", "uptime_30d", "uptime_90d"],
+                    &["checked_at", "down_since"],
+                );
+                let mut outages = rows("outages", &["site", "domain", "reason"], &["started_at", "ended_at"]);
+
+                outages.truncate(OUTAGES);
+
+                Ok(text(&json!({ "sites": sites, "outages": outages })))
             }
             .await,
         )

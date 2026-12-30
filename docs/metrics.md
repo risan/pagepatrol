@@ -47,6 +47,11 @@ and `extra` can still hold personal data, such as what a visitor typed. [`redact
 text in messages, stack traces and paths, but not in `tags` and `extra`. What another program sends to the
 [API](api.md#send-errors) is stored as it is. PagePatrol does not add the IP address of the sender to an error.
 
+## What is stored for uptime
+
+For each website and day: how many checks were good, how many failed during downtime, and the time of the answers. For
+each downtime: its begin, its end, and the reason. All of it stays for 90 days. See [Uptime](uptime.md).
+
 ## What leaves your server
 
 Your data leaves the server in emails, in what a connected [AI assistant](mcp.md) reads, and in what you make public:

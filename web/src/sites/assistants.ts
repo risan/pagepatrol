@@ -63,6 +63,7 @@ export const toolGroups: { title: string; tools: [name: string, text: string][] 
       ['compare_sources', 'Compares the visitors from each source.'],
       ['search_pages', 'Finds pages by title or address.'],
       ['get_live_visitors', 'Counts the visitors of the last five minutes.'],
+      ['get_uptime', 'Shows which websites are up, and the last outages.'],
     ],
   },
   {

@@ -27,6 +27,12 @@ export const router = createRouter({
       meta: { title: 'Issue' },
     },
     {
+      path: '/dashboard/uptime',
+      name: 'uptime',
+      component: () => import('./uptime/UptimePage.vue'),
+      meta: { title: 'Uptime' },
+    },
+    {
       path: '/dashboard/jobs',
       name: 'jobs',
       component: () => import('./errors/JobsPage.vue'),

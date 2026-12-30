@@ -19,6 +19,7 @@ const { current } = Astro.props;
         <button type="button" data-go={name.toLowerCase()} class:list={{ on: name === current }}>{name}</button>
       ))
     }
+    <span aria-hidden="true">Uptime</span>
     <span aria-hidden="true">Jobs</span>
     <span aria-hidden="true">Sites</span>
   </span>

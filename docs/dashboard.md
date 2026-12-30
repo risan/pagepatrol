@@ -1,9 +1,10 @@
 # Dashboard
 
-The dashboard is at `/dashboard` on your server. One password opens it, on a computer and on a phone. It has four parts:
-**Traffic**, **Errors**, **Jobs** and **Sites**. The menu is at the side, and on a phone at the bottom.
+The dashboard is at `/dashboard` on your server. One password opens it, on a computer and on a phone. It has five parts:
+**Traffic**, **Errors**, **Uptime**, **Jobs** and **Sites**. The menu is at the side, and on a phone at the bottom.
 
-The list of websites at the top is for **Traffic** and **Errors**. **Jobs** and **Sites** always show everything.
+The list of websites at the top is for **Traffic** and **Errors**. **Uptime**, **Jobs** and **Sites** always
+show everything.
 
 ## Sites
 
@@ -12,7 +13,8 @@ The list of websites at the top is for **Traffic** and **Errors**. **Jobs** and 
 - **Add site** adds a website by its domain, or an app without a website.
 - The **code button** of a row shows the setup: the script for your pages, and the [error client](client.md).
 - The **gear button** opens the settings: the name, the [public page](#public-statistics-page), the links to
-  [ignore your own visits](tracking.md#ignore-your-own-visits), the limits for errors, and removal.
+  [ignore your own visits](tracking.md#ignore-your-own-visits), the [uptime checks](uptime.md), the limits for errors, and
+  removal.
 - A website gets a warning when its last page view is more than 48 hours ago.
 - When you remove a website, its data stays. Add the domain again to bring it back.
 
@@ -85,6 +87,10 @@ You can filter by website or app, status, level, bots, environment and release, 
 
 PagePatrol deletes an issue without events for 90 days. An ignored issue stays while its days run.
 
+## Uptime
+
+**Uptime** shows which websites are up, and when they were down. See [Uptime](uptime.md).
+
 ## Jobs
 
 **Jobs** lists your [scheduled jobs](jobs.md) with their last good run. Late jobs are first.
@@ -95,6 +101,7 @@ With a [mail server](setup.md#5-emails), PagePatrol writes to you about:
 
 - **Errors:** a new issue, one that opens again, or one that grows quickly. It checks every 5 minutes, and sends at most one
   such email in 30 minutes. The level `info` sends none.
+- **Downtime:** a website is down, or up again. See [Uptime](uptime.md#emails).
 - **Late jobs:** see [Scheduled jobs](jobs.md).
 - **The week:** views, visitors, likes, top pages and top sources of each website, on Monday after 08:00.
 - **Much more traffic:** when a website has far more views in 24 hours than on a usual day.

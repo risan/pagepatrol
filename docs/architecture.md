@@ -10,6 +10,7 @@ owner    --/dashboard, /mcp------>   both     /
 
 - `src/traffic`: page views to reports, the public page, the weekly and spike emails.
 - `src/errors`: events to issues, source maps, alerts, jobs, cleanup.
+- `src/uptime`: one check of each website a minute, outages, and their emails.
 - `src/auth.rs`: the owner's password and session. `state.json` holds the password hash and the tokens of assistants.
 - `src/mcp.rs`: the tools for assistants. They ask the dashboard API inside the process.
 - `src/server.rs`: which address goes where, what needs a login, and the clock for scheduled work.
@@ -29,6 +30,8 @@ Memory is the main constraint, so these rules decide many details:
 - **The web files are never unpacked.** The kernel reads them from the binary and drops them again when it needs room.
 - **Nothing is cached without a fixed bound.** The rate limits keep at most 65,536 entries, one for
   each address and kind of request, and forget them each minute.
+- **A check of a website keeps nothing.** At most four run at once, each on a new connection, and it reads only the start of
+  the answer. The day has one row with its counts, not one for each check.
 - **mimalloc** gives freed memory back at once (`src/main.rs`), and no large pages are used.
 
 `scripts/measure.sh` shows the result. "Own" memory is what the process really takes from the others. File pages are a

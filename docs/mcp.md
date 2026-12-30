@@ -43,6 +43,7 @@ The address is `https://stats.example.com/mcp`, with your own host name. In the 
 Then ask, for example:
 
 - "How did my websites do this week, compared with the week before?"
+- "Was one of my websites down this week, and why?"
 - "Which sources brought the visitors who read the longest this month?"
 - "List the five most frequent open errors without bots, by project."
 - "Look into the newest open error and suggest a fix. Ask me before you resolve it."
@@ -56,6 +57,7 @@ Then ask, for example:
 | `compare_sources` | Compares how well the visitors from each source read |
 | `search_pages` | Finds pages by a part of their address |
 | `get_live_visitors` | Counts the visitors of the last 5 minutes |
+| `get_uptime` | Shows which websites are up, their uptime, and the last outages |
 | `add_site` | Adds a website, and gives its script tag |
 | `list_projects` | Lists the projects that report errors, with their keys |
 | `create_project` | Makes a project for an app without a website |

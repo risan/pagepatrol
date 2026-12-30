@@ -62,7 +62,7 @@ address.
 
 ## 5. Emails
 
-PagePatrol can write to you about new errors, late jobs and your traffic. Any mail server with TLS on port 465 works. Put
+PagePatrol can write to you about new errors, websites that are down, late jobs and your traffic. Any mail server with TLS on port 465 works. Put
 its password in a file:
 
 ```sh

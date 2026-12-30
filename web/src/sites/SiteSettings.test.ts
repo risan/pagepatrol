@@ -53,6 +53,23 @@ it('sends only what the owner changed, and nothing without a change', async () =
   expect(changes()).toEqual([['PATCH', { id: 'site-1', name: 'Store' }]]);
 });
 
+it('sends the uptime settings, also an address that is empty again', async () => {
+  answerChange(() => ({ ok: true }));
+  const address = () => document.querySelector<HTMLInputElement>('input[placeholder*="/health"]')!;
+  type(address(), '/health');
+  type(address(), '');
+  button('Save').click();
+  await until(() => expect(saved).toHaveBeenCalledTimes(1));
+  document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+  await until(() => expect(address()).toBeNull());
+  button('Save').click();
+  await until(() => expect(saved).toHaveBeenCalledTimes(2));
+  expect(changes()).toEqual([
+    ['PATCH', { id: 'site-1', uptime_address: '' }],
+    ['PATCH', { id: 'site-1', uptime: false }],
+  ]);
+});
+
 it('shows what the server has after a failed change', async () => {
   answerChange(() => Response.json({ error: 'Try later' }, { status: 500 }));
   type(nameInput(), 'Store');

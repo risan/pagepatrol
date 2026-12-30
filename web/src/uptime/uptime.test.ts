@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { dayMarks, formatLength, formatUptime, marksLabel, SHOWN_DAYS } from './uptime';
+
+it('never rounds downtime away', () => {
+  expect([1, 0.999999, 0.9995, 0.5, 0, null].map(formatUptime)).toEqual([
+    '100%',
+    '99.99%',
+    '99.95%',
+    '50.00%',
+    '0.00%',
+    '—',
+  ]);
+});
+
+it('names the length of an outage in at most two units', () => {
+  const minute = 60_000;
+
+  expect([0, 13, 60, 125, 1440, 3 * 1440 + 245].map((minutes) => formatLength(minutes * minute))).toEqual([
+    '1m',
+    '13m',
+    '1h',
+    '2h 5m',
+    '1d',
+    '3d 4h',
+  ]);
+});
+
+it('has a mark for each day, also without checks', () => {
+  const today = 20_800;
+  const marks = dayMarks(
+    [
+      { day: today - 2, up: 1000, down: 440, up_ms: 100_000 },
+      { day: today - 1, up: 1427, down: 13, up_ms: 285_400 },
+      { day: today, up: 10, down: 0, up_ms: 1005 },
+    ],
+    today,
+  );
+
+  expect(marks).toHaveLength(SHOWN_DAYS);
+  expect(marks.slice(-4).map(({ state }) => state)).toEqual(['none', 'bad', 'some', 'good']);
+  expect(marks.at(-2)!.text).toBe('Dec 12: 99.09% up, down for about 13m, 200 ms on average');
+  expect(marks.at(-1)!.text).toBe('Dec 13: no downtime, 101 ms on average');
+  expect(marksLabel(marks)).toBe('Last 90 days: 2 days with downtime');
+});

@@ -7,6 +7,10 @@ export interface Site {
   popular: number;
   /** 1 when the public statistics page is on. */
   public_stats: number;
+  /** 1 when the website is checked each minute. */
+  uptime: number;
+  /** What to check: a path or a full address. Empty: the home page. */
+  uptime_address: string;
 }
 
 export interface SiteActivity {

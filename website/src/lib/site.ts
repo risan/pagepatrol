@@ -76,6 +76,17 @@ export const GUIDES: Guide[] = [
     source: 'docs/jobs.md',
   },
   {
+    id: 'uptime',
+    slug: 'uptime',
+    group: 'Use',
+    icon: 'health',
+    tone: 'errors',
+    name: 'Uptime',
+    title: 'Uptime: know when a website is down',
+    description: 'PagePatrol checks each of your websites once a minute, and sends an email when one is down.',
+    source: 'docs/uptime.md',
+  },
+  {
     id: 'dashboard',
     slug: 'dashboard',
     group: 'Use',

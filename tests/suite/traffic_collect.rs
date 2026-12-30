@@ -452,7 +452,7 @@ async fn the_owner_adds_changes_and_removes_sites() {
 
     let site = json!({
         "id": "new.com", "name": "new.com", "domain": "new.com", "created_at": "2026-12-20 12:00:00", "popular": 0,
-        "public_stats": 0,
+        "public_stats": 0, "uptime": 1, "uptime_address": "",
     });
 
     assert_eq!(added.json(), json!({ "site": site }));

@@ -9,7 +9,7 @@ mod ingest;
 pub mod issues;
 pub mod jobs;
 mod json;
-mod mail;
+pub mod mail;
 mod maps;
 mod projects;
 mod source_map;

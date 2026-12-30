@@ -16,3 +16,4 @@ pub mod mail;
 pub mod mcp;
 pub mod server;
 pub mod traffic;
+pub mod uptime;

@@ -1,0 +1,387 @@
+//! The checks of websites, against small servers on this machine.
+
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+
+use pagepatrol::mail::Mailer;
+use pagepatrol::uptime;
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+use crate::common::{START, TestApp, owner};
+
+const MINUTE: i64 = 60_000;
+
+/// Gives the same answer to everyone, and keeps the requests.
+struct Server {
+    host: String,
+    answer: Arc<Mutex<String>>,
+    requests: Arc<Mutex<Vec<String>>>,
+}
+
+impl Server {
+    async fn start(answer: &str) -> Server {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = listener.local_addr().unwrap().to_string();
+        let answer = Arc::new(Mutex::new(answer.to_string()));
+        let requests: Arc<Mutex<Vec<String>>> = Default::default();
+        let server = Server { host, answer: answer.clone(), requests: requests.clone() };
+
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = vec![0; 2048];
+                let length = stream.read(&mut request).await.unwrap_or(0);
+
+                if length > 0 {
+                    requests.lock().unwrap().push(String::from_utf8_lossy(&request[..length]).into_owned());
+                }
+
+                let answer = answer.lock().unwrap().clone();
+                let _ = stream.write_all(answer.as_bytes()).await;
+            }
+        });
+
+        server
+    }
+
+    fn answers(&self, status: &str) {
+        *self.answer.lock().unwrap() = format!("HTTP/1.1 {status}\r\n\r\n");
+    }
+
+    fn requests(&self) -> Vec<String> {
+        std::mem::take(&mut self.requests.lock().unwrap())
+    }
+}
+
+/// An app with the website example.com, which is really `server`.
+async fn watching(server: &Server) -> TestApp {
+    // The server answers, so there is internet, whatever its status is.
+    let host = server.host.clone();
+    let mut test = TestApp::with(|config| config.online_hosts = vec![host]).await;
+
+    test.log_in(crate::common::PASSWORD).await;
+    test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
+    set(&test, json!({ "uptime_address": format!("http://{}/health?full=1", server.host) })).await;
+
+    test
+}
+
+async fn set(test: &TestApp, change: Value) {
+    let mut body = json!({ "id": "example.com" });
+
+    body.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
+
+    let reply = test.patch("/dashboard/api/sites", body).await;
+
+    assert_eq!(reply.status, 200, "{}", reply.text());
+}
+
+async fn rounds(test: &TestApp, count: usize) {
+    for _ in 0..count {
+        test.advance(MINUTE);
+        uptime::round(&test.app).await.unwrap();
+    }
+}
+
+async fn overview(test: &TestApp) -> Value {
+    test.get("/dashboard/api/uptime").await.json()
+}
+
+fn subjects(test: &TestApp) -> Vec<String> {
+    test.emails().into_iter().map(|email| email.subject).collect()
+}
+
+#[tokio::test]
+async fn a_website_is_down_after_three_failed_checks_and_up_after_one_good_one() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+
+    rounds(&test, 5).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "up");
+
+    let request = server.requests().pop().unwrap();
+
+    assert!(request.starts_with("GET /health?full=1 HTTP/1.1\r\n"), "{request}");
+    assert!(request.contains(&format!("\r\nHost: {}\r\n", server.host)), "{request}");
+
+    server.answers("503 Service Unavailable");
+    rounds(&test, 2).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "up");
+    assert!(test.emails().is_empty());
+
+    rounds(&test, 1).await;
+
+    let seen = overview(&test).await;
+    let site = &seen["sites"][0];
+
+    assert_eq!((&site["status"], &site["reason"]), (&json!("down"), &json!("Answered with error 503")));
+    assert_eq!(site["down_since"], START + 6 * MINUTE);
+    assert_eq!((&site["days"][0]["up"], &site["days"][0]["down"]), (&json!(5), &json!(3)));
+    assert_eq!(site["uptime_7d"], 5.0 / 8.0);
+
+    let emails = test.emails();
+
+    assert_eq!(emails.len(), 1);
+    assert_eq!(emails[0].subject, "example.com is down");
+    assert!(emails[0].text.contains("Down since 10 Jun, 12:06 | Answered with error 503"), "{}", emails[0].text);
+    assert!(emails[0].text.contains("https://stats.example.com/dashboard/uptime"), "{}", emails[0].text);
+
+    // Only one email while it stays down.
+    rounds(&test, 10).await;
+    assert!(test.emails().is_empty());
+
+    server.answers("204 No Content");
+    rounds(&test, 1).await;
+
+    let emails = test.emails();
+
+    assert_eq!(emails.len(), 1);
+    assert_eq!(emails[0].subject, "example.com is up again");
+    assert!(
+        emails[0].text.contains("Was down for 13 minutes, from 10 Jun, 12:06 to 10 Jun, 12:19"),
+        "{}",
+        emails[0].text
+    );
+
+    let seen = overview(&test).await;
+
+    assert_eq!(seen["sites"][0]["status"], "up");
+    assert_eq!(seen["outages"][0]["ended_at"], START + 19 * MINUTE);
+    assert_eq!(seen["sites"][0]["days"][0]["down"], 13);
+}
+
+#[tokio::test]
+async fn a_short_failure_counts_for_nothing() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+
+    for _ in 0..3 {
+        server.answers("200 OK");
+        rounds(&test, 1).await;
+        server.answers("500 Oops");
+        rounds(&test, 2).await;
+    }
+
+    let seen = overview(&test).await;
+
+    assert_eq!(seen["outages"], json!([]));
+    assert_eq!(seen["sites"][0]["uptime_90d"], 1.0);
+    assert!(test.emails().is_empty());
+}
+
+#[tokio::test]
+async fn failures_with_a_long_pause_between_them_are_not_in_a_row() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    rounds(&test, 2).await;
+    // Such as a restart that took long.
+    test.advance(20 * MINUTE);
+    rounds(&test, 2).await;
+    assert_eq!(overview(&test).await["outages"], json!([]));
+    rounds(&test, 1).await;
+    assert_eq!(overview(&test).await["outages"][0]["started_at"], START + 24 * MINUTE);
+}
+
+#[tokio::test]
+async fn a_website_that_never_answered_is_not_down() {
+    let server = Server::start("HTTP/1.1 404 Not Found\r\n\r\n").await;
+    let test = watching(&server).await;
+
+    rounds(&test, 5).await;
+
+    let seen = overview(&test).await;
+
+    assert_eq!(seen["sites"][0]["status"], "waiting");
+    assert_eq!(seen["sites"][0]["reason"], "Answered with error 404");
+    assert_eq!(seen["sites"][0]["uptime_7d"], Value::Null);
+    assert!(test.emails().is_empty());
+
+    // Another address starts over too: it could be a typing error.
+    server.answers("200 OK");
+    rounds(&test, 1).await;
+    server.answers("404 Not Found");
+    set(&test, json!({ "uptime_address": format!("http://{}/helth", server.host) })).await;
+    rounds(&test, 5).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "waiting");
+    assert!(test.emails().is_empty());
+}
+
+#[tokio::test]
+async fn without_internet_here_nothing_is_recorded() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let mut test = TestApp::new().await;
+
+    test.log_in(crate::common::PASSWORD).await;
+    test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
+    set(&test, json!({ "uptime_address": format!("http://{}", server.host) })).await;
+    rounds(&test, 1).await;
+    // No host in `online_hosts` answers.
+    server.answers("500 Oops");
+    rounds(&test, 5).await;
+
+    let seen = overview(&test).await;
+
+    assert_eq!(seen["sites"][0]["status"], "up");
+    assert_eq!(seen["sites"][0]["checked_at"], START + MINUTE);
+    assert!(test.emails().is_empty());
+}
+
+#[tokio::test]
+async fn redirects_are_followed_only_on_the_same_website() {
+    let target = Server::start("HTTP/1.1 500 Oops\r\n\r\n").await;
+    let server = Server::start("").await;
+    let test = watching(&server).await;
+    let port = target.host.rsplit(':').next().unwrap().to_string();
+
+    // Another host answered for this website, so what is there does not matter.
+    server.answers(&format!("302 Found\r\nLocation: http://localhost:{port}/"));
+    rounds(&test, 1).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "up");
+    assert!(target.requests().is_empty());
+
+    server.answers(&format!("302 Found\r\nServer: x\r\nlocation: http://{}/home", target.host));
+    rounds(&test, 1).await;
+    assert_eq!(overview(&test).await["sites"][0]["reason"], "Answered with error 500");
+    assert!(target.requests()[0].starts_with("GET /home "));
+
+    server.requests();
+    server.answers("301 Moved\r\nLocation: /health?full=1");
+    rounds(&test, 1).await;
+    assert_eq!(overview(&test).await["sites"][0]["reason"], "Too many redirects");
+    assert_eq!(server.requests().len(), 6);
+}
+
+#[tokio::test]
+async fn a_website_that_is_switched_off_or_removed_is_left_alone() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    rounds(&test, 3).await;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+
+    set(&test, json!({ "uptime": false })).await;
+    server.requests();
+    server.answers("200 OK");
+    rounds(&test, 3).await;
+
+    let seen = overview(&test).await;
+
+    assert!(server.requests().is_empty());
+    assert_eq!(seen["sites"][0]["status"], "off");
+    assert_eq!(seen["outages"][0]["ended_at"], START + 4 * MINUTE);
+    assert!(test.emails().is_empty());
+
+    set(&test, json!({ "uptime": true })).await;
+    rounds(&test, 1).await;
+    assert_eq!(overview(&test).await["sites"][0]["status"], "up");
+
+    let body = json!({ "id": "example.com", "domain": "example.com" });
+
+    assert_eq!(test.call("DELETE", "/dashboard/api/sites", Some(body)).await.status, 200);
+    server.requests();
+    rounds(&test, 1).await;
+    assert!(server.requests().is_empty());
+    assert_eq!(overview(&test).await["outages"], json!([]));
+}
+
+#[tokio::test]
+async fn a_failed_email_is_sent_later() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+    let Mailer::Fake { fail, .. } = &test.app.mailer else { unreachable!() };
+
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    fail.store(true, Ordering::SeqCst);
+    rounds(&test, 3).await;
+    fail.store(false, Ordering::SeqCst);
+    rounds(&test, 4).await;
+    assert!(test.emails().is_empty());
+    rounds(&test, 1).await;
+    assert_eq!(subjects(&test), ["example.com is down"]);
+
+    // The first email never left, and it is over already: one email says it all.
+    server.answers("200 OK");
+    rounds(&test, 1).await;
+    assert_eq!(subjects(&test), ["example.com is up again"]);
+    test.advance(60 * MINUTE);
+    rounds(&test, 1).await;
+    server.answers("500 Oops");
+    fail.store(true, Ordering::SeqCst);
+    rounds(&test, 3).await;
+    server.answers("200 OK");
+    rounds(&test, 1).await;
+    fail.store(false, Ordering::SeqCst);
+    rounds(&test, 10).await;
+    assert_eq!(subjects(&test), ["example.com is up again"]);
+}
+
+#[tokio::test]
+async fn a_website_that_goes_down_again_and_again_sends_few_emails() {
+    let server = Server::start("HTTP/1.1 200 OK\r\n\r\n").await;
+    let test = watching(&server).await;
+
+    // An hour, with 15 outages.
+    for _ in 0..15 {
+        server.answers("200 OK");
+        rounds(&test, 1).await;
+        server.answers("500 Oops");
+        rounds(&test, 3).await;
+    }
+
+    assert_eq!(overview(&test).await["outages"].as_array().unwrap().len(), 15);
+
+    let count = test.emails().len();
+
+    assert!((2..=6).contains(&count), "{count} emails");
+}
+
+#[tokio::test]
+async fn an_address_must_be_one_that_can_be_checked() {
+    let test = owner().await;
+
+    test.post("/dashboard/api/sites", json!({ "domain": "example.com" })).await;
+
+    for bad in ["health", "ftp://example.com/", "https://", "https://me:secret@example.com/", "javascript:alert(1)"] {
+        let reply = test.patch("/dashboard/api/sites", json!({ "id": "example.com", "uptime_address": bad })).await;
+
+        assert_eq!(reply.status, 400, "{bad}");
+    }
+
+    for (good, address) in [
+        ("/health", "https://example.com/health"),
+        (" https://api.example.com:8443/up ", "https://api.example.com:8443/up"),
+        ("", "https://example.com/"),
+    ] {
+        set(&test, json!({ "uptime_address": good })).await;
+        assert_eq!(overview(&test).await["sites"][0]["address"], address);
+    }
+}
+
+#[tokio::test]
+async fn old_numbers_are_deleted() {
+    let test = owner().await;
+    let today = START / (24 * 60 * MINUTE);
+
+    test.app
+        .db
+        .write(|tx| {
+            tx.execute_batch(&format!(
+                "INSERT INTO uptime_daily (site, day, up) VALUES ('a', {today}, 1), ('a', {} , 1), ('a', {}, 1);
+                 INSERT INTO outages (site, started_at, ended_at, reason) VALUES ('a', 1, 2, ''), ('a', 1, NULL, ''),
+                   ('a', 1, {START}, '');",
+                today - 89,
+                today - 90
+            ))
+        })
+        .unwrap();
+    uptime::daily(&test.app);
+    assert_eq!(test.sql("SELECT COUNT(*) FROM uptime_daily"), 2);
+    assert_eq!(test.sql("SELECT COUNT(*) FROM outages"), 2);
+}
