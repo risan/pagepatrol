@@ -24,7 +24,7 @@ It has five pages. The website, the period and the filters stay when you go from
 
 | Page | What it shows |
 | :--- | :--- |
-| Overview | What stands out, the main numbers with their chart, your websites, and the top pages and sources |
+| Overview | The main numbers with their chart, what stands out, your websites, and the top pages and sources |
 | Pages | All pages, the pages where visits begin and end, moves from page to page, and missing pages |
 | Engagement | Time on page, scroll depth, reading completion, button clicks and outbound links |
 | Sources | Channels, websites and apps, and campaigns |
@@ -48,7 +48,7 @@ you can bookmark a report. **Saved filters** keeps named sets of filters in your
 | Main numbers | Choose one to see it in the chart |
 | Chart | Choose a point to see the top pages and sources of that hour, day or month |
 | Chart notes | Mark a date, such as a release. Notes stay in your browser |
-| What stands out | Says what is unusual, such as a rising page or a new source |
+| What stands out | Says what is unusual, such as a rising page or a new source. Choose a note about a page to open that page |
 | Quality, on Sources | Compares how well the visitors of each source read |
 | Campaigns | Counts your [tagged links](tracking.md#campaigns) |
 | Reading completion | Which pages people finish. **Below average** lists busy pages that fewer people finish |

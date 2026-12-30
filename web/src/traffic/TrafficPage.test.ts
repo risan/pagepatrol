@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { router } from '../router';
 import { closeApp, openApp } from '../testing/app';
+import type { Insight } from '../shared/types';
 import { breakdown, site } from '../testing/data';
 import { button, fakeApi, link, text, type, until, type Answer, type Call } from '../testing/dom';
 
@@ -161,6 +162,33 @@ it('names each city for a screen reader', async () => {
   const labels = [...document.querySelectorAll('.panel button')].map((item) => item.getAttribute('aria-label'));
   expect(labels.filter((label) => label?.includes('London'))).not.toHaveLength(0);
   expect(labels.join(' ')).not.toContain('GB:London');
+});
+
+it('opens the page of a note, and leaves the other notes as text', async () => {
+  const insights: Insight[] = [
+    { kind: 'peak', tone: 'good', label: 'Busiest day', name: 'Wed, Dec 30', figure: '90 visitors', detail: '9.0×' },
+    {
+      kind: 'rising_page',
+      tone: 'good',
+      label: 'Rising page',
+      name: '/about/',
+      figure: '30 views',
+      detail: 'up from 4',
+      page: 'about',
+    },
+  ];
+
+  answers['/breakdown'] = (url) => breakdown('site-1', 1, { page: url.searchParams.get('page'), insights });
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(text()).toContain('30 views · up from 4'));
+
+  const notes = () => [...document.querySelectorAll<HTMLElement>('.insights button')];
+
+  expect(notes().map((note) => note.title)).toEqual(['Open /about/']);
+  notes()[0].click();
+  await until(() => expect(query()).toEqual({ site: 'site-1', page: 'about' }));
+  await until(() => expect(notes()).toHaveLength(0));
+  expect(text()).toContain('Rising page');
 });
 
 it('shows all pages of the report from one answer, and keeps the period and the filters', async () => {

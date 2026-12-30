@@ -827,6 +827,6 @@ async fn a_report_has_notes_about_what_stands_out() {
 
     assert_has(
         &report(&test, "period=7d").await["insights"][0],
-        json!({ "kind": "peak", "tone": "good", "lead": "Busiest day: Sun, Dec 20.", "page": "home" }),
+        json!({ "kind": "peak", "tone": "good", "label": "Busiest day", "name": "Sun, Dec 20" }),
     );
 }

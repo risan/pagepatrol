@@ -100,9 +100,11 @@ export interface Insight {
     | 'read_to_end'
     | 'early_dropoff';
   tone: 'good' | 'bad' | 'neutral';
-  // A short opener the page shows in bold; it ends with a period.
-  lead: string;
-  text: string;
+  // Such as "Rising page", the path of that page, "853 views" and "up from 40".
+  label: string;
+  name: string;
+  figure: string;
+  detail: string;
   // A slug: the page links the note to that page's view.
   page?: string;
 }
