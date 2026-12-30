@@ -56,8 +56,8 @@ export function usablePatterns(patterns: unknown): (string | RegExp)[] {
 
   return patterns.flatMap<string | RegExp>((pattern: unknown) => {
     if (pattern instanceof RegExp) {
-      // A copy, because matching changes an expression with the flag g.
-      return [new RegExp(pattern.source, pattern.flags.replace("g", ""))];
+      // A copy, because the app can change its own.
+      return [new RegExp(pattern)];
     }
 
     return typeof pattern === "string" && pattern !== "" ? [pattern] : [];
@@ -65,5 +65,6 @@ export function usablePatterns(patterns: unknown): (string | RegExp)[] {
 }
 
 export function matchesAny(patterns: (string | RegExp)[], text: string): boolean {
-  return patterns.some((pattern) => (typeof pattern === "string" ? text.includes(pattern) : pattern.test(text)));
+  // `search` always begins at the start of the text, also with the flag y.
+  return patterns.some((pattern) => (typeof pattern === "string" ? text.includes(pattern) : text.search(pattern) !== -1));
 }

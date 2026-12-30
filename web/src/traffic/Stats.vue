@@ -127,7 +127,7 @@ function selectMetric(metric: MetricKey) {
 </script>
 
 <template>
-  <section class="stats-section" aria-label="Key metrics">
+  <section aria-label="Key metrics">
     <div class="stats-grid" role="group" aria-label="Overview metrics">
       <Tip v-for="metric in cards" :key="metric.key" :text="metric.hint">
         <button
@@ -139,11 +139,11 @@ function selectMetric(metric: MetricKey) {
           :aria-describedby="metric.hint ? `metric-hint-${metric.key}` : undefined"
           @click="selectMetric(metric.key)"
         >
-          <span class="stat-card-top">
+          <span>
             <span class="stat-label-group">
               <component :is="metricIcons[metric.key]" class="metric-icon" aria-hidden="true" />
-              <span class="stat-label">{{ metric.label }}</span>
-              <InfoIcon v-if="coverageDetails[metric.key]" class="stat-help-icon h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ metric.label }}</span>
+              <InfoIcon v-if="coverageDetails[metric.key]" class="h-3.5 w-3.5" aria-hidden="true" />
             </span>
           </span>
           <span class="stat-summary">

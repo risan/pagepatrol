@@ -11,6 +11,8 @@ use super::source_map::{Original, Place, SourceMap, is_asset};
 use crate::app::App;
 
 const MAX_MAPS: usize = 6;
+/// Far more than the stacks of an app name. Each one is compared with every entry of the map.
+const MAX_PLACES: usize = 200;
 const MAX_TRACE: usize = 65_536;
 const MAX_PLACE: i64 = 9_007_199_254_740_991;
 
@@ -174,15 +176,28 @@ fn safe_url(url: &str) -> Option<String> {
 /// `map_lookup_failed`.
 pub async fn sample_details(app: &App, project: i64, samples: &[Value]) -> rusqlite::Result<Vec<Value>> {
     let mut wanted: Vec<Wanted> = Vec::new();
+    let mut cut = vec![false; samples.len()];
 
-    for sample in samples {
+    for (sample, cut) in samples.iter().zip(&mut cut) {
         let (Some(stack), Some(release)) = (sample["data"]["stack"].as_str(), sample["release"].as_str()) else {
             continue;
         };
 
         for (_, asset, place) in frames(stack).into_iter().filter_map(|frame| frame.place) {
             match wanted.iter().position(|known| known.release == release && known.asset == asset) {
-                Some(index) => wanted[index].places.push(place),
+                Some(index) => {
+                    let places = &mut wanted[index].places;
+
+                    if places.contains(&place) {
+                        continue;
+                    }
+
+                    if places.len() < MAX_PLACES {
+                        places.push(place);
+                    } else {
+                        *cut = true;
+                    }
+                }
                 None if wanted.len() < MAX_MAPS => {
                     wanted.push(Wanted { release: release.to_string(), asset, places: vec![place] });
                 }
@@ -209,10 +224,11 @@ pub async fn sample_details(app: &App, project: i64, samples: &[Value]) -> rusql
             .await?
     };
 
-    Ok(samples.iter().map(|sample| details(sample, &maps)).collect())
+    Ok(samples.iter().zip(cut).map(|(sample, cut)| details(sample, &maps, cut)).collect())
 }
 
-fn details(sample: &Value, maps: &BTreeMap<(String, String), Found>) -> Value {
+/// `cut` is for a sample with more places than were looked up.
+fn details(sample: &Value, maps: &BTreeMap<(String, String), Found>, cut: bool) -> Value {
     let mut details = Map::new();
     let stack = sample["data"]["stack"].as_str();
 
@@ -240,7 +256,7 @@ fn details(sample: &Value, maps: &BTreeMap<(String, String), Found>) -> Value {
             .filter_map(|frame| frame.place.as_ref())
             .any(|(_, asset, _)| maps.get(&(release.to_string(), asset.clone())).is_none_or(Option::is_none));
 
-        details.insert("map_lookup_failed".to_string(), (is_missing || mapped.is_none()).into());
+        details.insert("map_lookup_failed".to_string(), (cut || is_missing || mapped.is_none()).into());
         details.insert("mapped_stack".to_string(), mapped.filter(|mapped| mapped != stack).into());
     }
 

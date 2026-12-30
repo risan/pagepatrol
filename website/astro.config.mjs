@@ -27,7 +27,7 @@ export default defineConfig({
   integrations: [sitemap({ serialize: addDate })],
   markdown: {
     processor: unified({ remarkPlugins: [repoDocs] }),
-    shikiConfig: { theme: 'github-light-high-contrast' },
+    shikiConfig: { theme: 'github-dark-high-contrast' },
   },
   fonts: [
     {

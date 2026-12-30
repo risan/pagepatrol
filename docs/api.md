@@ -57,12 +57,12 @@ curl "https://stats.example.com/api/v1/popular?site=example.com&prefix=blog/&lim
 | Parameter | Meaning |
 | :--- | :--- |
 | `limit` | How many pages: 10 by default, at most 100 |
-| `prefix` | Only page IDs that start with this text |
+| `prefix` | Only page IDs that start with this text. A slash at its start does not matter |
 
 ## Send views and likes
 
-These accept requests only from pages of the website itself: the `Origin` header must match the domain of the website.
-Browsers add it for you. Send the body as JSON, with any `Content-Type`.
+These accept requests only from pages of the website itself: the `Origin` header must be the domain of the website, with or
+without `www.`. Browsers add it for you. Send the body as JSON, with any `Content-Type`.
 
 ```js
 await fetch('https://stats.example.com/api/v1/likes', {
@@ -75,7 +75,7 @@ await fetch('https://stats.example.com/api/v1/likes', {
 | :--- | :--- | :--- |
 | `POST /api/v1/views` | `site`, `path`, and optional `slug`, `referrer`, `utm_source`, `utm_medium`, `utm_campaign`, `ref` | `{ ok, id, views, likes }` |
 | `POST /api/v1/likes` | `site`, `slug` or `path`, and optional `count` (1 to 10) | `{ ok, views, likes }` |
-| `POST /api/v1/engagement` | `site`, `id` of the view, `engaged_ms`, and optional `scroll_depth` | `204`, no body |
+| `POST /api/v1/engagement` | `site`, `id` of the view, `engaged_ms` (up to 30 minutes), and optional `scroll_depth` (0 to 100) | `204`, no body |
 | `POST /api/v1/outbound` | `site`, `id` of the view, `destination` (hostname or `github.com/owner/repo`) | `204`, no body |
 | `POST /api/v1/clicks` | `site`, `id` of the view, `name` (up to 64 characters) | `204`, no body |
 | `POST /api/v1/missing` | `site`, `path`, and optional `referrer` | `204`, no body |
@@ -83,7 +83,7 @@ await fetch('https://stats.example.com/api/v1/likes', {
 Some requests get a normal answer, but change nothing:
 
 - `views` and `missing` from known bots and tools, such as `curl`, `wget`, and `python-requests`. A view then answers
-  with `id: null`. Likes from such programs do count.
+  with `id: null` and `ignored: "bot"`. Likes from such programs do count.
 - `engagement`, `outbound`, and `clicks` from another visitor than the view, or on another UTC day.
 - Likes above 10 per visitor, page, and UTC day.
 
@@ -165,6 +165,7 @@ An error has a status code and a body such as `{ "error": "Unknown site" }`.
 | :--- | :--- |
 | `400` | Something in the request is missing or wrong |
 | `403` | The request comes from another website, or the popular list is off |
+| `404` | No such address. Under `/api/v1/`, this answer is the text `Not Found` |
 | `413` | The body is too large |
 | `429` | Too many requests in one minute, or a daily limit of an app is reached |
 

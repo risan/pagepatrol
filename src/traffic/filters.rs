@@ -149,10 +149,10 @@ impl Filters {
 
         for Rule { exclude, test } in &self.rules {
             let predicate = match test {
-                Test::Channel(channel) => format!("{} = {}", *CHANNEL_SQL, bind(channel.name())),
+                Test::Channel(channel) => format!("{CHANNEL_SQL} = {}", bind(channel.name())),
                 Test::Referrer(name) => referrer_predicate(name, bind),
                 Test::Source(channel, name) => {
-                    format!("{} = {} AND {}", *CHANNEL_SQL, bind(channel.name()), referrer_predicate(name, bind))
+                    format!("{CHANNEL_SQL} = {} AND {}", bind(channel.name()), referrer_predicate(name, bind))
                 }
                 Test::Tag(tag, value) => format!("{tag} = {}", bind(value)),
                 Test::Column(column, value) => format!("{} = {}", known(column), bind(value)),
@@ -250,7 +250,8 @@ impl Subject {
         let (events, of_site) = self.tables();
         let sql = format!(
             "SELECT slug FROM {events}
-            WHERE {of_site} AND ((created_at >= ?2 AND created_at < ?3) OR (created_at >= ?4 AND created_at < ?5))
+            WHERE {of_site} AND created_at >= min(?2, ?4) AND created_at < max(?3, ?5)
+              AND ((created_at >= ?2 AND created_at < ?3) OR (created_at >= ?4 AND created_at < ?5))
               AND type = 'view' AND path IN (?6, ?7)
             ORDER BY created_at DESC LIMIT 1"
         );

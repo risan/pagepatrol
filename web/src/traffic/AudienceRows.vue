@@ -6,7 +6,7 @@ import CardHelp from '../components/CardHelp.vue';
 import GridPager from '../components/GridPager.vue';
 import RowActions from './RowActions.vue';
 
-export type AudienceFilterKind = 'country' | 'city' | 'device' | 'browser' | 'os';
+type AudienceFilterKind = 'country' | 'city' | 'device' | 'browser' | 'os';
 
 export interface AudienceRow {
   key: string;
@@ -180,7 +180,13 @@ function rowRank(index: number): string {
             <td class="audience-row-count">{{ formatNumber(row.views) }}</td>
             <td class="audience-row-percent">{{ formatShare(row.views, totalViews) }}</td>
             <td class="audience-row-actions">
-              <RowActions :kind="kind" :value="row.value" :filters="filters" @filter="emit('filter', $event)" />
+              <RowActions
+                :kind="kind"
+                :value="row.value"
+                :label="kind === 'city' ? `${row.name}, ${row.detail}` : row.name"
+                :filters="filters"
+                @filter="emit('filter', $event)"
+              />
             </td>
           </tr>
         </tbody>
@@ -382,18 +388,6 @@ function rowRank(index: number): string {
   text-align: center;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 @media (hover: none), (pointer: coarse) {
   .audience-row-name-cell {
     padding-right: var(--actions-width, 62px) !important;
@@ -409,12 +403,6 @@ function rowRank(index: number): string {
 
   .audience-table {
     --actions-width: 96px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .audience-table-row {
-    transition: none;
   }
 }
 </style>

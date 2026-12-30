@@ -1,5 +1,4 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
-import { ALL_SITES } from './shared/all-sites';
 import { DAY_MS, localDate, dateRangeError, maxBack } from './shared/report-dates';
 import type { Breakdown, Period, SiteActivity } from './shared/types';
 
@@ -55,25 +54,22 @@ export function normalizedDashboardQuery(query: DashboardQuery | LocationQuery):
 }
 
 /**
- * The query after another choice in the header. The names of pages differ between one site and all projects, and a
- * release or an environment belongs to one project, so filters on them cannot stay.
+ * The query after another choice in the header. A page, a release and an environment belong to one site or app, so
+ * filters on them cannot stay.
  */
 export function siteQuery(query: DashboardQuery | LocationQuery, siteId: string): LocationQueryRaw {
-  const current = queryString(query, 'site');
-  const patch: Record<string, string | null> = { site: siteId };
-
-  if ((siteId === ALL_SITES) !== (current === ALL_SITES)) {
-    patch.page = null;
-    patch.excludePage = null;
+  if (siteId === queryString(query, 'site')) {
+    return patchQuery(query, {});
   }
 
-  if (siteId !== current) {
-    patch.release = null;
-    patch.environment = null;
-    patch.start = null;
-  }
-
-  return patchQuery(query, patch);
+  return patchQuery(query, {
+    site: siteId,
+    page: null,
+    excludePage: null,
+    release: null,
+    environment: null,
+    start: null,
+  });
 }
 
 export function normalizedPeriod(query: DashboardQuery | LocationQuery): Period {

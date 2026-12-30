@@ -1,11 +1,12 @@
 # Server setup
 
-This guide is for Alpine Linux, for example in a small Proxmox container. On another Linux only the service file differs.
-Run the commands as root in the container.
+This guide is for Alpine Linux, for example in a small Proxmox container. On another Linux, only the service file differs.
+Run the commands as root on the server.
 
 ## 1. Install
 
-Build on your computer (see the README), then copy the binary and the two files of `deploy/alpine` to `/root`.
+[Build PagePatrol](../README.md#1-build-it) on your computer. Then copy the binary and the two files of `deploy/alpine` to
+`/root` on the server.
 
 ```sh
 addgroup -S pagepatrol
@@ -16,8 +17,9 @@ install -m 0755 /root/pagepatrol.initd /etc/init.d/pagepatrol
 install -m 0644 /root/pagepatrol.confd /etc/conf.d/pagepatrol
 ```
 
-Read `/etc/conf.d/pagepatrol`: it explains every setting. The memory cap in it needs cgroup controllers in the container;
-delete those lines if there are none.
+Open `/etc/conf.d/pagepatrol` and set your time zone. The file explains every setting, and so does the
+[table below](#settings). It also holds a memory limit, which needs cgroup controllers in the container. Delete those lines
+if there are none.
 
 ## 2. Set the password
 
@@ -40,23 +42,28 @@ curl -s http://127.0.0.1:8083/api/health
 
 ## 4. Make it reachable
 
-The server speaks plain HTTP on the loopback address. Put one of these in front of it:
+The server answers only on the machine itself, without HTTPS. Put one of these in front of it:
 
-- **Cloudflare Tunnel:** a public hostname that points to `http://127.0.0.1:8083`. Cloudflare then also sends the
-  visitor's address and country. For the city, turn on the managed transform **Add visitor location headers**.
-- **A reverse proxy** such as Caddy: it must send `X-Real-IP` and `X-Forwarded-Proto`, and set `X-Real-IP` itself so that a
-  visitor cannot choose it. It must also remove `CF-Connecting-IP`, `CF-IPCountry` and `CF-IPCity` that a visitor sends.
-  There are no countries and cities then. And it must pass on the `Host` header of the public address, with its port if it
-  has one, or the login fails.
+**Cloudflare Tunnel.** Add a public hostname that points to `http://127.0.0.1:8083`. Cloudflare also sends the country of
+the visitor. For the city, turn on the managed transform **Add visitor location headers**.
 
-Do not put Cloudflare Access in front of the whole hostname: websites and apps must reach `/script.js` and `/api/`.
+**A reverse proxy**, such as Caddy. There are no countries and cities then. The proxy must:
 
-Then set `PAGEPATROL_PUBLIC_URL`, restart, and check that you can log in on the public address.
+- set `X-Real-IP` to the address of the visitor, and `X-Forwarded-Proto`;
+- remove `CF-Connecting-IP`, `CF-IPCountry` and `CF-IPCity`, or a visitor could make them up;
+- pass on the `Host` header, or the login fails.
+
+Then set `PAGEPATROL_PUBLIC_URL` in `/etc/conf.d/pagepatrol`, run `rc-service pagepatrol restart`, and log in on the public
+address.
+
+> [!WARNING]
+> Do not put a login such as Cloudflare Access in front of the whole hostname. Your websites and apps must reach
+> `/script.js` and `/api/`.
 
 ## 5. Emails
 
-Alerts about new errors and late jobs, and the weekly report, go out over any mail server with TLS on port 465. Put the
-password in a file:
+PagePatrol can write to you about new errors, late jobs and your traffic. Any mail server with TLS on port 465 works. Put
+its password in a file:
 
 ```sh
 install -o pagepatrol -g pagepatrol -m 0600 /dev/null /var/lib/pagepatrol/smtp-password
@@ -107,8 +114,8 @@ place as `pagepatrol.db` with the owner `pagepatrol`, and start.
 
 ## Bring over the data of PagePulse or Ooops!
 
-An import takes all of a file or nothing. It refuses when there is data of that app already, so start with a new, empty
-PagePatrol and add no sites before.
+Start with a new, empty PagePatrol, and add no sites before: an import refuses when there is data of that app already. It
+takes all of a file or nothing.
 
 1. Stop new data for the old apps: remove the domains and routes of their Workers in Cloudflare. What is sent during the
    move is lost.
@@ -143,7 +150,8 @@ rc-service pagepatrol start
 
 5. Give the host names of the old apps to PagePatrol, as in [step 4](#4-make-it-reachable).
 
-The script stops at the first failure, and the service stays stopped. When the first import worked and the second did not,
-fix the problem and run `sh /root/import.sh ooops`. At the end, delete the `old-*.db` and `.sql` files: they hold the same
-data. To start again from nothing, stop the service, move `pagepatrol.db`, `pagepatrol.db-wal` and `pagepatrol.db-shm`
-away, and run the script again.
+At the end, delete the `old-*.db` and `.sql` files: they hold the same data.
+
+**When something fails**, the script stops, and the service stays stopped. If only the second import failed, fix the problem
+and run `sh /root/import.sh ooops`. To start again from nothing, stop the service, move `pagepatrol.db`, `pagepatrol.db-wal`
+and `pagepatrol.db-shm` away, and run the script again.

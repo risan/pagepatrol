@@ -1,5 +1,5 @@
 //! The reports of the dashboard: the big one, the details of one point of its chart, the comparison of sources, and
-//! the visitors of the last minutes. docs/metrics.md of the old worker says what each number means.
+//! the visitors of the last minutes. docs/metrics.md says what each number means.
 
 use axum::body::Body;
 use axum::extract::State;
@@ -466,7 +466,7 @@ fn seconds(row: &Row, column: &str) -> rusqlite::Result<Option<f64>> {
 }
 
 fn ratio(part: i64, whole: i64) -> Option<f64> {
-    (whole > 0).then(|| part as f64 / whole as f64)
+    (whole > 0).then_some(part as f64 / whole as f64)
 }
 
 fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -> rusqlite::Result<()> {
@@ -501,18 +501,8 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
     } else {
         String::new()
     };
-    let bounce_sql = format!(
-        "SELECT COUNT(*) AS visitors, COUNT(CASE WHEN n = 1 THEN 1 END) AS bounced
-    FROM (
-      SELECT visitor_hash, COUNT(*) AS n FROM {events}
-      WHERE {in_window} AND type = 'view' AND visitor_hash IS NOT NULL{of_chosen_visitors}
-      GROUP BY visitor_hash
-    )"
-    );
     // The totals, the views with a visitor hash, and the number of pages.
-    let totals = |previous: bool| {
-        let bounce_rate = scope.one(previous, &bounce_sql, |row| Ok(ratio(row.get(1)?, row.get(0)?)))?;
-
+    let totals = |previous: bool, bounce_rate: Option<f64>| {
         scope.one(previous, &totals_sql, |row| {
             let visitors = row.get("visitors")?;
             // Rows from before version 1 have no visitor hash, so only the hashed views are divided.
@@ -531,12 +521,6 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
             Ok((totals, hashed_views, row.get("pages")?))
         })
     };
-    let (current, hashed_views, pages) = totals(false)?;
-
-    report.summary = Summary { totals: current, pages };
-    report.visitor_views = hashed_views;
-    report.previous = totals(true)?.0;
-
     let format = window.granularity.sql_format();
     let bucket = format!("strftime('{format}', created_at, {local})");
     let series_sql = format!(
@@ -555,7 +539,7 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         Some(conditions) => format!("MIN(CASE WHEN {conditions} THEN created_at END)"),
         None => "MIN(created_at)".to_string(),
     };
-    let series_bounce_sql = format!(
+    let bounce_sql = format!(
         "SELECT bucket, COUNT(*) AS visitors, COUNT(CASE WHEN n = 1 THEN 1 END) AS bounced
     FROM (
       SELECT strftime('{format}', {first_view}, {local}) AS bucket, visitor_hash, COUNT(*) AS n FROM {events}
@@ -583,17 +567,32 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
 
             Ok(())
         })?;
-        scope.each(previous, &series_bounce_sql, |row| {
+
+        // Each visitor is in one bucket, so together they are the visitors of the whole period.
+        let (mut visitors, mut bounced) = (0, 0);
+
+        scope.each(previous, &bounce_sql, |row| {
+            let (of_bucket, bounced_of_bucket): (i64, i64) = (row.get(1)?, row.get(2)?);
+
+            visitors += of_bucket;
+            bounced += bounced_of_bucket;
+
             if let Some(index) = position(&points, row, |point| &point.bucket)? {
-                points[index].bounce_rate = ratio(row.get(2)?, row.get(1)?);
+                points[index].bounce_rate = ratio(bounced_of_bucket, of_bucket);
             }
 
             Ok(())
         })?;
 
-        Ok::<_, rusqlite::Error>(points)
+        Ok::<_, rusqlite::Error>((points, ratio(bounced, visitors)))
     };
-    let mut current = series(false, &window.buckets)?;
+    let (mut current, bounce_rate) = series(false, &window.buckets)?;
+    let (previous_points, previous_bounce_rate) = series(true, &window.previous_buckets)?;
+    let (summary, hashed_views, pages) = totals(false, bounce_rate)?;
+
+    report.summary = Summary { totals: summary, pages };
+    report.visitor_views = hashed_views;
+    report.previous = totals(true, previous_bounce_rate)?.0;
 
     // All time begins with the first month that has something to show.
     if report.period == Period::All {
@@ -633,8 +632,7 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         Ok(())
     })?;
 
-    report.series =
-        Series { granularity: window.granularity, points, previous: series(true, &window.previous_buckets)? };
+    report.series = Series { granularity: window.granularity, points, previous: previous_points };
 
     // All steps of a visitor are put in order before the filters apply. Otherwise a page that is filtered out would
     // make a step that nobody took, or an exit. The window totals include the groups after the first 50.
@@ -707,12 +705,11 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
     // Missing pages are stored without a device, a country or a slug, so no filter can apply. They were reached from
     // a page of the site itself, which is shown as it is, from a website, or from somewhere unknown.
     if !is_filtered {
-        let label = &*LABEL_SQL;
         let sql = format!(
             "SELECT path, CASE
           WHEN referrer IN ('direct', 'other', 'internal') THEN NULL
           WHEN instr(referrer, '/') THEN referrer
-          ELSE {label}
+          ELSE {LABEL_SQL}
         END AS source, COUNT(*) AS hits, SUM(COUNT(*)) OVER () AS total FROM {events}
         WHERE {in_window} AND type = 'missing'
         GROUP BY 1, 2 ORDER BY hits DESC, path, source LIMIT {PAGE_LIST_LIMIT}"
@@ -772,11 +769,10 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
             page_row(row, None)
         })?;
 
-    let channel = &*CHANNEL_SQL;
     let channels_sql = format!(
         "SELECT cur.*, COALESCE(prev.views, 0) AS previous_views
       FROM (
-        SELECT {channel} AS channel, COUNT(*) AS views,
+        SELECT {CHANNEL_SQL} AS channel, COUNT(*) AS views,
           COUNT(DISTINCT visitor_hash) AS visitors,
           COUNT(CASE WHEN engaged_ms > 0 THEN 1 END) AS timed_views,
           AVG(CASE WHEN engaged_ms > 0 THEN engaged_ms END) AS avg_engaged_ms
@@ -784,7 +780,7 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         GROUP BY channel
       ) AS cur
       LEFT JOIN (
-        SELECT {channel} AS channel, COUNT(*) AS views
+        SELECT {CHANNEL_SQL} AS channel, COUNT(*) AS views
         FROM {events} WHERE {before}{listed}
         GROUP BY channel
       ) AS prev ON prev.channel = cur.channel
@@ -1039,12 +1035,11 @@ fn bucket_details(scope: &Scope) -> rusqlite::Result<BucketDetails> {
 /// How well the readers of each source read.
 fn source_quality(scope: &Scope, group: QualityGroup) -> rusqlite::Result<Vec<SourceQuality>> {
     let Scope { events, of_site, of_page, filter, listed, .. } = scope;
-    let (channel, label) = (&*CHANNEL_SQL, &*LABEL_SQL);
     let tagged = format!(" AND {TAGGED_VIEW}");
     let (name, detail, rows, group_by, limit) = match group {
-        QualityGroup::Channels => (channel.as_str(), "NULL", *listed, "1", 10),
+        QualityGroup::Channels => (CHANNEL_SQL, "NULL", *listed, "1", 10),
         QualityGroup::Referrers => {
-            (label.as_str(), channel.as_str(), " AND source_group NOT IN ('direct', 'internal')", "1, 2", 20)
+            (LABEL_SQL, CHANNEL_SQL, " AND source_group NOT IN ('direct', 'internal')", "1, 2", 20)
         }
         QualityGroup::Campaigns => ("utm_source", "NULL", tagged.as_str(), "utm_source, utm_medium, utm_campaign", 10),
     };

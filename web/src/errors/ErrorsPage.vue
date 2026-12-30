@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ActivityIcon,
@@ -25,7 +25,7 @@ import { capitalize, countOf, formatNumber, formatShare, formatTime } from '../f
 import { useResource } from '../resource';
 import { ALL_SITES } from '../shared/all-sites';
 import { DAY_MS } from '../shared/report-dates';
-import { entries, errorScope, projects } from '../workspace';
+import { entries, errorScope, projects, trackErrors } from '../workspace';
 import DailyChart from './DailyChart.vue';
 import {
   analyticsUrl,
@@ -42,10 +42,12 @@ import LevelTag from './LevelTag.vue';
 import { issueTitle, statusText, type StatusChange } from './triage';
 import type { ErrorAnalytics, IssueList, ListedIssue } from './types';
 
+const SetupDialog = defineAsyncComponent(() => import('../sites/SetupDialog.vue'));
+
 const route = useRoute();
 const router = useRouter();
 const scope = computed(() => errorScope(route.query));
-const scopeName = computed(() => (scope.value === ALL_SITES ? 'all projects' : scope.value.name));
+const scopeName = computed(() => (scope.value === ALL_SITES ? 'all sites' : scope.value.name));
 const untracked = computed(() => (scope.value !== ALL_SITES && !scope.value.project ? scope.value : null));
 const days = computed(() => reportDays(route.query));
 const filters = computed(() => issueFilters(route.query));
@@ -62,6 +64,7 @@ const {
   error: listError,
   loading: listLoading,
   refresh: refreshList,
+  kept: listKept,
 } = useResource<IssueList>(() => issuesUrl(route.query, scope.value));
 
 const issues = computed(() => list.value?.issues ?? []);
@@ -74,6 +77,26 @@ watch(
     lastList.value = null;
   },
 );
+
+const tracking = ref(false);
+const trackError = ref('');
+/** The website that just got error tracking, to show how to set it up. */
+const settingUp = ref<string>();
+const setupEntry = computed(() => entries.value.find(({ id }) => id === settingUp.value));
+
+async function track(siteId: string): Promise<void> {
+  tracking.value = true;
+  trackError.value = '';
+
+  try {
+    await trackErrors(siteId);
+    settingUp.value = siteId;
+  } catch (error) {
+    trackError.value = errorText(error);
+  } finally {
+    tracking.value = false;
+  }
+}
 
 function refresh(): void {
   void refreshAnalytics();
@@ -169,23 +192,6 @@ function changeGrid({ pageIndex = 0, search, sort }: Partial<GridRemote>): void 
   void (search === undefined ? router.push({ query }) : router.replace({ query }));
 }
 
-watch(list, (result) => {
-  selected.value.clear();
-  changeError.value = '';
-
-  if (!result) {
-    return;
-  }
-
-  lastList.value = result;
-
-  // The last page can lose all its issues, for example after they are resolved.
-  if (filters.value.start && filters.value.start >= result.total) {
-    const last = Math.max(0, Math.ceil(result.total / ISSUES_PER_PAGE) - 1);
-    void router.replace({ query: patchQuery(route.query, { start: last ? String(last * ISSUES_PER_PAGE) : null }) });
-  }
-});
-
 const columns = computed<GridColumn<ListedIssue>[]>(() => [
   { id: 'issue', label: 'Issue', value: (issue) => issue.message, sortable: false, width: 'minmax(0, 1fr)' },
   { id: 'count', label: 'Events', value: (issue) => issue.count, align: 'end', width: '5.5rem' },
@@ -216,13 +222,45 @@ function selectAll(on: boolean): void {
   selected.value = new Set(on ? issues.value.map(({ id }) => id) : []);
 }
 
+watch(
+  () => issuesUrl(route.query, scope.value),
+  () => {
+    selectAll(false);
+    changeError.value = '';
+  },
+);
+
+watch(
+  list,
+  (result) => {
+    // Only what is on the page can be changed.
+    const shown = new Set(result?.issues.map(({ id }) => id));
+    selected.value = new Set([...selected.value].filter((id) => shown.has(id)));
+
+    if (!result) {
+      return;
+    }
+
+    lastList.value = result;
+
+    // The last page can lose all its issues, for example after they are resolved.
+    if (!listKept.value && filters.value.start && filters.value.start >= result.total) {
+      const last = Math.max(0, Math.ceil(result.total / ISSUES_PER_PAGE) - 1);
+      void router.replace({ query: patchQuery(route.query, { start: last ? String(last * ISSUES_PER_PAGE) : null }) });
+    }
+  },
+  { immediate: true },
+);
+
 async function changeSelected(change: StatusChange): Promise<void> {
   busy.value = true;
   changeError.value = '';
 
   try {
     await api('/dashboard/api/errors/issues', { method: 'PATCH', json: { ids: [...selected.value], ...change } });
-    refresh();
+    void refreshAnalytics();
+    await refreshList();
+    selectAll(false);
   } catch (error) {
     changeError.value = errorText(error);
   } finally {
@@ -250,7 +288,7 @@ function issueLink(id: number) {
         v-for="count in REPORT_DAYS"
         :key="count"
         class="period-tab"
-        :to="{ query: patchQuery(route.query, { days: count === 7 ? null : String(count) }) }"
+        :to="{ query: patchQuery(route.query, { period: `${count}d`, days: null, from: null, to: null, back: null }) }"
         :aria-current="days === count ? 'page' : undefined"
         :title="`The last ${count} days`"
         >{{ count }}d</RouterLink
@@ -262,15 +300,22 @@ function issueLink(id: number) {
     <BugIcon class="section-title-icon icon-22" aria-hidden="true" />
     <h1 class="message-title">Add a site or an app to catch its errors</h1>
     <p class="message-copy">Each one gets its own key for the error client.</p>
-    <div><RouterLink class="btn btn-primary" :to="{ name: 'sites' }">Manage sites</RouterLink></div>
+    <div>
+      <RouterLink class="btn btn-primary" :to="{ name: 'sites', query: { ...route.query, add: '1' } }">
+        Manage sites
+      </RouterLink>
+    </div>
   </div>
 
   <div v-else-if="untracked" class="message-panel">
     <BugIcon class="section-title-icon icon-22" aria-hidden="true" />
     <h1 class="message-title">Errors are not tracked on {{ untracked.name }}</h1>
     <p class="message-copy">Add error tracking to this website to see its errors here.</p>
+    <p v-if="trackError" class="message-copy" role="alert">{{ trackError }}</p>
     <div>
-      <RouterLink class="btn btn-primary" :to="{ name: 'sites', query: route.query }">Set it up in Sites</RouterLink>
+      <button class="btn btn-primary" type="button" :disabled="tracking" @click="track(untracked.id)">
+        Track errors
+      </button>
     </div>
   </div>
 
@@ -364,7 +409,7 @@ function issueLink(id: number) {
           <TabList id="issues-status" v-model="status" panel="issues-list" label="Issue status" :tabs="statusTabs" />
         </header>
 
-        <div id="issues-list" role="tabpanel" :aria-labelledby="`issues-status-${status}`" :inert="busy">
+        <div id="issues-list" role="tabpanel" :aria-labelledby="`issues-status-${status}`" :class="{ busy }">
           <div v-if="listError" class="error-panel" role="alert">
             <p>{{ listError }}</p>
             <div class="flex flex-wrap gap-2">
@@ -413,7 +458,7 @@ function issueLink(id: number) {
                   :aria-pressed="filters.regressed"
                   @click="patchFilters({ regressed: filters.regressed ? null : '1' })"
                 >
-                  <RotateCcwIcon :size="13" aria-hidden="true" />Regressed
+                  <RotateCcwIcon :size="13" aria-hidden="true" />Came back
                 </button>
                 <button v-if="filtered" class="filter-reset" type="button" @click="patchFilters(NO_FILTERS)">
                   <FunnelXIcon :size="14" aria-hidden="true" />Clear filters
@@ -449,7 +494,7 @@ function issueLink(id: number) {
                 <p class="issue-meta">
                   <span v-if="scope === ALL_SITES">{{ row.project_name }}</span>
                   <span v-if="row.status !== 'open'">{{ statusText(row) }}</span>
-                  <span v-if="row.status === 'open' && row.regressed_at" class="hot">Regressed</span>
+                  <span v-if="row.status === 'open' && row.regressed_at" class="hot">Came back</span>
                   <span
                     v-if="row.status === 'open' && row.grown_at && row.grown_at > Date.now() - DAY_MS"
                     class="hot"
@@ -538,6 +583,8 @@ function issueLink(id: number) {
       </section>
     </div>
   </template>
+
+  <SetupDialog v-if="setupEntry" :entry="setupEntry" first-tab="errors" @close="settingUp = undefined" />
 </template>
 
 <style scoped>
@@ -638,6 +685,10 @@ function issueLink(id: number) {
 }
 .is-loading {
   opacity: 0.55;
+}
+.busy,
+.is-loading :deep(.analytics-grid-body) {
+  pointer-events: none;
 }
 .issue-filters {
   display: flex;

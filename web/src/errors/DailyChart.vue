@@ -81,6 +81,13 @@ const activeText = computed(() => {
   );
 });
 
+/** A finger leaves as soon as it is lifted, and the tapped bar must stay. */
+function onPointerLeave(event: PointerEvent): void {
+  if (event.pointerType !== 'touch') {
+    active.value = null;
+  }
+}
+
 function onKeydown(event: KeyboardEvent): void {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
 
@@ -109,7 +116,7 @@ function onKeydown(event: KeyboardEvent): void {
         @focus="active ??= days - 1"
         @blur="active = null"
         @keydown="onKeydown"
-        @pointerleave="active = null"
+        @pointerleave="onPointerLeave"
       >
         <g v-for="tick in chart.ticks" :key="tick.value">
           <line
@@ -149,7 +156,7 @@ function onKeydown(event: KeyboardEvent): void {
       <span class="sr-only" aria-live="polite">{{ activeText && `${activeText.day}: ${activeText.count}` }}</span>
     </div>
     <ChartDataDialog
-      :open="tableOpen"
+      v-if="tableOpen"
       :title="title"
       :file-name="title"
       :headers="['Day (UTC)', 'Events']"

@@ -9,4 +9,5 @@ for argument in "$@"; do
     esac
 done
 
-exec zig cc -target x86_64-linux-musl "$@"
+# Zig adds checks for undefined behaviour to a build without -O, and their functions are not in Rust's musl.
+exec zig cc -target x86_64-linux-musl -fno-sanitize=undefined "$@"

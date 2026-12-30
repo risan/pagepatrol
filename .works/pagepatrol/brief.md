@@ -12,8 +12,8 @@ The two old apps stay as they are and keep running. They are the specification:
 ## Criteria
 
 - AC1 Public addresses, request bodies, answers and status codes are those of the old apps, so a website or app only
-  changes the host name. Proven by the ported tests in `tests/`, and by `scripts/parity.mjs` against the old code.
-- AC2 The dashboard, its API and `/mcp` are closed without the owner's login. Proven by `tests/auth.rs`, `tests/mcp.rs`.
+  changes the host name. Proven by the ported tests in `tests/suite/`, and once by a comparison with the old code.
+- AC2 The dashboard, its API and `/mcp` are closed without the owner's login. Proven by `tests/suite/auth.rs`, `tests/suite/mcp.rs`.
 - AC3 One dashboard in the look of PagePulse has every page of both apps. Proven by screenshots and `web` tests.
 - AC4 At rest after real use the process has at most 6 MB of its own (anonymous) memory, and at most 16 MB while a
   large report runs. Proven by `scripts/measure.sh` with 200,000 events.
@@ -43,7 +43,7 @@ The two old apps stay as they are and keep running. They are the specification:
 - `src/server.rs` mounts `traffic::{public_routes, admin_routes}` and `errors::{public_routes, upload_routes,
   admin_routes}`, checks the login, sets `no-store`, and calls the scheduled functions. Keep these names and signatures.
 - Client address and place: `http::client_ip`, and the headers `cf-ipcountry`, `cf-ipcity`. No header, no place.
-- `tests/common/mod.rs`: `owner()`, `TestApp`, a clock that the test moves, a fake mailer. No test reaches the network.
+- `tests/suite/common.rs`: `owner()`, `TestApp`, a clock that the test moves, a fake mailer. No test reaches the network.
 
 ## Rules for the code
 
@@ -60,8 +60,8 @@ The two old apps stay as they are and keep running. They are the specification:
 
 ## Slices
 
-1. `traffic` branch: `src/traffic/**`, `tests/traffic_*.rs`.
-2. `errors` branch: `src/errors/**`, `tests/errors_*.rs`.
+1. `traffic` branch: `src/traffic/**`, `tests/suite/traffic_*.rs`.
+2. `errors` branch: `src/errors/**`, `tests/suite/errors_*.rs`.
 3. `web` branch: `web/**`, `scripts/build-web.sh`.
 4. `main`: MCP, commands, import, deploy, docs, joining the parts.
 

@@ -1,8 +1,7 @@
 //! Where a visit came from: the channel, the names of known websites, and the SQL that gives old rows today's names.
 
-use std::fmt::Write;
-use std::sync::LazyLock;
-
+use rusqlite::Connection;
+use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use serde::Serialize;
 use url::Url;
@@ -154,11 +153,15 @@ fn below<'a>(host: &'a str, end: &str) -> Option<&'a str> {
 }
 
 impl Known {
+    /// Without the names that only have the same start.
+    fn has_host(&self, host: &str) -> bool {
+        self.exact.contains(&host) || self.domains.iter().any(|domain| host == *domain || below(host, domain).is_some())
+    }
+
     fn matches(&self, host: &str) -> bool {
         let ending = |root: Option<&str>| host.strip_prefix(root?)?.strip_prefix('.');
 
-        self.exact.contains(&host)
-            || self.domains.iter().any(|domain| host == *domain || below(host, domain).is_some())
+        self.has_host(host)
             || self.prefix == Some(host)
             || ending(self.prefix).is_some()
             || ending(self.country_root).is_some_and(|ending| {
@@ -229,15 +232,15 @@ fn is_host(host: &str) -> bool {
 }
 
 enum Hosts {
-    Of(&'static Known),
+    Known,
     /// The name is the host itself.
     Itself,
 }
 
 /// The hosts behind a name in a report. None for a name that is no host, such as a campaign.
 fn hosts(name: &str) -> Option<Hosts> {
-    if let Some(known) = KNOWN.iter().find(|known| known.name == name) {
-        return Some(Hosts::Of(known));
+    if KNOWN.iter().any(|known| known.name == name) {
+        return Some(Hosts::Known);
     }
 
     (is_host(name) && find(name).is_none()).then_some(Hosts::Itself)
@@ -286,100 +289,75 @@ pub fn parse_referrer(raw: &str, channel: Option<Channel>) -> Option<String> {
 
 /// The first version stored an empty name for an address without a host, such as file:///article.
 pub const REFERRER_SQL: &str = "COALESCE(NULLIF(referrer, ''), 'other')";
-const HOST_SQL: &str = "lower(CASE WHEN lower(COALESCE(NULLIF(referrer, ''), 'other')) LIKE 'www.%' THEN \
-    substr(referrer, 5) ELSE COALESCE(NULLIF(referrer, ''), 'other') END)";
+/// The name of a row's source.
+pub const LABEL_SQL: &str = "COALESCE(known_source(referrer), NULLIF(referrer, ''), 'other')";
+/// The channel of a row by today's rules.
+pub const CHANNEL_SQL: &str = "source_channel(source_group, referrer, utm_source)";
 
-/// Whether a row came from `name`. `bind` puts a value in the statement and returns the SQL for it.
-pub fn referrer_predicate(name: &str, bind: &mut dyn FnMut(&str) -> String) -> String {
-    let known = match hosts(name) {
-        None => return format!("({REFERRER_SQL} = {})", bind(name)),
-        Some(Hosts::Itself) => return format!("({HOST_SQL} = {})", bind(name)),
-        Some(Hosts::Of(known)) => known,
-    };
-    let mut parts: Vec<String> = known.exact.iter().map(|host| format!("{HOST_SQL} = {}", bind(host))).collect();
+/// Adds the functions that the SQL here uses. As plain SQL, the names of all known websites made a report several times
+/// slower.
+pub fn add_functions(connection: &Connection) -> rusqlite::Result<()> {
+    let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
 
-    for domain in known.domains {
-        parts.push(format!("({HOST_SQL} = {} OR {HOST_SQL} LIKE {})", bind(domain), bind(&format!("%.{domain}"))));
-    }
+    connection.create_scalar_function("known_source", 1, flags, |values| {
+        let referrer = values.get_raw(0).as_str_or_null()?;
 
-    if let Some(prefix) = known.prefix {
-        parts.push(format!("({HOST_SQL} = {} OR {HOST_SQL} LIKE {})", bind(prefix), bind(&format!("{prefix}.%"))));
-    }
+        Ok(referrer.and_then(|referrer| find(&strip_www(referrer))).map(|known| known.name))
+    })?;
+    connection.create_scalar_function("referrer_host", 1, flags, |values| {
+        Ok(values.get_raw(0).as_str_or_null()?.map(strip_www))
+    })?;
+    connection.create_scalar_function("source_channel", 3, flags, |values| {
+        let [stored, referrer, utm_source] = [0, 1, 2].map(|index| values.get_raw(index).as_str_or_null());
+        let (referrer, utm_source) = (referrer?, utm_source?);
 
-    if let Some(root) = known.country_root {
-        let ending = format!("substr({HOST_SQL}, {})", root.len() + 2);
-
-        parts.push(format!(
-            "({HOST_SQL} LIKE {} AND length({ending}) BETWEEN 2 AND 8 AND {ending} NOT GLOB '*[^a-z.]*')",
-            bind(&format!("{root}.%"))
-        ));
-    }
-
-    format!("({})", parts.join(" OR "))
+        Ok(stored?.map(|stored| channel_today(stored, referrer, utm_source).to_string()))
+    })
 }
-
-/// The name of a row's source. The names here are fixed, so they are a part of the SQL text.
-pub fn label_sql(otherwise: &str) -> String {
-    let mut sql = String::from("CASE");
-
-    for known in KNOWN {
-        let predicate = referrer_predicate(known.name, &mut |value| format!("'{value}'"));
-
-        write!(sql, " WHEN {predicate} THEN '{}'", known.name).expect("writes to memory");
-    }
-
-    sql + " ELSE " + otherwise + " END"
-}
-
-pub static LABEL_SQL: LazyLock<String> = LazyLock::new(|| label_sql(REFERRER_SQL));
 
 /// Rows keep the channel they were stored with, but the rules have changed since: the first version matched parts of
 /// names (it stored chatgpt.com as social), and new sources were added later. So reports give every known website its
 /// present channel. Direct, internal and campaign rows keep theirs.
-pub static CHANNEL_SQL: LazyLock<String> = LazyLock::new(|| {
-    let mut channels = String::new();
-    let mut assistants = Vec::new();
+fn channel_today<'a>(stored: &'a str, referrer: Option<&str>, utm_source: Option<&str>) -> &'a str {
+    let Some(referrer) = referrer else {
+        return stored;
+    };
 
-    for known in KNOWN {
-        let exact = known.exact.iter().map(|host| format!("referrer = '{host}'"));
-        let domains = known.domains.iter().map(|domain| format!("'.' || referrer LIKE '%.{domain}'"));
-        let matches = exact.chain(domains).collect::<Vec<_>>().join(" OR ");
+    match stored {
+        // A host that only looks like a known one, such as google.co.id, was matched when it was stored.
+        "other" | "search" | "social" => {
+            // Imported rows can have capitals.
+            let host = referrer.to_ascii_lowercase();
 
-        write!(channels, " WHEN {matches} THEN '{}'", known.channel.name()).expect("writes to memory");
-
-        if known.channel == Ai {
-            assistants.push(matches);
+            KNOWN.iter().find(|known| known.has_host(&host)).map_or(stored, |known| known.channel.name())
         }
+        // Assistants tag links with their own host, and a tagged view without a referrer stores the tag as its
+        // referrer. Such views were once campaigns. Their outbound clicks have no utm_source.
+        "campaign" if utm_source.is_none_or(|source| source == referrer) => tagged_channel(referrer).name(),
+        _ => stored,
     }
+}
 
-    let assistants = assistants.join(" OR ");
-    // Every label of a real host name has characters and does not start or end with a hyphen.
-    let dotted = "('.' || referrer || '.')";
+/// Whether a row came from `name`. `bind` puts a value in the statement and returns the SQL for it.
+pub fn referrer_predicate(name: &str, bind: &mut dyn FnMut(&str) -> String) -> String {
+    let value = bind(name);
 
-    // Assistants tag links with their own host, and a tagged view without a referrer stores the tag as its referrer.
-    // Such views were once campaigns. Their outbound clicks have no utm_source.
-    format!(
-        "CASE
-    WHEN source_group IN ('other', 'search', 'social') THEN CASE{channels} ELSE source_group END
-    WHEN source_group = 'campaign' AND COALESCE(utm_source, referrer) = referrer
-      AND referrer NOT GLOB '*[^a-z0-9.-]*' AND {dotted} NOT LIKE '%..%' AND {dotted} NOT LIKE '%.-%'
-      AND {dotted} NOT LIKE '%-.%' AND ({assistants}) THEN 'ai'
-    ELSE source_group
-  END"
-    )
-});
+    match hosts(name) {
+        None => format!("{REFERRER_SQL} = {value}"),
+        Some(Hosts::Itself) => format!("referrer_host({REFERRER_SQL}) = {value}"),
+        Some(Hosts::Known) => format!("known_source(referrer) IS {value}"),
+    }
+}
 
 /// Views of each source, and of each `part` such as a day. One source can have many hosts, such as google.com and
 /// google.co.id, so they are joined here, before a caller cuts the list. The inner query leaves one row for each
-/// host, because matching the names is slow.
+/// host, so each name is matched once.
 pub fn source_views_sql(events_where: &str, part: &str) -> String {
-    let (label, channel) = (&*LABEL_SQL, &*CHANNEL_SQL);
-
     format!(
-        "SELECT part, CASE WHEN channel IN ('direct', 'internal') THEN 'other' ELSE {label} END AS name,
+        "SELECT part, CASE WHEN channel IN ('direct', 'internal') THEN 'other' ELSE {LABEL_SQL} END AS name,
           channel, SUM(views) AS views
         FROM (
-          SELECT {part} AS part, referrer, {channel} AS channel, COUNT(*) AS views
+          SELECT {part} AS part, referrer, {CHANNEL_SQL} AS channel, COUNT(*) AS views
           FROM {events_where}
           GROUP BY 1, 2, 3
         ) GROUP BY 1, 2, 3"

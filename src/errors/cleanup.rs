@@ -65,9 +65,9 @@ async fn clean(app: &App, now: i64) -> rusqlite::Result<()> {
     // Those of a deleted project, when the delete stopped halfway.
     delete_issues(app, "?1 = 0 AND i.project_id NOT IN (SELECT id FROM projects)", 0).await?;
 
-    // Joining from the issues costs one seek for each issue instead of a scan of every daily row.
+    // From the issues it is one seek for each issue instead of a scan of every daily row. CROSS JOIN keeps that order.
     let old_days = "DELETE FROM issue_daily WHERE (issue_id, day) IN (
-      SELECT d.issue_id, d.day FROM issues i JOIN issue_daily d ON d.issue_id = i.id AND d.day < ?1 LIMIT ?2)";
+      SELECT d.issue_id, d.day FROM issues i CROSS JOIN issue_daily d ON d.issue_id = i.id AND d.day < ?1 LIMIT ?2)";
 
     while app.db.write(|tx| tx.execute(old_days, (first_day, DAILY_ROWS_PER_STEP as i64)))? == DAILY_ROWS_PER_STEP {
         tokio::task::yield_now().await;

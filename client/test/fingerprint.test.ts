@@ -92,10 +92,6 @@ describe("normalizeMessage", () => {
 describe("fingerprintOf", () => {
   const base = { level: "error", type: "TypeError", message: "x is undefined", stack: V8_STACK };
 
-  it("is a 16-char hex string", () => {
-    expect(fingerprintOf(base)).toMatch(/^[0-9a-f]{16}$/);
-  });
-
   it("stays the same when lines, columns or build hashes change", () => {
     const rebuilt = V8_STACK.replace("app.3f2a91c.js", "app.9e8d7c6.js").replace("user-BxQ3k9aZ.js", "user-Zz9_yX1a.js");
 

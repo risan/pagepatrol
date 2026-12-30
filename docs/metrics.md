@@ -4,12 +4,18 @@ What each number means, how it is counted, and what is stored. All data is in on
 
 ## What is stored for a page view
 
-- The page, the time, and the website or campaign that the visitor came from.
-- The country and city, the browser, the operating system, and the type of device.
-- The time on the page and how far the visitor scrolled.
-- A visitor hash that changes every day.
+- the page, the time, and the website or campaign that the visitor came from;
+- the country and city, the browser, the operating system, and the type of device;
+- the time on the page, and how far the visitor scrolled;
+- a visitor hash that changes every day.
 
-For a click on a button that you named, it stores the name with the same details.
+It also stores:
+
+- **Clicks on buttons that you named, and likes:** the name or the number, with the page, the place, the browser, and
+  the visitor hash.
+- **Clicks on links to other websites:** the hostname, and for GitHub also the owner and the repository. With the page,
+  the source, the place and the browser of the view, but no visitor hash.
+- **Visits to missing pages:** the address, and the page or website that linked there. Nothing about the visitor.
 
 It does not store the IP address or the full browser name (user agent) of a visitor, and it sets no cookies. Views stay
 until you delete the database.
@@ -23,8 +29,8 @@ tags, and the website that a visitor came from. A page such as `/invite/jane@exa
 [Imported data](setup.md#bring-over-the-data-of-pagepulse-or-ooops) stays as the old app stored it, so very old
 addresses there can still have the part after `?`.
 
-This page explains the technology. Whether you need consent or a privacy notice depends on your country, so check your
-own rules.
+> [!NOTE]
+> This page explains the technology. Whether you need consent or a privacy notice depends on the rules of your country.
 
 ## What is stored for an error
 
@@ -55,7 +61,7 @@ the view and like counters, the popular list, and the [public statistics page](d
 | **Views per visitor** | The average number of page views of one visitor. |
 | **Bounce rate** | The share of visitors with exactly one page view on the website, within the period. |
 | **Time on page** | How long the page was open and visible, on average. At most 30 minutes per view. |
-| **Likes** | All likes given. One visitor can add up to 10 likes per page and day. |
+| **Likes** | All likes given. One visitor can add up to 10 likes per page and day. A like has no source, so it is left out when you filter by a source or a campaign. |
 | **Live** | Visitors with a page view in the last 5 minutes. |
 
 Days and hours use the time zone of your browser. The visitor hash changes at midnight UTC, so one person can count
@@ -66,7 +72,9 @@ twice on one of your days.
 - **Scroll depth:** the farthest point that the reader reached, from 0 to 100%.
 - **Reading completion:** the share of views that reached at least 90% of the page and lasted at least 10 seconds. A
   short page can fit on one screen, so this is an estimate.
-- Not every view reports time and depth. Each report counts only those that do.
+- Not every view reports time and depth, such as a page of a single-page app that nobody scrolled. Each number counts only
+  the views that do.
+- Going back to a page that the browser kept open is no new view: its time goes on.
 
 ## Ways through a website
 
@@ -97,8 +105,8 @@ Several open tabs or a shared network can mix up these estimates.
 
 ## Limits
 
-- Each app can send 5,000 reports a day, make 200 new issues a day, and keep 2,000 issues. You can change these under
-  **Sites**, in the settings of the app. A report is one issue in a batch, with all its events there.
+- Each app can send 5,000 reports a day, make 200 new issues a day, and keep 2,000 issues. You can change these in its
+  settings, under **Sites**. The same error many times in one send is one report.
 - When the database is larger than `PAGEPATROL_MAX_DB_MB`, errors are only counted: no new issues and no details. Page
   views are always kept.
 - An issue without events for 90 days is deleted. An ignored issue stays while its days run.

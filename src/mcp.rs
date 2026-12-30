@@ -9,7 +9,7 @@ use axum::http::{Method, Request};
 use mcp_starter::server::{build_router, mcp_service};
 use mcp_starter::tools::{call_tool, error_result};
 use mcp_starter::work::Work;
-use mcp_starter::{ServiceInfo, oauth::OAuth, oauth::bcrypt_checker};
+use mcp_starter::{ServiceInfo, oauth::OAuth, oauth::SignIn, oauth::bcrypt_checker};
 use rmcp::handler::server::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock};
@@ -71,7 +71,7 @@ pub fn router(app: Shared, api: Router, work: Arc<Work>) -> Router {
         app.auth.store().clone(),
         &app.config.public_url,
         Arc::new(move || jiff::Timestamp::from_millisecond(clock()).unwrap_or(jiff::Timestamp::MAX)),
-        bcrypt_checker(),
+        SignIn::Password(bcrypt_checker()),
         work.clone(),
     );
     let public_url = app.config.public_url.clone();

@@ -1,5 +1,4 @@
 //! Websites and stored events for the tests of the traffic part.
-#![allow(dead_code)]
 
 use axum::body::Body;
 use axum::http::{HeaderValue, Request};

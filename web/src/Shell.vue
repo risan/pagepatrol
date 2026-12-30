@@ -13,6 +13,7 @@ const router = useRouter();
 const ready = ref(false);
 const loadError = ref('');
 const logoutError = ref('');
+const content = ref<HTMLElement>();
 
 const links = [
   { name: 'traffic', label: 'Traffic', pages: ['traffic'] },
@@ -73,6 +74,8 @@ void load();
 </script>
 
 <template>
+  <!-- A change of the address would go through the router, so the click only moves the focus. -->
+  <a class="skip-link" href="#content" @click.prevent="content?.focus()">Skip to content</a>
   <header class="topbar">
     <div class="topbar-inner">
       <RouterLink class="brand" :to="{ name: 'traffic', query: route.query }" aria-label="PagePatrol, traffic">
@@ -101,13 +104,13 @@ void load();
           </RouterLink>
         </nav>
         <button class="sign-out" type="button" aria-label="Log out" title="Log out" @click="logOut">
-          <LogOutIcon class="icon-16" aria-hidden="true" /><span class="sign-out-label">Log out</span>
+          <LogOutIcon class="icon-16" aria-hidden="true" /><span>Log out</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="app-main">
+  <main id="content" ref="content" class="app-main" tabindex="-1">
     <div v-if="logoutError" class="error-panel mb-3" role="alert">
       <p>{{ logoutError }}</p>
     </div>

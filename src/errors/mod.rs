@@ -3,7 +3,7 @@
 mod alerts;
 mod analytics;
 mod cleanup;
-mod client_version;
+pub mod client_version;
 mod context;
 mod ingest;
 pub mod issues;

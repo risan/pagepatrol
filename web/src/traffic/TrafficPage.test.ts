@@ -1,0 +1,201 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { router } from '../router';
+import { closeApp, openApp } from '../testing/app';
+import { breakdown, site } from '../testing/data';
+import { button, fakeApi, link, text, type, until, type Answer, type Call } from '../testing/dom';
+
+const shop = site('site-1', 'example.com');
+const blog = site('site-2', 'example.org');
+
+let answers: Record<string, (url: URL) => Answer>;
+let calls: Call[];
+/** Like the real one, it says what is near the screen only when a test says so. */
+let scrollDown: () => void;
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+        scrollDown = () => seen([{ isIntersecting: true }]);
+      }
+
+      observe() {}
+      disconnect() {}
+    },
+  );
+  answers = {
+    '/me': () => ({ public_url: '' }),
+    '/sites': () => ({ sites: [shop, blog] }),
+    '/errors/projects': () => ({ projects: [] }),
+    '/live': () => ({ live: 1 }),
+    '/breakdown': (url) => breakdown(url.searchParams.get('site')!),
+  };
+  calls = fakeApi(answers);
+});
+
+afterEach(() => {
+  closeApp();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const views = () => document.querySelector('.dashboard-stack')?.textContent ?? '';
+const reports = () => calls.filter(({ url }) => url.includes('/breakdown?'));
+const query = () => router.currentRoute.value.query;
+
+it.each([
+  ['/dashboard', { site: 'all' }],
+  ['/dashboard?device=Mobile&page=/a', { site: 'all', device: 'Mobile' }],
+  ['/dashboard?site=example.org&page=/a', { site: 'site-2', page: '/a' }],
+  ['/dashboard?site=gone&page=/a&device=Mobile', { site: 'all', device: 'Mobile' }],
+])('goes from %s to a valid site', async (path, expected) => {
+  await openApp(path);
+  await until(() => expect(query()).toMatchObject(expected));
+  expect(Object.keys(query())).not.toContain(Object.keys(expected).includes('page') ? 'gone' : 'page');
+});
+
+it('shows the numbers of the newest question only, and keeps them when a refresh fails', async () => {
+  const slow = Promise.withResolvers<object>();
+  answers['/breakdown'] = (url) =>
+    url.searchParams.get('period') === '30d' ? slow.promise : breakdown('site-1', 1234);
+  await openApp('/dashboard?site=site-1&period=30d');
+  await until(() => expect(reports()).toHaveLength(1));
+  await router.push('/dashboard?site=site-1&period=7d');
+  await until(() => expect(views()).toContain('1,234'));
+  slow.resolve(breakdown('site-1', 5678));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(views()).not.toContain('5,678');
+
+  answers['/breakdown'] = () => Response.json({ error: 'Try later' }, { status: 500 });
+  document.querySelector<HTMLButtonElement>('.refresh-button')!.click();
+  await until(() => expect(text()).toContain('Try later'));
+  expect(views()).toContain('1,234');
+});
+
+it('reads old numbers again when the tab is shown, without a sign of loading', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  let count = 1234;
+  answers['/breakdown'] = () => breakdown('site-1', count);
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(views()).toContain('1,234'));
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(reports()).toHaveLength(1);
+
+  vi.setSystemTime(Date.now() + 6 * 60_000);
+  count = 5678;
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  await until(() => expect(views()).toContain('5,678'));
+  expect(reports()).toHaveLength(2);
+  // One for the page, and one for the tab.
+  expect(calls.filter(({ url }) => url.includes('/live?'))).toHaveLength(3);
+});
+
+it('keeps the focus on a filter while its numbers load, but no action of the old report', async () => {
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(views()).toContain('Visitors'));
+  answers['/breakdown'] = () => new Promise(() => {});
+  await router.push('/dashboard?site=site-1&device=Mobile');
+  await until(() => expect(document.querySelector('.dashboard-stack[aria-busy="true"]')).not.toBeNull());
+  expect(document.querySelector('[inert]')).toBeNull();
+
+  const data = document.querySelector<HTMLElement>('.dashboard-stack [aria-label="View data"]')!;
+  data.focus();
+  data.click();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(document.activeElement).toBe(data);
+  expect(document.querySelector('dialog')).toBeNull();
+});
+
+it('writes one of a thing in the singular', async () => {
+  await openApp('/dashboard?site=site-1');
+  await until(() =>
+    expect(document.querySelector('[aria-label="1 visitor online in the last five minutes"]')).not.toBeNull(),
+  );
+  scrollDown();
+  await until(() => expect(text()).toContain('1 page view'));
+  // "0 of 1 page views" is right.
+  expect(text()).not.toMatch(/(?<!of )\b1 (page )?views\b/);
+});
+
+it('loads the audience section only near the screen, and then names each city for a screen reader', async () => {
+  answers['/breakdown'] = () => breakdown('site-1', 1, { cities: [{ city: 'London', country: 'GB', views: 1 }] });
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(document.querySelector('.audience-slot')).not.toBeNull());
+  expect(document.querySelector('.audience-slot')!.children).toHaveLength(0);
+  scrollDown();
+  await until(() => expect(text()).toContain('London'));
+  const labels = [...document.querySelectorAll('.audience-slot button')].map((item) => item.getAttribute('aria-label'));
+  expect(labels.filter((label) => label?.includes('London'))).not.toHaveLength(0);
+  expect(labels.join(' ')).not.toContain('GB:London');
+});
+
+it('hides the point of the chart when the mouse leaves after a click, and keeps the one that was tapped', async () => {
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(document.querySelector('.chart-canvas')).not.toBeNull());
+  const chart = document.querySelector<SVGElement>('.chart-canvas')!;
+  const tooltip = () => document.querySelector('.chart-tooltip');
+  const leave = (pointerType: string) => chart.dispatchEvent(new PointerEvent('pointerleave', { pointerType }));
+
+  chart.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse' }));
+  chart.focus();
+  await until(() => expect(tooltip()).not.toBeNull());
+  leave('touch');
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(tooltip()).not.toBeNull();
+  leave('mouse');
+  await until(() => expect(tooltip()).toBeNull());
+});
+
+it('shows one tooltip for all cells of the heatmap', async () => {
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(document.querySelector('[data-heat-cell="0-9"]')).not.toBeNull());
+  const tooltip = () => document.querySelector('.heatmap-tooltip')?.textContent?.trim();
+  document.querySelector('[data-heat-cell="0-9"]')!.dispatchEvent(new PointerEvent('pointerenter'));
+  await until(() => expect(tooltip()).toBe('Monday, 09:00–10:00 · 1 view'));
+  document.querySelector<HTMLElement>('[data-heat-cell="1-0"]')!.focus();
+  await until(() => expect(tooltip()).toBe('Tuesday, 00:00–01:00 · 0 views'));
+  expect(document.querySelectorAll('.heatmap-tooltip')).toHaveLength(1);
+});
+
+it('loads the calendar when it opens, with the dates of the report, and applies them', async () => {
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(button('Custom dates')).toBeDefined());
+  button('Custom dates').click();
+  await until(() => expect(button('Apply dates')).toBeDefined());
+  expect(document.querySelector('.selection')!.textContent).toContain('Dec 24, 2026');
+  button('Apply dates').click();
+  await until(() => expect(query()).toMatchObject({ period: 'custom', from: '2026-12-24', to: '2026-12-25' }));
+  await until(() => expect(button('Apply dates')).toBeUndefined());
+});
+
+it.each([
+  ['a finger', true],
+  ['a mouse', false],
+])('keeps the keyboard away after a page is chosen with %s', async (_, coarse) => {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: coarse } as MediaQueryList);
+  answers['/pages'] = () => ({ pages: [{ slug: 'about', path: '/about' }], has_more: false });
+  await openApp('/dashboard?site=site-1');
+  await until(() => expect(document.querySelector('input[role="combobox"]')).not.toBeNull());
+  const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+  input.focus();
+  // Past the pause that the finder waits for before it searches.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  type(input, 'abo');
+  await vi.advanceTimersByTimeAsync(1000);
+  vi.useRealTimers();
+  await until(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+  document.querySelector<HTMLElement>('[role="option"]')!.click();
+  await until(() => expect(query().page).toBe('about'));
+  expect(document.activeElement === input).toBe(!coarse);
+});
+
+it('leads to the Errors page of a site with the same period', async () => {
+  await openApp('/dashboard?site=site-1&period=90d');
+  await until(() => expect(link('Errors')).toBeDefined());
+  expect(link('Errors').getAttribute('href')).toContain('period=90d');
+});

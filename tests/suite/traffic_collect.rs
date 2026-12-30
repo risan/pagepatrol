@@ -1,13 +1,10 @@
 //! What websites send, the counters they read, the list of websites and the public page.
 
-mod common;
-mod traffic_seed;
-
+use crate::common::TestApp;
+use crate::traffic_seed::*;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use common::TestApp;
 use serde_json::{Value, json};
-use traffic_seed::*;
 
 const NOW: &str = "2026-12-20T12:00:00Z";
 
@@ -354,6 +351,14 @@ async fn public_addresses_answer_other_websites() {
         assert_eq!(reply.headers["access-control-allow-origin"], "*");
     }
 
+    for (method, status) in [("OPTIONS", 204), ("POST", 404), ("GET", 200)] {
+        let request = Request::builder().method(method).uri("/script.js").body(Body::empty()).unwrap();
+        let reply = test.send(request).await;
+
+        assert_eq!(reply.status, status, "{method}");
+        assert_eq!(reply.headers["access-control-allow-origin"], "*", "{method}");
+    }
+
     assert_eq!(test.get("/api/v1/health").await.json(), json!({ "status": "ok", "time": "2026-12-20T12:00:00.000Z" }));
 
     run(&test.app, "ALTER TABLE page_stats RENAME TO broken");
@@ -369,7 +374,7 @@ async fn public_addresses_answer_other_websites() {
 async fn websites_read_their_counters() {
     let mut test = TestApp::with(|config| config.default_site = "example.com".to_string()).await;
 
-    test.log_in(common::PASSWORD).await;
+    test.log_in(crate::common::PASSWORD).await;
     add_site(&test.app, "example.com", "Example");
     run(
         &test.app,
@@ -401,8 +406,40 @@ async fn websites_read_their_counters() {
             { "slug": "/blog/b", "views": 7, "likes": 0 }, { "slug": "blog/a", "views": 5, "likes": 1 },
         ] })
     );
-    assert_eq!(get("/api/v1/popular?site=example.com&limit=1").await["pages"][0]["slug"], "blogs");
+
+    run(
+        &test.app,
+        "INSERT INTO page_stats (site, slug, views, updated_at)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 110)
+        SELECT (SELECT id FROM sites), 'page-' || i, 1, '' FROM n",
+    );
+
+    for (limit, pages) in [("1", 1), ("0", 1), ("2.9", 2), ("1000", 100), ("many", 10)] {
+        let list = get(&format!("/api/v1/popular?site=example.com&limit={limit}")).await;
+
+        assert_eq!(list["pages"].as_array().unwrap().len(), pages, "{limit}");
+        assert_eq!(list["pages"][0]["slug"], "blogs");
+    }
+
     assert_eq!(test.get("/api/v1/popular?site=example.com").await.headers["cache-control"], "no-store");
+}
+
+#[tokio::test]
+async fn one_address_cannot_ask_too_often() {
+    let test = owner_at(NOW).await;
+
+    run(&test.app, "UPDATE sites SET popular = 1, public_stats = 1");
+
+    for path in ["/api/v1/popular?site=example.com", "/public/example.com"] {
+        for _ in 0..120 {
+            assert_eq!(test.get(path).await.status, 200, "{path}");
+        }
+
+        assert_eq!(test.get(path).await.status, 429, "{path}");
+    }
+
+    test.advance(MINUTE);
+    assert_eq!(test.get("/public/example.com").await.status, 200);
 }
 
 #[tokio::test]
@@ -508,6 +545,13 @@ async fn the_public_page_shows_no_secrets() {
     // The same answer for a site that does not exist.
     assert_eq!(off.text(), get("/public/nope.com").await.text());
     run(&test.app, "UPDATE sites SET public_stats = 1");
+    // Another request is making the first numbers.
+    run(
+        &test.app,
+        "INSERT INTO public_reports (site, period, refresh_at) VALUES ('example.com', '7d', '2026-12-20 12:01:00')",
+    );
+    assert_eq!(get("/public/example.com/?period=7d").await.status, 503);
+    run(&test.app, "DELETE FROM public_reports");
 
     let page = get("/public/example.com/?period=7d").await;
     let html = page.text();
@@ -601,21 +645,4 @@ async fn a_huge_body_is_refused_as_any_other() {
     }
 
     assert_eq!(post("/dashboard/api/login").await.json(), json!({ "error": "Wrong password" }));
-}
-
-#[tokio::test]
-async fn other_websites_may_load_the_tracker() {
-    let test = TestApp::new().await;
-    let call = async |method: &str| {
-        test.send(Request::builder().method(method).uri("/script.js").body(Body::empty()).unwrap()).await
-    };
-
-    for (method, status) in [("OPTIONS", 204), ("POST", 404)] {
-        let reply = call(method).await;
-
-        assert_eq!(reply.status, status, "{method}");
-        assert_eq!(reply.headers["access-control-allow-origin"], "*", "{method}");
-    }
-
-    assert_eq!(call("GET").await.headers["access-control-allow-methods"], "GET, POST, OPTIONS");
 }

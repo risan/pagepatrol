@@ -203,7 +203,7 @@ pub fn quantity(count: i64, noun: &str) -> String {
 }
 
 pub fn time(config: &Config, at: i64) -> String {
-    let at = Timestamp::from_millisecond(at).unwrap_or_default().to_zoned(config.time_zone.clone());
+    let at = Timestamp::from_millisecond(at).unwrap_or_default().to_zoned_datetime(config.time_zone.clone());
 
     at.strftime("%-d %b, %H:%M").to_string()
 }

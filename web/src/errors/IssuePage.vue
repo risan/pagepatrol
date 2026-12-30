@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue';
 import { api, errorText } from '../api';
@@ -21,18 +21,29 @@ const props = defineProps<{ id: string }>();
 const route = useRoute();
 const router = useRouter();
 const path = `/dashboard/api/errors/issues/${props.id}`;
-const { data, error, refresh } = useResource<IssueDetails>(() => path);
+const { data, error, kept, refresh, change: showChange, forget } = useResource<IssueDetails>(() => path);
 const issue = computed(() => data.value?.issue);
 const sampleIndex = ref(0);
 const sample = computed(() => data.value?.samples[sampleIndex.value]);
 const list = computed(() => ({ name: 'errors', query: route.query }));
 
+watch(
+  issue,
+  (shown) => {
+    if (shown) {
+      document.title = `${issueTitle(shown)}: ${shown.message} · PagePatrol`;
+    }
+  },
+  { immediate: true },
+);
+
 const busy = ref(false);
+const locked = computed(() => busy.value || kept.value);
 const changeError = ref('');
 const deleting = ref(false);
 
 function patchIssue(changes: Partial<IssueDetails['issue']>): void {
-  data.value = { ...data.value!, issue: { ...issue.value!, ...changes } };
+  showChange({ ...data.value!, issue: { ...issue.value!, ...changes } });
 }
 
 async function changeStatus(change: StatusChange): Promise<void> {
@@ -54,6 +65,7 @@ async function changeStatus(change: StatusChange): Promise<void> {
 
 async function deleteIssue(): Promise<void> {
   await api(path, { method: 'DELETE' });
+  forget();
   await router.replace(list.value);
 }
 
@@ -99,7 +111,7 @@ const times = computed(() =>
         { label: 'Last seen', time: issue.value.last_seen },
         { label: 'Came back', time: issue.value.regressed_at },
         { label: 'Ignore ended', time: issue.value.ignore_ended_at },
-        { label: 'Sudden growth', time: issue.value.grown_at },
+        { label: 'Growing', time: issue.value.grown_at },
       ].flatMap(({ label, time }) => (time ? [{ label, time }] : []))
     : [],
 );
@@ -151,7 +163,7 @@ const releases = computed(() => {
             <button
               class="btn btn-primary"
               type="button"
-              :disabled="busy"
+              :disabled="locked"
               @click="changeStatus({ status: 'resolved' })"
             >
               Resolve
@@ -161,7 +173,7 @@ const releases = computed(() => {
               class="btn"
               type="button"
               title="For a fix that is not live yet: events from the releases known now do not reopen the issue"
-              :disabled="busy"
+              :disabled="locked"
               @click="changeStatus({ status: 'resolved', next_release: true })"
             >
               Resolve in next release
@@ -171,18 +183,18 @@ const releases = computed(() => {
             v-if="issue.status !== 'open'"
             class="btn"
             type="button"
-            :disabled="busy"
+            :disabled="locked"
             @click="changeStatus({ status: 'open' })"
           >
             Reopen
           </button>
-          <IgnoreMenu v-if="issue.status !== 'ignored'" :disabled="busy" @change="changeStatus" />
+          <IgnoreMenu v-if="issue.status !== 'ignored'" :disabled="locked" @change="changeStatus" />
           <button
             class="btn btn-danger"
             type="button"
             aria-label="Delete issue"
             title="Delete issue"
-            :disabled="busy"
+            :disabled="locked"
             @click="deleting = true"
           >
             <Trash2Icon :size="15" aria-hidden="true" />
@@ -219,7 +231,12 @@ const releases = computed(() => {
             </button>
           </div>
         </div>
-        <EventSample v-if="sample" :key="sample.slot" :sample="sample" :project-id="issue.project_id" />
+        <EventSample
+          v-if="sample"
+          :key="`${sample.slot}:${sample.ts}`"
+          :sample="sample"
+          :project-id="issue.project_id"
+        />
         <div v-else class="message-panel">
           <p class="message-copy">The events were counted, but the details of none of them are stored.</p>
         </div>
@@ -279,6 +296,7 @@ const releases = computed(() => {
                   class="text-button"
                   type="button"
                   :aria-label="issue.fix_ref ? 'Edit the linked fix' : 'Link a fix'"
+                  :disabled="kept"
                   @click="editFix"
                 >
                   {{ issue.fix_ref ? 'Edit' : 'Link a fix' }}

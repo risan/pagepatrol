@@ -36,7 +36,7 @@ import {
 } from '@lucide/vue';
 import AudienceRows, { type AudienceRow } from './AudienceRows.vue';
 import type { Breakdown } from '../shared/types';
-import { countryName, formatDuration, formatNumber, formatShare } from '../format';
+import { countOf, countryName, formatDuration, formatShare } from '../format';
 import { pickFilters } from './saved-filters';
 
 const props = defineProps<{ data: Breakdown }>();
@@ -680,7 +680,7 @@ function categoryLabel(key: GroupKey, name: string): string {
                 text="Color shows page views by country. A visitor can contribute multiple views. Hover over a country or city in the lists to focus the globe."
               />
             </div>
-            <p class="audience-card-description">{{ formatNumber(countryTotalViews) }} page views</p>
+            <p class="audience-card-description">{{ countOf(countryTotalViews, 'page view') }}</p>
           </div>
 
           <div v-if="mapFeatures" class="zoom-controls" role="group" aria-label="Globe controls">
@@ -752,7 +752,6 @@ function categoryLabel(key: GroupKey, name: string): string {
             />
             <circle
               v-if="cityMarker"
-              class="city-hit-area"
               cx="200"
               cy="200"
               r="12"
@@ -781,7 +780,7 @@ function categoryLabel(key: GroupKey, name: string): string {
             :style="{ left: `${mapTooltipPosition.left}px`, top: `${mapTooltipPosition.top}px` }"
           >
             <strong>{{ mapTooltipShape.name }}</strong>
-            <span>{{ formatNumber(mapTooltipShape.views) }} page views</span>
+            <span>{{ countOf(mapTooltipShape.views, 'page view') }}</span>
             <span>{{ formatShare(mapTooltipShape.views, data.summary.views) }} of all views</span>
           </div>
         </div>
@@ -789,7 +788,7 @@ function categoryLabel(key: GroupKey, name: string): string {
         <p class="globe-label" role="status">
           <strong v-if="highlighted">
             <span :class="{ 'sr-only': cityMarker && cityTooltipOpen }">{{ highlighted.name }} · </span>
-            {{ formatNumber(highlighted.views) }} {{ highlighted.views === 1 ? 'view' : 'views' }}
+            {{ countOf(highlighted.views, 'view') }}
             <span v-if="countryFallback"> · {{ highlighted.detail }} center</span>
           </strong>
           <span>Drag to rotate</span>
@@ -965,8 +964,7 @@ function categoryLabel(key: GroupKey, name: string): string {
   outline: none;
 }
 
-.map-country:hover,
-.map-country:focus-visible {
+.map-country:hover {
   stroke: var(--ink);
   stroke-width: 1.6px;
 }
@@ -1075,18 +1073,6 @@ function categoryLabel(key: GroupKey, name: string): string {
   text-underline-offset: 2px;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .audience-breakdown-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1098,12 +1084,6 @@ function categoryLabel(key: GroupKey, name: string): string {
 @media (max-width: 720px) {
   .audience-breakdown-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .map-country {
-    transition: none;
   }
 }
 </style>

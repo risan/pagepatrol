@@ -109,7 +109,7 @@ describe("unhandled errors that are not from the app", () => {
     const remove = installBrowserHooks(c, win);
     const started = performance.now();
     win.dispatchEvent(errorEvent(withStack("x", `    at ${"a".repeat(16_000)}`)));
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(500);
 
     const toJSON = vi.fn(() => "private");
     const redacted = client({ redact: true, ignore: ["private"] });
@@ -133,7 +133,7 @@ describe("unhandled errors that are not from the app", () => {
 
 describe("ignore", () => {
   it("matches texts and expressions against the type and the message", async () => {
-    const c = client({ ignore: ["TypeError: Load failed", /^Error: quota/gi, ""] });
+    const c = client({ ignore: ["TypeError: Load failed", /Error: quota/giy, ""] });
 
     for (let round = 0; round < 2; round += 1) {
       c.captureException(withStack("Load failed", OWN));

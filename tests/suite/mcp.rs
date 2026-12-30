@@ -1,8 +1,6 @@
-mod common;
-
+use crate::common::{Reply, TestApp};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use common::{Reply, TestApp};
 use mcp_starter::test_support::store_bearer;
 use serde_json::{Value, json};
 

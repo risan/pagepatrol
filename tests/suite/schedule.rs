@@ -1,8 +1,6 @@
 //! The scheduled work as a whole: what is due is done once, also after a late step, a failure or a restart.
 
-mod common;
-
-use common::{START, TestApp};
+use crate::common::{START, TestApp};
 use pagepatrol::server::run_due;
 
 const HOUR: i64 = 3_600_000;

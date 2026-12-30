@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { displayCellValue, fuzzyMatches, gridCsvRows } from './data-grid';
+import { displayCellValue, gridCsvRows, matchesSearch } from './data-grid';
 
 describe('analytics grid helpers', () => {
-  it('matches fuzzy text across searchable cell values', () => {
-    expect(fuzzyMatches(['newsletter', 'email campaign'], 'newsltr')).toBe(true);
-    expect(fuzzyMatches(['newsletter', 'email campaign'], 'social')).toBe(false);
-  });
-
-  it('matches empty search without filtering rows', () => {
-    expect(fuzzyMatches(['anything'], '  ')).toBe(true);
+  it('finds every word in the texts of a row, and never in its numbers', () => {
+    const row = ['Newsletter', 'Email campaign', 2026, null, 'Café'];
+    expect(['', '  ', 'news', 'CAMPAIGN news ', 'cafe'].map((query) => matchesSearch(row, query))).toEqual(
+      Array(5).fill(true),
+    );
+    expect(['newsltr', 'news social', '2026'].map((query) => matchesSearch(row, query))).toEqual(Array(3).fill(false));
   });
 
   it('exports the result order with raw counts and formatted report columns', () => {

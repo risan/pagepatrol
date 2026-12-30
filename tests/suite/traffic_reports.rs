@@ -1,11 +1,8 @@
 //! The numbers of the reports, on the data and with the results of the old worker's tests.
 
-mod common;
-mod traffic_seed;
-
-use common::TestApp;
+use crate::common::TestApp;
+use crate::traffic_seed::*;
 use serde_json::{Value, json};
-use traffic_seed::*;
 
 /// A Sunday.
 const NOW: &str = "2026-12-20T12:00:00Z";
@@ -362,8 +359,7 @@ async fn pages_sources_and_devices_compare_with_the_period_before() {
 #[tokio::test]
 async fn old_rows_get_the_channel_of_today() {
     let test = owner_at(NOW).await;
-
-    for (referrer, stored, channel, name) in [
+    let rows = [
         // The first version matched "t.co" inside the name.
         ("chatgpt.com", "social", "ai", "ChatGPT"),
         ("gemini.google.com", "search", "ai", "Gemini"),
@@ -372,21 +368,37 @@ async fn old_rows_get_the_channel_of_today() {
         ("l.threads.com", "other", "social", "Threads"),
         ("ya.ru", "other", "search", "Yandex"),
         ("google.co.id", "search", "search", "Google"),
+        ("WWW.GitHub.com", "other", "social", "GitHub"),
         ("notchatgpt.com", "other", "other", "notchatgpt.com"),
         ("reddit.com", "campaign", "campaign", "Reddit"),
-        ("chatgpt.com", "campaign", "ai", "ChatGPT"),
-        ("promo..chatgpt.com", "campaign", "campaign", "ChatGPT"),
+        ("claude.ai", "campaign", "ai", "Claude"),
+        ("promo..perplexity.ai", "campaign", "campaign", "Perplexity"),
         ("", "other", "other", "other"),
-    ] {
-        run(&test.app, "DELETE FROM events");
-        seed(&test.app, &[json!({ "ago": HOUR, "referrer": referrer, "group": stored })]);
+    ];
 
-        let data = report(&test, "period=7d").await;
+    seed(&test.app, &rows.map(|(referrer, stored, ..)| json!({ "ago": HOUR, "referrer": referrer, "group": stored })));
 
-        assert_eq!(data["referrers"], json!([{ "name": name, "channel": channel, "views": 1, "previous_views": 0 }]));
-        assert_eq!(report(&test, &format!("channel={channel}")).await["summary"]["views"], 1, "{referrer}");
-        assert_eq!(report(&test, &format!("excludeChannel={channel}")).await["summary"]["views"], 0, "{referrer}");
+    let data = report(&test, "period=7d").await;
+    let referrers = data["referrers"].as_array().unwrap();
+
+    assert_eq!(referrers.len(), rows.len());
+
+    for (referrer, _, channel, name) in rows {
+        let row = json!({ "name": name, "channel": channel, "views": 1, "previous_views": 0 });
+
+        assert!(referrers.contains(&row), "{referrer}");
         assert_eq!(report(&test, &format!("referrer={name}&channel={channel}")).await["summary"]["views"], 1);
+    }
+
+    for channel in ["ai", "search", "social", "campaign", "other"] {
+        let views = rows.iter().filter(|row| row.2 == channel).count();
+
+        assert_eq!(report(&test, &format!("channel={channel}")).await["summary"]["views"], views, "{channel}");
+        assert_eq!(
+            report(&test, &format!("excludeChannel={channel}")).await["summary"]["views"],
+            rows.len() - views,
+            "{channel}"
+        );
     }
 }
 

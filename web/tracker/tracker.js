@@ -256,7 +256,23 @@
       return sendWithView('/api/v1/clicks', { name: name });
     };
 
-    publish({ pageview: pageview, like: like, click: click, stats: stats, last: none() });
+    // A page that the browser only prepared counts once, when somebody opens it.
+    var waiting = null;
+    var whenOpened = function () {
+      waiting = waiting || opened.then(pageview).catch(none);
+      api.last = waiting;
+      return waiting;
+    };
+
+    publish({
+      pageview: function () {
+        return document.prerendering ? whenOpened() : pageview();
+      },
+      like: like,
+      click: click,
+      stats: stats,
+      last: none(),
+    });
 
     // Resolves at once, or when a prerendered page is opened.
     var opened = new Promise(function (resolve) {
@@ -379,7 +395,8 @@
     var onNavigate = function () {
       setTimeout(function () {
         try {
-          if (location.pathname === lastPath) {
+          // Until somebody opens a page that the browser only prepared, nothing counts. Then its path of that moment does.
+          if (document.prerendering || location.pathname === lastPath) {
             return;
           }
 
@@ -396,6 +413,6 @@
     };
     window.addEventListener('popstate', onNavigate);
 
-    api.last = opened.then(pageview).catch(none);
+    whenOpened();
   } catch {}
 })();

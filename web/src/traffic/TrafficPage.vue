@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ChevronLeftIcon,
@@ -12,6 +12,7 @@ import {
   BugIcon,
 } from '@lucide/vue';
 import { api, errorText } from '../api';
+import { refreshWhenStale } from '../resource';
 import {
   BREAKDOWN_FILTER_KEYS,
   breakdownRequestKey,
@@ -26,15 +27,16 @@ import {
   queryString,
   siteQuery,
 } from '../dashboard-data';
-import { capitalize, countryName, formatNumber, PERIOD_WORDS } from '../format';
+import { capitalize, countOf, countryName, formatNumber, PERIOD_WORDS } from '../format';
 import { ALL_SITES } from '../shared/all-sites';
 import { CHANNEL_LABELS } from '../shared/channels';
 import type { Breakdown, Period } from '../shared/types';
-import { entries, entryOfQuery, reloadWorkspace, sites, trafficQuery } from '../workspace';
+import { entryOfQuery, reloadWorkspace, sites, trafficQuery } from '../workspace';
 import Acquisition from './Acquisition.vue';
 import CopyReport from './CopyReport.vue';
 import CustomDates from './CustomDates.vue';
 import Engagement from './Engagement.vue';
+import LazyAudience from './LazyAudience.vue';
 import MissingPages from './MissingPages.vue';
 import Overview from './Overview.vue';
 import PageFinder from './PageFinder.vue';
@@ -43,8 +45,6 @@ import ReaderBehavior from './ReaderBehavior.vue';
 import type { Filters } from './saved-filters';
 import SavedFilters from './SavedFilters.vue';
 import Stats from './Stats.vue';
-
-const Audience = defineAsyncComponent(() => import('./Audience.vue'));
 
 const route = useRoute();
 const router = useRouter();
@@ -80,8 +80,9 @@ const filterLabels: Record<ReportFilterKey, string> = {
   excludeCity: 'Excluded city',
 };
 const requestSequence = createRequestSequence();
+let reading = new AbortController();
 
-const data = ref<Breakdown | null>(null);
+const data = shallowRef<Breakdown | null>(null);
 const loading = ref(false);
 const loadError = ref<string | null>(null);
 const dataLoadedAt = ref<number | null>(null);
@@ -104,7 +105,7 @@ const appOnly = computed(() => {
 });
 const activeSite = computed(() => {
   if (queryString(reportQuery.value, 'site') === ALL_SITES && sites.value.length > 1) {
-    return { id: ALL_SITES, title: 'All projects' };
+    return { id: ALL_SITES, title: 'All sites' };
   }
 
   const site = entryOfQuery(reportQuery.value)?.site;
@@ -122,6 +123,12 @@ const reportFilters = computed(() => {
   }
 
   return filters;
+});
+/** To the setup code of the site. A report over all sites has no single one. */
+const setupLink = computed(() => {
+  const id = activeSite.value?.id;
+
+  return { name: 'sites', query: id === ALL_SITES ? route.query : { ...route.query, setup: id } };
 });
 const noReportData = computed(() =>
   Boolean(
@@ -177,7 +184,7 @@ function channelName(channel: string): string {
 function displayFilterValue(key: ReportFilterKey, value: string): string {
   if (key === 'page' || key === 'excludePage') {
     const slug = value.replace(/^slug:/, '');
-    // Over all projects, it starts with the name of the site.
+    // Over all sites, it starts with the name of the site.
     return slug.startsWith('/') || activeSite.value?.id === ALL_SITES ? slug : '/' + slug;
   }
 
@@ -214,20 +221,26 @@ function siteQueryIsCanonical(): boolean {
     return false;
   }
 
-  const firstSite = entries.value.find((entry) => entry.site)!;
-  const selected = activeSite.value ?? firstSite;
+  const selected = activeSite.value?.id ?? (sites.value.length > 1 ? ALL_SITES : sites.value[0].id);
+  const named = queryString(reportQuery.value, 'site');
 
-  if (queryString(reportQuery.value, 'site') !== selected.id) {
-    void router.replace({ query: siteQuery(route.query, selected.id) });
-    return false;
+  if (named === selected) {
+    return true;
   }
 
-  return true;
+  // Under its domain, or as the only one, it is still the same site, and the filters stay. A page of an address without
+  // a site belongs to one that is not known, so it cannot stay in a report over all of them.
+  const same = entryOfQuery(reportQuery.value)?.id === selected || (!named && selected !== ALL_SITES);
+  const query = same ? patchQuery(route.query, { site: selected }) : siteQuery(route.query, selected);
+  void router.replace({ query });
+  return false;
 }
 
-async function loadBreakdown(): Promise<void> {
+/** A quiet load changes nothing on the page until a new report is there. */
+async function loadBreakdown(quiet = false): Promise<void> {
   if (!siteQueryIsCanonical()) {
     requestSequence.invalidate();
+    reading.abort();
     loading.value = false;
     data.value = null;
     loadError.value = null;
@@ -239,26 +252,39 @@ async function loadBreakdown(): Promise<void> {
     dataLoadedAt.value = null;
   }
 
-  void loadLive();
+  // The tab reads this count itself when it is shown again, which is also when a quiet load happens.
+  if (!quiet) {
+    void loadLive();
+  }
+
   const request = requestSequence.begin();
+  // The server makes one report at a time, so it must stop with one that nobody waits for.
+  reading.abort();
+  reading = new AbortController();
   const requested = breakdownRequestKey(reportQuery.value);
-  loading.value = true;
-  loadError.value = null;
+
+  if (!quiet) {
+    loading.value = true;
+    loadError.value = null;
+  }
 
   try {
-    const breakdown = await api<Breakdown>(buildBreakdownUrl(reportQuery.value, localTimezoneOffset()));
+    const breakdown = await api<Breakdown>(buildBreakdownUrl(reportQuery.value, localTimezoneOffset()), {
+      signal: reading.signal,
+    });
 
     if (!requestSequence.isCurrent(request)) {
       return;
     }
 
     data.value = breakdown;
+    loadError.value = null;
     shownReport = requested;
     const generated = Date.parse(breakdown.generated_at);
     dataLoadedAt.value = Number.isFinite(generated) ? generated : Date.now();
     loading.value = false;
   } catch (error) {
-    if (!requestSequence.isCurrent(request)) {
+    if (!requestSequence.isCurrent(request) || quiet) {
       return;
     }
 
@@ -298,9 +324,17 @@ function refreshLiveWhenVisible() {
   }
 }
 
+/** The report shown while another one loads is not the one of the address. The focus can stay in it, but not act. */
+function holdWhileLoading(event: Event): void {
+  if (loading.value && (!(event instanceof KeyboardEvent) || ['Enter', ' '].includes(event.key))) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
 function updateFilter(patch: Record<string, string | null>) {
   // Page selections carry stored slugs. A leading or trailing slash would otherwise be parsed as a pasted path.
-  // Over all projects, every name looks like a path.
+  // Over all sites, every name looks like a path.
   if (patch.page && (activeSite.value?.id === ALL_SITES || patch.page.startsWith('/') || patch.page.endsWith('/'))) {
     patch = { ...patch, page: 'slug:' + patch.page };
   }
@@ -354,7 +388,15 @@ async function selectSite(siteId: string) {
   void router.push({ query: siteQuery(route.query, siteId) });
 }
 
-watch(() => breakdownRequestKey(reportQuery.value), loadBreakdown, { flush: 'post', immediate: true });
+watch(
+  () => breakdownRequestKey(reportQuery.value),
+  () => loadBreakdown(),
+  { flush: 'post', immediate: true },
+);
+refreshWhenStale(
+  () => (loading.value ? null : dataLoadedAt.value),
+  () => void loadBreakdown(true),
+);
 
 onMounted(() => {
   clockTimer = window.setInterval(() => {
@@ -365,6 +407,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  requestSequence.invalidate();
+  reading.abort();
+
   if (clockTimer !== null) {
     window.clearInterval(clockTimer);
   }
@@ -385,7 +430,7 @@ onBeforeUnmount(() => {
         :key="period.key"
         class="period-tab"
         :to="{
-          query: patchQuery(route.query, { period: period.key, from: null, to: null, back: null }),
+          query: patchQuery(route.query, { period: period.key, days: null, from: null, to: null, back: null }),
         }"
         :aria-current="currentPeriod === period.key ? 'page' : undefined"
         :title="capitalize(PERIOD_WORDS[period.key].now)"
@@ -400,7 +445,7 @@ onBeforeUnmount(() => {
       v-if="live !== null"
       class="online-status topbar-live-status"
       :data-zero="live === 0"
-      :aria-label="`${formatNumber(live)} visitors online in the last five minutes`"
+      :aria-label="`${countOf(live, 'visitor')} online in the last five minutes`"
       title="Visitors in the last five minutes"
       aria-live="polite"
     >
@@ -413,7 +458,7 @@ onBeforeUnmount(() => {
   <div v-if="loadError" class="error-panel mb-3" role="alert">
     <p>{{ loadError }}</p>
     <div class="flex flex-wrap gap-2">
-      <button class="btn" type="button" @click="loadBreakdown">Try again</button>
+      <button class="btn" type="button" @click="loadBreakdown()">Try again</button>
       <button v-if="reportFilters.length" class="btn" type="button" @click="clearAllFilters">Clear filters</button>
       <button
         v-if="currentPeriod === 'custom' || route.query.back"
@@ -444,7 +489,11 @@ onBeforeUnmount(() => {
     <PanelsTopLeftIcon class="section-title-icon icon-22" aria-hidden="true" />
     <h1 class="message-title">Add your first site to start tracking</h1>
     <p class="message-copy">Register a domain, then add the analytics script to your site.</p>
-    <div><RouterLink class="btn btn-primary" :to="{ name: 'sites', query: route.query }">Manage sites</RouterLink></div>
+    <div>
+      <RouterLink class="btn btn-primary" :to="{ name: 'sites', query: { ...route.query, add: '1' } }">
+        Manage sites
+      </RouterLink>
+    </div>
   </div>
 
   <template v-else-if="data">
@@ -487,7 +536,7 @@ onBeforeUnmount(() => {
           v-if="live !== null"
           class="online-status report-live-status"
           :data-zero="live === 0"
-          :aria-label="`${formatNumber(live)} visitors online in the last five minutes`"
+          :aria-label="`${countOf(live, 'visitor')} online in the last five minutes`"
           title="Visitors in the last five minutes"
           aria-live="polite"
         >
@@ -499,13 +548,11 @@ onBeforeUnmount(() => {
           class="btn refresh-button"
           :aria-label="updatedAt ? `Refresh. Updated ${updatedAt}` : 'Refresh'"
           type="button"
-          title="Request the latest dashboard data. A recent cached response may be returned."
-          @click="loadBreakdown"
+          title="Load the newest numbers"
+          @click="loadBreakdown()"
         >
           <RefreshCwIcon class="icon-14" aria-hidden="true" />
-          <span class="report-age"
-            ><span v-if="updatedAt" class="age-label">Updated </span>{{ updatedAt || 'Refresh' }}</span
-          >
+          <span><span v-if="updatedAt" class="age-label">Updated </span>{{ updatedAt || 'Refresh' }}</span>
         </button>
       </div>
     </div>
@@ -538,27 +585,36 @@ onBeforeUnmount(() => {
         <CalendarDaysIcon class="section-title-icon icon-21" aria-hidden="true" />
         <h2 class="message-title">No page views in this period</h2>
         <p class="message-copy">Choose another period or check that the analytics script is installed on your site.</p>
-        <div><RouterLink class="btn" :to="{ name: 'sites', query: route.query }">Review site setup</RouterLink></div>
+        <div><RouterLink class="btn" :to="setupLink">Review site setup</RouterLink></div>
       </div>
       <Projects
         v-if="data?.projects"
         class="mt-3"
         :data="data"
         :rows="data.projects"
-        :inert="loading"
+        :data-loading="loading"
+        :aria-busy="loading"
         @select="selectSite"
       />
       <MissingPages v-if="data" class="mt-3" :data="data" />
     </template>
 
-    <div v-else :key="data.site" class="dashboard-stack" :data-loading="loading" :inert="loading">
+    <div
+      v-else
+      :key="data.site"
+      class="dashboard-stack"
+      :data-loading="loading"
+      :aria-busy="loading"
+      @click.capture="holdWhileLoading"
+      @keydown.capture="holdWhileLoading"
+    >
       <Stats :data="data" @filter="updateFilter" />
       <Overview :data="data" :loading="loading" @filter="updateFilter" />
       <Projects v-if="data.projects" :data="data" :rows="data.projects" @select="selectSite" />
       <Acquisition :data="data" @filter="updateFilter" />
       <Engagement :data="data" @filter="updateFilter" />
       <ReaderBehavior :data="data" @filter="updateFilter" />
-      <Audience :data="data" @filter="updateFilter" />
+      <LazyAudience :data="data" @filter="updateFilter" />
     </div>
   </template>
 </template>

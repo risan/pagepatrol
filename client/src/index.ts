@@ -6,11 +6,12 @@ import { redactFrames, redactName, redactPath, redactText } from "./redact.js";
 
 export { STALE_FILES } from "./noise.js";
 
-export const SDK_NAME = "ooops-js/0.7.0";
+export const SDK_NAME = "ooops-js/0.7.1";
 
 const DEFAULT_FLUSH_MS = 30_000;
 const MAX_BUFFER_ISSUES = 100;
 const MAX_SESSION_ISSUES = 200;
+const SESSION_MS = 24 * 60 * 60 * 1000;
 // The server rejects bodies over 64 KB; stay well under it.
 const MAX_BODY_BYTES = 60_000;
 const MAX_ITEMS_PER_BODY = 50;
@@ -25,7 +26,6 @@ const MAX_CAUSES = 5;
 const MAX_CAUSE_MESSAGE = 300;
 const MAX_CAUSE_FRAMES = 8;
 const MAX_CAUSE_FIELDS = 10;
-// The MCP server maps no stack with a line over 1,024 characters.
 const MAX_LINE = 1000;
 const MAX_STACK_SCAN = 16_384;
 const BACKOFF_START_MS = 5000;
@@ -420,6 +420,7 @@ export class Client {
   private readonly ignore: (string | RegExp)[];
   private readonly buffer = new Map<string, Item>();
   private readonly session = new Set<string>();
+  private sessionStart = Date.now();
   private readonly onPage = typeof document !== "undefined";
   private readonly cleanups: (() => void)[] = [];
   private readonly timer: ReturnType<typeof setInterval>;
@@ -497,6 +498,24 @@ export class Client {
       const level = opts?.level && LEVELS.has(opts.level) ? opts.level : "error";
       const { type, message, stack } = this.redact ? describeRedacted(error) : plain;
       this.add(level, type, message, stack, opts, error);
+    } catch {
+      // Never throw into the host app.
+    }
+  }
+
+  /** What the app writes to its console. An error can stand anywhere among the other values. */
+  captureConsole(values: unknown[], level: Level): void {
+    try {
+      const text = values.map(safeString).join(" ");
+      const error = values.find(isError);
+
+      if (error === undefined) {
+        this.captureMessage(text, level);
+      } else if (!matchesAny(this.ignore, text)) {
+        const rest = values.filter((value) => value !== error).map(safeString).join(" ");
+
+        this.captureException(error, { level, ...(rest && { extra: { console: this.redact ? redactText(rest) : rest } }) });
+      }
     } catch {
       // Never throw into the host app.
     }
@@ -623,8 +642,10 @@ export class Client {
     return Math.round(Math.max(0, Date.now() - this.startedAt, running));
   }
 
+  /** Sends what is buffered, and stops. */
   close(): void {
     clearInterval(this.timer);
+    void this.flush();
 
     for (const cleanup of this.cleanups.splice(0).reverse()) {
       try {
@@ -649,6 +670,12 @@ export class Client {
 
     if (this.buffer.size >= MAX_BUFFER_ISSUES) {
       return;
+    }
+
+    // A server runs for weeks. New kinds of errors must not stay unseen until its next restart.
+    if (!this.onPage && now - this.sessionStart >= SESSION_MS) {
+      this.session.clear();
+      this.sessionStart = now;
     }
 
     if (!this.session.has(fp)) {
@@ -688,10 +715,6 @@ export class Client {
   }
 
   private async send(): Promise<void> {
-    if (this.buffer.size === 0 || Date.now() < this.blockedUntil) {
-      return;
-    }
-
     const chunks = this.split([...this.buffer.values()]);
     this.buffer.clear();
 

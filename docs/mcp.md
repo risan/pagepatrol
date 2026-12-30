@@ -7,10 +7,13 @@ assistant.
 ## Turn it on
 
 The server needs to know its own public address. Set `PAGEPATROL_PUBLIC_URL`, such as `https://stats.example.com`,
-and restart. Without it, `/mcp` is off. See [Server setup](setup.md).
+and restart. Without it, `/mcp` is off. See [Server setup](setup.md#4-make-it-reachable).
 
 There is no key to copy. When you connect, your PagePatrol opens a page in the browser. Type your dashboard password
-only on that page, and allow the connection. Never give the password to the assistant itself.
+there, and allow the connection.
+
+> [!WARNING]
+> Type your password only on that page. Never give it to the assistant itself.
 
 ## Connect an assistant
 
@@ -68,9 +71,8 @@ Then ask, for example:
 | `resolve_issue` | Resolves an issue |
 | `ignore_issue` | Ignores an issue |
 
-An assistant cannot rename or remove a website, delete data, or make numbers public. Do that in the dashboard. It never
-gets an upload token. It can read the public key of every app, also of apps that run only on a server. With that key, a
-program can send errors and job reports.
+An assistant cannot rename or remove a website, delete data, make numbers public, or get an upload token. It can read the
+public key of every app, and a program with that key can send errors and job reports.
 
 ## Good to know
 

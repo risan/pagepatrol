@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, onMounted } from 'vue';
+import { onBeforeUnmount, ref, onMounted, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
 import type { SourceQuality, QualityGroup } from '../shared/types';
 import { buildBreakdownUrl } from '../dashboard-data';
@@ -12,7 +12,7 @@ import type { GridColumn } from '../components/data-grid';
 const props = defineProps<{ group: QualityGroup; offset: number; asOf: string }>();
 defineEmits<{ close: [] }>();
 const route = useRoute();
-const rows = ref<SourceQuality[]>();
+const rows = shallowRef<SourceQuality[]>();
 const error = ref('');
 const titles = { channels: 'Channels', referrers: 'Websites & apps', campaigns: 'Campaigns' };
 function percent(value: unknown) {

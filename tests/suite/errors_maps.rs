@@ -1,12 +1,9 @@
-mod common;
-mod errors_common;
-
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::common::{PASSWORD, Reply, START, TestApp};
+use crate::errors_common::*;
 use axum::body::{Body, Bytes};
 use axum::http::Request;
-use common::{PASSWORD, Reply, START, TestApp};
-use errors_common::*;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 
@@ -484,4 +481,23 @@ async fn an_unreadable_map_or_too_many_keep_the_raw_stack() {
 
     assert_eq!(details["map_lookup_failed"], true);
     assert!(details["mapped_stack"].as_str().unwrap().ends_with("at a.ts:1:1\nat /6.js:1:1"));
+}
+
+#[tokio::test]
+async fn a_stack_made_to_be_slow_is_mapped_in_part() {
+    let (test, web) = web().await;
+    let token = token(&test, &web).await;
+
+    put(&test, &token, body()).await;
+
+    let stack = Vec::from_iter((1..=250).map(|column| format!("at /js/app.js:1:{column}"))).join("\n");
+
+    sample(&test, &web, json!("abc"), json!({ "stack": stack })).await;
+
+    let details = details(&test, &web).await.remove(0);
+    let mapped = Vec::from_iter(details["mapped_stack"].as_str().unwrap().lines());
+
+    assert_eq!(mapped.iter().filter(|line| line.starts_with("at src/app.ts:1:")).count(), 200);
+    assert_eq!(mapped[249], "at /js/app.js:1:250");
+    assert_eq!(details["map_lookup_failed"], true);
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref } from 'vue';
+import { onMounted, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { ArrowRightIcon } from '@lucide/vue';
 import { useRoute } from 'vue-router';
 import type { BucketDetails } from '../shared/types';
@@ -18,7 +18,7 @@ const props = defineProps<{
 }>();
 defineEmits<{ close: []; page: [slug: string] }>();
 const route = useRoute();
-const detail = ref<BucketDetails>();
+const detail = shallowRef<BucketDetails>();
 const error = ref('');
 const controller = new AbortController();
 
@@ -41,7 +41,7 @@ onBeforeUnmount(() => controller.abort());
 <template>
   <ReportDialog
     :title="title"
-    description="Page views in this interval through the report cutoff."
+    description="Page views in this part of the chart, up to when the report was loaded."
     @close="$emit('close')"
   >
     <div v-if="error">
@@ -57,7 +57,7 @@ onBeforeUnmount(() => controller.abort());
       <p v-if="!detail.views">No page views during this interval.</p>
       <template v-else>
         <h3>Top pages</h3>
-        <ol class="bucket-list">
+        <ol>
           <li v-for="page in detail.pages" :key="page.slug">
             <button type="button" :aria-label="'Filter report to ' + page.path" @click="$emit('page', page.slug)">
               <span>{{ page.path }}</span> <ArrowRightIcon :size="13" aria-hidden="true" />
@@ -67,7 +67,7 @@ onBeforeUnmount(() => controller.abort());
           </li>
         </ol>
         <h3>Traffic sources</h3>
-        <ol class="bucket-list">
+        <ol>
           <li v-for="source in detail.sources" :key="source.channel + ':' + source.name">
             <div>{{ source.name }}</div>
             <strong>{{ formatNumber(source.views) }}</strong>

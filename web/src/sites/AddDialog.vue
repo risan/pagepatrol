@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { api, errorText } from '../api';
-import CopyExample from '../components/CopyExample.vue';
 import ReportDialog from '../components/ReportDialog.vue';
 import TabList from '../components/TabList.vue';
 import type { Project } from '../errors/types';
 import type { Site } from '../shared/types';
 import { addProject, sites } from '../workspace';
-import { normalizeDomain } from './domain';
-import { trackingTag } from './setup-code';
 
 const emit = defineEmits<{ close: []; added: [id: string] }>();
 const kind = ref<'website' | 'app'>('website');
@@ -22,7 +19,6 @@ const appName = ref('');
 const address = ref('');
 const busy = ref(false);
 const error = ref('');
-const trackedDomain = computed(() => normalizeDomain(domain.value));
 
 async function addSite(): Promise<string> {
   const { site } = await api<{ site: Site }>('/dashboard/api/sites', {
@@ -59,7 +55,7 @@ async function add(): Promise<void> {
 </script>
 
 <template>
-  <ReportDialog title="Add a site or an app" wide :locked="busy" @close="emit('close')">
+  <ReportDialog title="Add a site or an app" :locked="busy" @close="emit('close')">
     <TabList id="add" v-model="kind" panel="add-panel" label="What to add" :tabs="kinds" />
     <form id="add-panel" role="tabpanel" :aria-labelledby="`add-${kind}`" @submit.prevent="add">
       <template v-if="kind === 'website'">
@@ -114,14 +110,6 @@ async function add(): Promise<void> {
         {{ busy ? 'Adding…' : kind === 'website' ? 'Add website' : 'Add app' }}
       </button>
     </form>
-    <CopyExample
-      v-if="kind === 'website'"
-      class="mt-4"
-      title="Tracking script preview"
-      language="xml"
-      :code="trackingTag(trackedDomain ?? 'example.com')"
-      :disabled="!trackedDomain"
-    />
   </ReportDialog>
 </template>
 

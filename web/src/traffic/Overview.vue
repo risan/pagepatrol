@@ -36,6 +36,7 @@ import {
   formatMetric,
   formatNumber,
   formatShare,
+  formatUtc,
   PERIOD_WORDS,
 } from '../format';
 
@@ -442,9 +443,17 @@ function onChartKeydown(event: KeyboardEvent): void {
   }
 }
 
-function clearActivePoint(): void {
-  if (document.activeElement !== chartSvg.value) {
+/** A finger leaves as soon as it is lifted, and the tapped point must stay. */
+function onPointerLeave(event: PointerEvent): void {
+  if (event.pointerType !== 'touch') {
     activeIndex.value = null;
+  }
+}
+
+/** Not after a click, or when a closed dialog gives the focus back: the pointer can be anywhere then. */
+function onFocus(): void {
+  if (chartSvg.value?.matches(':focus-visible')) {
+    activeIndex.value ??= 0;
   }
 }
 
@@ -544,35 +553,31 @@ function bucketTick(bucket: string, unit: Granularity, count: number, period: Br
 
   if (unit === 'month') {
     if (period === 'all') {
-      return dateText(date, { month: 'short', year: '2-digit' });
+      return formatUtc(date, { month: 'short', year: '2-digit' });
     }
 
-    const month = dateText(date, { month: 'short' });
+    const month = formatUtc(date, { month: 'short' });
     return date.getUTCMonth() === 0 ? `${month} ${date.getUTCFullYear()}` : month;
   }
 
   if (count <= 8) {
-    return `${dateText(date, { weekday: 'short' })} ${date.getUTCDate()}`;
+    return `${formatUtc(date, { weekday: 'short' })} ${date.getUTCDate()}`;
   }
 
-  return dateText(date, { month: 'short', day: 'numeric' });
+  return formatUtc(date, { month: 'short', day: 'numeric' });
 }
 
 function bucketLong(bucket: string, unit: Granularity): string {
   const date = bucketDate(bucket);
   if (unit === 'hour') {
-    return `${dateText(date, { weekday: 'short', month: 'short', day: 'numeric' })}, ${bucket.slice(11, 16)}`;
+    return `${formatUtc(date, { weekday: 'short', month: 'short', day: 'numeric' })}, ${bucket.slice(11, 16)}`;
   }
 
   if (unit === 'month') {
-    return dateText(date, { month: 'long', year: 'numeric' });
+    return formatUtc(date, { month: 'long', year: 'numeric' });
   }
 
-  return dateText(date, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-function dateText(date: Date, options: Intl.DateTimeFormatOptions): string {
-  return date.toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+  return formatUtc(date, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function tickLabelWidth(label: string): number {
@@ -585,7 +590,7 @@ function tickText(value: number, kind: MetricKind): string {
 </script>
 
 <template>
-  <div class="overview-component">
+  <div>
     <div class="overview-grid">
       <section class="overview-column" aria-label="Traffic trends">
         <div class="panel activity-panel" :class="metricTones[metric]">
@@ -630,8 +635,8 @@ function tickText(value: number, kind: MetricKind): string {
               @pointermove="onPointerMove"
               @click="selectFromPointer"
               aria-haspopup="dialog"
-              @pointerleave="clearActivePoint"
-              @focus="activeIndex ??= 0"
+              @pointerleave="onPointerLeave"
+              @focus="onFocus"
               @keydown="onChartKeydown"
               @blur="activeIndex = null"
             >
@@ -875,7 +880,7 @@ function tickText(value: number, kind: MetricKind): string {
           <h2 class="section-title" id="insights-title"><LightbulbIcon aria-hidden="true" />Insights</h2>
           <p v-if="data.insights.length === 0" class="muted text-sm">{{ insightEmpty }}</p>
           <ol v-else class="insight-list">
-            <li v-for="(insight, index) in data.insights" :key="`${insight.kind}-${index}`" class="insight-row">
+            <li v-for="(insight, index) in data.insights" :key="`${insight.kind}-${index}`">
               <span
                 class="insight-badge"
                 :data-tone="
@@ -906,7 +911,7 @@ function tickText(value: number, kind: MetricKind): string {
     </div>
 
     <ChartDataDialog
-      :open="tableOpen"
+      v-if="tableOpen"
       :title="chartDialogTitle"
       :file-name="chartFileName"
       :headers="tableHeaders"
@@ -1076,12 +1081,6 @@ function tickText(value: number, kind: MetricKind): string {
   gap: 10px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
-}
-
-.insight-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
 }
 
 .insight-list li:first-child {
