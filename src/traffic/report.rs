@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::filters::{Filters, Scope, Subject};
 use super::insights::{Insight, insights};
 use super::sources::{CHANNEL_SQL, Channel, LABEL_SQL, source_views_sql, top_sources_sql};
+use super::speed::{Speed, speed};
 use super::text::short_text;
 use super::time::{Dates, Granularity, MINUTE, Period, Window, iso, next_second, parse_iso, parse_offset, sql_time};
 use super::{Answer, Problem};
@@ -338,10 +339,11 @@ pub enum Report {
     Breakdown(Box<Breakdown>),
     Bucket(BucketDetails),
     Quality(Vec<SourceQuality>),
+    Speed(Speed),
 }
 
 /// The report for the query of `/dashboard/api/breakdown`: with `bucket` the details of one point of the chart, with
-/// `quality` the comparison of sources.
+/// `quality` the comparison of sources, with `speed` how fast the pages were.
 pub async fn report(app: &App, query: &Query) -> Result<Report, Problem> {
     if short_text(query.get("site").unwrap_or_default(), 253).is_empty() {
         return Err(Problem::wrong("Missing site"));
@@ -355,7 +357,10 @@ pub async fn report(app: &App, query: &Query) -> Result<Report, Problem> {
     let now = match query.get("asOf") {
         None => clock,
         Some(as_of) => parse_iso(as_of)
-            .filter(|at| (0..=clock).contains(at) && (bucket.is_some() || query.get("quality").is_some()))
+            .filter(|at| {
+                (0..=clock).contains(at)
+                    && [bucket, query.get("quality"), query.get("speed")].iter().any(Option::is_some)
+            })
             .ok_or_else(|| Problem::wrong("Invalid report timestamp"))?,
     };
     let dates = match period {
@@ -380,6 +385,12 @@ pub async fn report(app: &App, query: &Query) -> Result<Report, Problem> {
         (Some("campaigns"), None) => Some(QualityGroup::Campaigns),
         _ => return Err(Problem::wrong("Invalid traffic quality request")),
     };
+    let is_speed = query.get("speed").is_some();
+
+    if is_speed && (quality.is_some() || bucket.is_some()) {
+        return Err(Problem::wrong("Invalid speed request"));
+    }
+
     let subject = Subject::find(app, query)?;
     let bounds = match bucket {
         None => None,
@@ -395,6 +406,10 @@ pub async fn report(app: &App, query: &Query) -> Result<Report, Problem> {
 
         if let Some(group) = quality {
             return source_quality(&scope, group).map(Report::Quality);
+        }
+
+        if is_speed {
+            return speed(&scope, period != Period::All).map(Report::Speed);
         }
 
         if bounds.is_some() {

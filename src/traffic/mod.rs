@@ -12,6 +12,7 @@ mod report;
 mod search;
 mod sites;
 pub(crate) mod sources;
+pub(crate) mod speed;
 mod text;
 mod time;
 

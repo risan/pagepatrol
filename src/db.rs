@@ -9,9 +9,10 @@ use std::time::Duration;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
 use tokio::sync::Semaphore;
 
-use crate::traffic::sources::add_functions;
+use crate::traffic::{sources, speed};
 
-const SCHEMA: &[&str] = &[include_str!("../schema/001.sql"), include_str!("../schema/002.sql")];
+const SCHEMA: &[&str] =
+    &[include_str!("../schema/001.sql"), include_str!("../schema/002.sql"), include_str!("../schema/003.sql")];
 /// Page caches in KiB. SQLite also spills a sort to a temporary file above the cache size.
 const MAIN_CACHE_KB: i64 = 512;
 const REPORT_CACHE_KB: i64 = 2048;
@@ -89,7 +90,8 @@ impl Db {
 
             configure(&connection, REPORT_CACHE_KB)?;
             connection.progress_handler(STEPS_PER_CHECK, Some(move || request.strong_count() == 0))?;
-            add_functions(&connection)?;
+            sources::add_functions(&connection)?;
+            speed::add_functions(&connection)?;
 
             let transaction = connection.transaction()?;
 

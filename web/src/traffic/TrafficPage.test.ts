@@ -213,6 +213,38 @@ it('shows all pages of the report from one answer, and keeps the period and the 
   expect(reports()).toHaveLength(1);
 });
 
+it('rates the speed, and asks again only with a new report', async () => {
+  const none = { value: null, previous: null, views: 0, good: 0, poor: 0 };
+  const values = { lcp: 4100, inp: null, cls: 0.05, measured: 8 };
+  answers['/breakdown'] = (url) =>
+    url.searchParams.has('speed')
+      ? {
+          lcp: { value: 2600, previous: 1900, views: 1200, good: 600, poor: 300 },
+          inp: none,
+          cls: { ...none, value: 0.05, views: 1, good: 1 },
+          devices: [{ ...values, name: 'mobile' }],
+          pages: [{ ...values, slug: 'slow', path: '/slow/' }],
+        }
+      : breakdown('site-1', 1, { generated_at: '2026-12-26T10:00:00.000Z' });
+  await openApp('/dashboard/speed?site=site-1&period=30d');
+  await until(() => expect(views()).toContain('Slowest pages'));
+
+  const cards = [...document.querySelectorAll('.speed .card')].map((card) => card.textContent!);
+  expect(cards[0]).toContain('2.6 sFairwas 1.9 s');
+  expect(cards[0]).toMatch(/Good 50%Fair 25%Poor 25%Measured on 1,200 views/);
+  expect(cards[1]).toContain('Not measured in this period');
+  expect(cards[2]).toContain('0.05Good');
+  expect(document.querySelector('.speed .pages [title="Poor"]')!.textContent).toBe('4.1 s');
+  // The numbers are those of the report on the page.
+  expect(reports()).toHaveLength(2);
+  expect(reports()[1].url).toContain('asOf=2026-12-26T10%3A00%3A00.000Z');
+
+  button('Filter by device Phones').click();
+  await until(() => expect(query()).toEqual({ site: 'site-1', period: '30d', device: 'mobile' }));
+  await until(() => expect(reports()).toHaveLength(4));
+  expect(reports()[3].url).toMatch(/device=mobile.*speed=1/);
+});
+
 it('has the same pages in the tabs of a phone, and the sections in its bar', async () => {
   await openApp('/dashboard/Sources?site=site-1&period=30d');
   await until(() => expect(views()).toContain('Campaigns'));
@@ -226,7 +258,7 @@ it('has the same pages in the tabs of a phone, and the sections in its bar', asy
   const current = (nav: string) => document.querySelector(`${nav} [aria-current="page"]`)!.textContent!.trim();
 
   expect(places('.view-tabs')).toEqual(
-    ['', '/pages', '/engagement', '/sources', '/visitors'].map((view) => '/dashboard' + view),
+    ['', '/pages', '/engagement', '/sources', '/visitors', '/speed'].map((view) => '/dashboard' + view),
   );
   expect(places('.phone-nav')).toEqual(
     ['', '/errors', '/uptime', '/jobs', '/sites'].map((view) => '/dashboard' + view),

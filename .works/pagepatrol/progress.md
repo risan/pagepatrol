@@ -37,6 +37,9 @@
   migration, `schema/002.sql`, only adds. The version before works with it, so going back needs no restore: build and install the app from
   `3e76e01`, and publish `website/` from it too. The database copy
   from before it is `/var/lib/pagepatrol/before-2026-12-30-uptime.db`. Codex reviewed it in three rounds: 39 findings, 34 fixed.
+- 2026-12-30: page speed from real visitors (LCP, INP, CLS): the page **Speed**, and a line in the weekly email. The script
+  sends the numbers with the reading time. It has 2.9 KB, and the build fails above 3,000 bytes. `schema/003.sql` only adds
+  columns, and the version before works with it. In a test page there was no measurable difference between the old and the new script.
 - Decision of the owner, 2026-12-30: uptime checks are off until the owner chooses a website. They stay off for the owner's own
   websites, because these are static Cloudflare Workers.
 - The server knows the client of an app only from its errors and job check-ins, and takes the newest one of 30 days. So a

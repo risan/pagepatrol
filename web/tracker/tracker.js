@@ -156,6 +156,112 @@
       }
     };
 
+    // Page speed, with the short names of Google: lcp, inp and cls. The browser measures them for every page, so this only
+    // reads them, from the entries that it kept since the page began to load. Returns a function for the newest numbers.
+    var measureSpeed = function () {
+      var speed = {};
+      var observers = [];
+      var began = 0;
+      var hiddenAt = document.visibilityState === 'hidden' ? 0 : Infinity;
+      var watch = function (type, read) {
+        try {
+          if (PerformanceObserver.supportedEntryTypes.indexOf(type) < 0) {
+            return false;
+          }
+
+          var observer = new PerformanceObserver(function (list) {
+            list.getEntries().forEach(read);
+          });
+          observer.observe({ type: type, buffered: true, durationThreshold: 40 });
+          observers.push([observer, read]);
+          return true;
+        } catch {}
+      };
+
+      try {
+        // A page that was prepared before it was opened begins when it is opened.
+        began = performance.getEntriesByType('navigation')[0].activationStart || 0;
+        performance.getEntriesByType('visibility-state').forEach(function (entry) {
+          if (entry.name === 'hidden' && entry.startTime >= began) {
+            hiddenAt = Math.min(hiddenAt, entry.startTime);
+          }
+        });
+      } catch {}
+
+      watch('largest-contentful-paint', function (entry) {
+        // In a hidden tab the browser waits with painting, so a later time says nothing about the page.
+        if (entry.startTime < hiddenAt) {
+          speed.lcp = Math.round(Math.max(0, entry.startTime - began));
+        }
+      });
+
+      // The slowest answer. On a page with many clicks and keys, one in 50 is left out, as Google does it.
+      var slowest = [];
+      var answer = function (entry) {
+        if (!entry.interactionId) {
+          return;
+        }
+
+        var known = slowest.filter(function (other) {
+          return other.id === entry.interactionId;
+        })[0];
+        if (known) {
+          known.ms = Math.max(known.ms, entry.duration);
+        } else {
+          slowest.push({ id: entry.interactionId, ms: entry.duration });
+        }
+
+        slowest.sort(function (a, b) {
+          return b.ms - a.ms;
+        });
+        slowest.length = Math.min(slowest.length, 10);
+        var skipped = Math.floor((performance.interactionCount || 0) / 50);
+        speed.inp = Math.round(slowest[Math.min(skipped, slowest.length - 1)].ms);
+      };
+      watch('event', answer);
+      // Also when it was too fast for the other list.
+      watch('first-input', answer);
+
+      // Jumps within a second of each other count together, for at most 5 seconds. The worst such group counts.
+      var sum = 0;
+      var first = 0;
+      var last = 0;
+      var jumps = watch('layout-shift', function (entry) {
+        // The page may move when the reader does something.
+        if (entry.hadRecentInput) {
+          return;
+        }
+
+        var at = entry.startTime;
+        if (!sum || at - last >= 1000 || at - first >= 5000) {
+          sum = 0;
+          first = at;
+        }
+
+        last = at;
+        sum += entry.value;
+        speed.cls = Math.max(speed.cls, Math.round(sum * 1000) / 1000);
+      });
+      if (jumps) {
+        speed.cls = 0;
+      }
+
+      return function (stop) {
+        observers.forEach(function (pair) {
+          pair[0].takeRecords().forEach(pair[1]);
+          if (stop) {
+            pair[0].disconnect();
+          }
+        });
+
+        if (document.visibilityState === 'hidden') {
+          hiddenAt = 0;
+        }
+
+        return speed;
+      };
+    };
+
     var flush = function (measureScroll) {
       if (visibleSince !== null) {
         engagedMs += Date.now() - visibleSince;
@@ -172,11 +278,15 @@
       }
 
       if (current && (engagedMs > current.sentMs || (maxScroll !== null && maxScroll > current.sentScroll))) {
-        current.pending = {
-          site: site,
-          engaged_ms: engagedMs,
-          scroll_depth: maxScroll === null ? undefined : maxScroll,
-        };
+        // The speed goes along, so it needs no request of its own.
+        current.pending = Object.assign(
+          {
+            site: site,
+            engaged_ms: engagedMs,
+            scroll_depth: maxScroll === null ? undefined : maxScroll,
+          },
+          current.speed && current.speed(measureScroll === false),
+        );
         report(current);
       }
     };
@@ -201,7 +311,8 @@
         flush(false);
       }
 
-      var view = { sentMs: 0, sentScroll: -1 };
+      // The browser measures the page that it loaded. The next pages of a single-page app have no such numbers.
+      var view = { sentMs: 0, sentScroll: -1, speed: current ? null : measureSpeed() };
       current = view;
       lastPath = location.pathname;
       referrer = location.href;

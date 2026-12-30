@@ -837,3 +837,54 @@ async fn a_report_has_notes_about_what_stands_out() {
         })
     );
 }
+
+#[tokio::test]
+async fn the_speed_report_uses_the_value_that_three_of_four_views_reach() {
+    let test = owner_at(NOW).await;
+    let fast = |ms: i64| json!({ "ago": HOUR, "slug": "fast", "lcp": ms, "cls": 0 });
+    let slow = |ms: i64| json!({ "ago": HOUR, "slug": "slow", "device": "mobile", "lcp": ms, "inp": 600, "cls": 0.3 });
+
+    add_site(&test.app, "other.com", "Other");
+    seed(
+        &test.app,
+        &[
+            [100, 200, 300, 2500].map(fast).to_vec(),
+            // The order of the views does not matter.
+            [5000, 1000, 4100, 4000, 3000, 2000, 6000, 2600].map(slow).to_vec(),
+            // Too few to say something about this page, and views without numbers count nowhere.
+            repeat(4, json!({ "ago": HOUR, "slug": "rare", "lcp": 60_000 })),
+            repeat(9, json!({ "ago": HOUR, "slug": "old" })),
+            repeat(5, json!({ "ago": 8 * DAY, "slug": "slow", "lcp": 1500 })),
+            repeat(5, json!({ "ago": HOUR, "slug": "fast", "site": "other.com", "lcp": 9000 })),
+        ]
+        .concat(),
+    );
+    seed(&test.app, &[fast(400)]);
+
+    let data = report(&test, "period=7d&speed=1").await;
+
+    assert_has(
+        &data,
+        json!({
+            "lcp": { "value": 6000, "previous": 1500, "views": 17, "good": 7, "poor": 7 },
+            "inp": { "value": 600, "previous": null, "views": 8, "good": 0, "poor": 8 },
+            "cls": { "value": 0.3, "previous": null, "views": 13, "good": 5, "poor": 8 },
+            "devices": [
+                { "name": "desktop", "lcp": 60_000, "inp": null, "cls": 0, "measured": 9 },
+                { "name": "mobile", "lcp": 4100, "inp": 600, "cls": 0.3, "measured": 8 },
+            ],
+            "pages": [
+                { "slug": "slow", "path": "/slow/", "lcp": 4100, "measured": 8 },
+                { "slug": "fast", "path": "/fast/", "lcp": 400, "measured": 5 },
+            ],
+        }),
+    );
+    assert_eq!(each(&report(&test, "period=7d&speed=1&device=desktop").await["pages"], "slug"), ["fast"]);
+    assert_eq!(report(&test, "period=all&speed=1").await["lcp"]["previous"], Value::Null);
+    assert_eq!(
+        each(&api(&test, "breakdown?site=all&period=7d&speed=1").await["pages"], "slug"),
+        ["other.com/fast", "example.com/slow", "example.com/fast"]
+    );
+    assert_eq!(status(&test, "breakdown?site=example.com&speed=1&quality=channels").await, 400);
+    assert_eq!(status(&test, "breakdown?site=example.com&speed=1&asOf=2026-12-20T11:30:00.000Z").await, 200);
+}

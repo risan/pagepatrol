@@ -216,7 +216,7 @@ impl Subject {
         const ALL_EVENTS: &str = concat!(
             "(
       SELECT e.id, e.site, e.type, e.created_at, e.value, e.visitor_hash, e.engaged_ms, e.scroll_depth, e.source_group,
-        e.country, e.city, e.browser, e.os, e.device, e.utm_source, e.utm_medium, e.utm_campaign,
+        e.lcp_ms, e.inp_ms, e.cls, e.country, e.city, e.browser, e.os, e.device, e.utm_source, e.utm_medium, e.utm_campaign,
         ",
             name!(),
             " || '/' || e.slug AS slug,

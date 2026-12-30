@@ -126,6 +126,51 @@ Jun 8 – Jun 14 (Europe/Berlin time), compared with the week before. Sent by Pa
 }
 
 #[tokio::test]
+async fn the_weekly_email_names_pages_that_became_slower() {
+    let test = berlin(|_| {}).await;
+    let weeks = |slug: &str, count: usize, before: Value, now: Value| {
+        [("2026-06-03 10:00:00", before), ("2026-06-10 10:00:00", now)]
+            .into_iter()
+            .flat_map(|(at, mut row)| {
+                row["at"] = json!(at);
+                row["slug"] = json!(slug);
+
+                views(count, row)
+            })
+            .collect::<Vec<_>>()
+    };
+
+    seed(
+        &test.app,
+        &[
+            weeks("slow", 20, json!({ "lcp": 2100 }), json!({ "lcp": 3440 })),
+            weeks("jumpy", 20, json!({ "cls": 0, "inp": 150 }), json!({ "cls": 0.24, "inp": 320 })),
+            // Still good, only a little slower, and too few views.
+            weeks("good", 20, json!({ "lcp": 800 }), json!({ "lcp": 2500 })),
+            weeks("same", 20, json!({ "lcp": 3000 }), json!({ "lcp": 3700 })),
+            weeks("rare", 19, json!({ "lcp": 1000 }), json!({ "lcp": 9000 })),
+        ]
+        .concat(),
+    );
+
+    let Email { text, html, .. } = &hourly(&test).await[0];
+
+    assert!(
+        text.contains(
+            "
+Slower than the week before:
+- /jumpy/: page jumps 0.24, was 0.00
+- /jumpy/: answers a click after 320 ms, was 150 ms
+- /slow/: main content after 3.4 s, was 2.1 s
+
+Dashboard: "
+        ),
+        "{text}"
+    );
+    assert!(html.contains("<b>Slower than the week before</b><div>/jumpy/: page jumps"), "{html}");
+}
+
+#[tokio::test]
 async fn a_failed_email_is_tried_again_an_hour_later() {
     let test = berlin(|_| {}).await;
 

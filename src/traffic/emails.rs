@@ -8,6 +8,7 @@ use super::email_dates::{Week, days_before, due_week};
 use super::insights::median;
 use super::report::{TopPage, TopSource};
 use super::sources::top_sources_sql;
+use super::speed::slower_pages;
 use super::time::{DAY, HOUR, iso, sql_time};
 use crate::app::Shared;
 use crate::mail::Email;
@@ -156,6 +157,7 @@ fn week_report(connection: &Connection, week: &Week) -> rusqlite::Result<Vec<Sit
         sites.push(SiteWeek {
             current: totals(&id, week.days[0], week.days[7])?,
             previous: totals(&id, week.previous_from, week.days[0])?,
+            slower: slower_pages(connection, &id, [week.previous_from, week.days[0], week.days[7]])?,
             name: row.get(1)?,
             domain: row.get(2)?,
             id,

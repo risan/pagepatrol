@@ -10,11 +10,11 @@ Add it to the `<head>` of every page:
 <script defer src="https://stats.example.com/script.js" data-site="example.com"></script>
 ```
 
-It counts page views, how long a page is visible, how far people scroll, and clicks on links to other websites. Of such a
-link it sends only the hostname, and for GitHub also the owner and the repository.
+It counts page views, how long a page is visible, how far people scroll, [how fast it is](metrics.md#speed), and clicks
+on links to other websites. Of such a link it sends only the hostname, and for GitHub also the owner and the repository.
 
-The script is about 2 KB (compressed), and a normal visit sends two small requests. It sets no cookies, and stores nothing
-in the browser of a normal reader. It does nothing on `localhost` and `*.local` addresses, and in automated browsers.
+The script is less than 3 KB (compressed), and a normal visit sends two small requests. It sets no cookies, and stores
+nothing in the browser of a normal reader. It does nothing on `localhost` and `*.local` addresses, and in automated browsers.
 
 | Attribute | What it does |
 | :--- | :--- |

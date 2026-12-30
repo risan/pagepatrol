@@ -44,7 +44,7 @@ function seed() {
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${events}),
       r AS (SELECT i, abs(random()) AS a, abs(random()) AS b FROM n)
     INSERT INTO events (site, type, slug, path, referrer, source_group, country, city, browser, os, device, created_at,
-      visitor_hash, engaged_ms, scroll_depth)
+      visitor_hash, engaged_ms, scroll_depth, lcp_ms, inp_ms, cls)
     SELECT '${SITE}', CASE WHEN a % 20 = 0 THEN 'like' ELSE 'view' END, 'post-' || (a % 600), '/posts/post-' || (a % 600) || '/',
       CASE b % 4 WHEN 0 THEN NULL WHEN 1 THEN 'google.com' ELSE 'site' || (b % 900) || '.example' END,
       CASE b % 4 WHEN 0 THEN 'direct' WHEN 1 THEN 'search' ELSE 'other' END,
@@ -52,7 +52,8 @@ function seed() {
       CASE a % 3 WHEN 0 THEN 'Chrome' WHEN 1 THEN 'Safari' ELSE 'Firefox' END,
       CASE b % 3 WHEN 0 THEN 'Windows' WHEN 1 THEN 'iOS' ELSE 'macOS' END,
       CASE b % 3 WHEN 1 THEN 'mobile' ELSE 'desktop' END,
-      datetime('now', '-' || (i * 34560000 / ${events}) || ' seconds'), printf('%016x', a % 90000), b % 300000, b % 101
+      datetime('now', '-' || (i * 34560000 / ${events}) || ' seconds'), printf('%016x', a % 90000), b % 300000, b % 101,
+      a % 9000, b % 700, (a % 400) / 1000.0
     FROM r;`);
   db.close();
 }
@@ -138,12 +139,12 @@ try {
   const ms = await timed(() => load(5000, 32, view));
   show(`after 5000 page views (${Math.round(5e6 / ms)} a second)`, memory(server.pid));
 
-  for (const period of ['7d', '30d', '12mo', 'all']) {
+  for (const report of ['7d', '30d', '12mo', 'all', 'all&speed=1']) {
     let top = 0;
     const watch = setInterval(() => (top = Math.max(top, memory(server.pid).own)), 5);
-    const took = await timed(() => load(1, 1, () => fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=${period}&tz=0`, { headers })));
+    const took = await timed(() => load(1, 1, () => fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=${report}&tz=0`, { headers })));
     clearInterval(watch);
-    show(`during the ${period} report (${took} ms)`, { ...memory(server.pid), own: Math.max(top, memory(server.pid).own) }, REPORT_LIMIT);
+    show(`during the ${report} report (${took} ms)`, { ...memory(server.pid), own: Math.max(top, memory(server.pid).own) }, REPORT_LIMIT);
   }
 
   await load(24, 8, () => fetch(`${BASE}/dashboard/api/breakdown?site=${SITE}&period=30d&tz=0`, { headers }));

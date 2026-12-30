@@ -22,7 +22,7 @@ show everything.
 
 The report opens with the last 7 days. [Metrics and privacy](metrics.md) explains every number.
 
-It has five pages. The website, the period and the filters stay when you go from one to another:
+It has six pages. The website, the period and the filters stay when you go from one to another:
 
 | Page | What it shows |
 | :--- | :--- |
@@ -31,6 +31,7 @@ It has five pages. The website, the period and the filters stay when you go from
 | Engagement | Time on page, scroll depth, reading completion, button clicks and outbound links |
 | Sources | Channels, websites and apps, and campaigns |
 | Visitors | The map, countries, cities, devices, browsers, systems, and the busy hours |
+| Speed | How fast your pages are for your visitors, the slowest pages, and phones next to computers |
 
 **Choose a period** with the button next to the title. **Custom dates** opens a calendar, for up to 366 days. The arrows
 move one period back or forward. Each period is compared with the one before it, except all time.
@@ -51,6 +52,7 @@ you can bookmark a report. **Saved filters** keeps named sets of filters in your
 | Chart | Choose a point to see the top pages and sources of that hour, day or month |
 | Chart notes | Mark a date, such as a release. Notes stay in your browser |
 | What stands out | Says what is unusual, such as a rising page or a new source. Choose a note about a page to open that page |
+| Slowest pages, on Speed | Sort by any of the [three numbers](metrics.md#speed). Google uses the same three |
 | Quality, on Sources | Compares how well the visitors of each source read |
 | Campaigns | Counts your [tagged links](tracking.md#campaigns) |
 | Reading completion | Which pages people finish. **Below average** lists busy pages that fewer people finish |
@@ -103,7 +105,8 @@ With a [mail server](setup.md#5-emails), PagePatrol writes to you about:
   such email in 30 minutes. The level `info` sends none.
 - **Downtime:** a website is down, or up again. See [Uptime](uptime.md#emails).
 - **Late jobs:** see [Scheduled jobs](jobs.md).
-- **The week:** views, visitors, likes, top pages and top sources of each website, on Monday after 08:00.
+- **The week:** views, visitors, likes, top pages and top sources of each website, on Monday after 08:00. It also names
+  pages that [became slower](metrics.md#speed).
 - **Much more traffic:** when a website has far more views in 24 hours than on a usual day.
 - **PagePatrol itself:** when the database is over its size limit, or an app is near its daily limit.
 
@@ -120,5 +123,5 @@ website. It shows only totals:
 - up to 10 rows in each list, and only rows with at least 5 views. The rest is one row, "Other";
 - the names of known sources, such as Google. All others count as "Other websites" or "Campaigns".
 
-Cities, campaigns, clicks, missing pages, reading time and live visitors are never on it. Its days are in UTC. It is made
+Cities, campaigns, clicks, missing pages, reading time, speed and live visitors are never on it. Its days are in UTC. It is made
 again at most once an hour, and switching it off works at once. It asks search engines not to list it.
