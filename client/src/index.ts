@@ -503,6 +503,24 @@ export class Client {
     }
   }
 
+  /** What the app writes to its console. An error can stand anywhere among the other values. */
+  captureConsole(values: unknown[], level: Level): void {
+    try {
+      const text = values.map(safeString).join(" ");
+      const error = values.find(isError);
+
+      if (error === undefined) {
+        this.captureMessage(text, level);
+      } else if (!matchesAny(this.ignore, text)) {
+        const rest = values.filter((value) => value !== error).map(safeString).join(" ");
+
+        this.captureException(error, { level, ...(rest && { extra: { console: this.redact ? redactText(rest) : rest } }) });
+      }
+    } catch {
+      // Never throw into the host app.
+    }
+  }
+
   captureMessage(message: string, level: Level = "info", opts?: CaptureOptions): void {
     try {
       const text = safeString(message);
@@ -655,7 +673,7 @@ export class Client {
     }
 
     // A server runs for weeks. New kinds of errors must not stay unseen until its next restart.
-    if (now - this.sessionStart >= SESSION_MS) {
+    if (!this.onPage && now - this.sessionStart >= SESSION_MS) {
       this.session.clear();
       this.sessionStart = now;
     }

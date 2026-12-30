@@ -407,7 +407,14 @@ async fn websites_read_their_counters() {
         ] })
     );
 
-    for (limit, pages) in [("1", 1), ("0", 1), ("2.9", 2), ("1000", 3), ("many", 3)] {
+    run(
+        &test.app,
+        "INSERT INTO page_stats (site, slug, views, updated_at)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 110)
+        SELECT (SELECT id FROM sites), 'page-' || i, 1, '' FROM n",
+    );
+
+    for (limit, pages) in [("1", 1), ("0", 1), ("2.9", 2), ("1000", 100), ("many", 10)] {
         let list = get(&format!("/api/v1/popular?site=example.com&limit={limit}")).await;
 
         assert_eq!(list["pages"].as_array().unwrap().len(), pages, "{limit}");

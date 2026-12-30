@@ -315,10 +315,20 @@ mod tests {
     async fn a_report_whose_request_is_gone_stops() {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(dir.path()).unwrap();
-        let endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT MAX(i) FROM n";
-        let first = db.report(|connection| connection.query_row(endless, [], |row| row.get::<_, i64>(0)));
+        // More than a minute of work, so a broken stop fails here, and does not hang.
+        let long = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000000000)
+            SELECT MAX(i) FROM n";
+        let (started, has_started) = tokio::sync::oneshot::channel();
+        let first = db.report(move |connection| {
+            started.send(()).unwrap();
+            connection.query_row(long, [], |row| row.get::<_, i64>(0))
+        });
 
-        assert!(tokio::time::timeout(Duration::from_millis(50), first).await.is_err());
+        tokio::select! {
+            _ = first => panic!("the report ended"),
+            started = has_started => started.unwrap(),
+        }
+
         tokio::time::timeout(Duration::from_secs(10), db.report(|_| Ok(()))).await.expect("its turn ends").unwrap();
     }
 

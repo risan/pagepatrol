@@ -47,14 +47,25 @@ export function useResource<T>(url: () => string | null) {
   const data = shallowRef<T | null>(null);
   const error = ref('');
   const loading = ref(false);
+  /** Whether `data` is a kept answer that the server did not confirm yet. Nobody should act on it. */
+  const kept = ref(false);
   const requests = createRequestSequence();
   let shown: string | null = null;
   let loadedAt: number | null = null;
+  let disposed = false;
+  let reading = new AbortController();
 
   /** A quiet read changes nothing on the page until a new answer is there. */
   async function read(quiet: boolean): Promise<void> {
+    if (disposed) {
+      return;
+    }
+
     const request = requests.begin();
     const target = url();
+    // The server makes one report at a time, so it must stop with one that nobody waits for.
+    reading.abort();
+    reading = new AbortController();
 
     if (!quiet) {
       error.value = '';
@@ -63,6 +74,7 @@ export function useResource<T>(url: () => string | null) {
 
     if (target !== shown) {
       data.value = (answers.get(target ?? '') as T | undefined) ?? null;
+      kept.value = data.value !== null;
       shown = target;
       loadedAt = null;
     }
@@ -72,9 +84,10 @@ export function useResource<T>(url: () => string | null) {
     }
 
     try {
-      const answer = await api<T>(target);
+      const answer = await api<T>(target, { signal: reading.signal });
 
       if (requests.isCurrent(request)) {
+        kept.value = false;
         data.value = answer;
         error.value = '';
         loadedAt = Date.now();
@@ -93,20 +106,35 @@ export function useResource<T>(url: () => string | null) {
 
   /** Shows a change that the server confirmed. An answer that is still on its way was made before it. */
   function change(value: T): void {
+    // After a log out, nothing may bring the answers back.
+    if (disposed) {
+      return;
+    }
+
     requests.invalidate();
     loading.value = false;
     data.value = value;
     keep(shown!, value);
   }
 
+  /** After what it shows is deleted. */
+  function forget(): void {
+    requests.invalidate();
+    answers.delete(shown!);
+  }
+
   const refresh = () => read(false);
 
   watch(url, refresh, { immediate: true });
-  onScopeDispose(requests.invalidate);
+  onScopeDispose(() => {
+    disposed = true;
+    requests.invalidate();
+    reading.abort();
+  });
   refreshWhenStale(
     () => (loading.value ? null : loadedAt),
     () => void read(true),
   );
 
-  return { data, error, loading, refresh, change };
+  return { data, error, loading, kept, refresh, change, forget };
 }

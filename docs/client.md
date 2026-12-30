@@ -220,17 +220,24 @@ With source maps, a stack trace shows your own files and lines. The source code 
    because preview builds run code from any branch.
 3. Upload the maps after each build, and delete them, so that they never become public.
 
-**In Cloudflare Workers Builds**, one call does step 3. It uploads in a build of `main`, and deletes the maps in every
-build. Use `buildRelease()` as the `release` of your app: it is the commit.
+Each build needs a release of its own, such as the commit, and the app and the upload must use the same one. In Vite, give
+it to `init` as `release: import.meta.env.VITE_RELEASE`.
+
+**In Cloudflare Workers Builds**, `publishMaps` does step 3. It uploads in a build of `main`, and deletes the maps in every
+build. Its release is the first 7 characters of the commit, so set the same one for the build:
+
+```sh
+VITE_RELEASE=$(echo $WORKERS_CI_COMMIT_SHA | cut -c1-7) npm run build && node upload-maps.mjs
+```
 
 ```js
+// upload-maps.mjs
 import { publishMaps } from "./src/vendor/pagepatrol/upload-maps.mjs";
 
 await publishMaps("dist");
 ```
 
-**In any other build**, choose the release yourself, such as the commit. Each build needs a new one. In Vite, give it to
-`init` as `release: import.meta.env.VITE_RELEASE`:
+**In any other build**, choose the release yourself:
 
 ```sh
 export VITE_RELEASE=$(git rev-parse --short=7 HEAD)
@@ -262,14 +269,16 @@ and the build hashes in file names do not count, so a new build does not make ne
 In minified code, the message counts too, because short names such as `a` and `b` say nothing. When your messages hold
 other changing text, pass a `fingerprint`, or each text becomes its own issue.
 
-An issue keeps the details of its 3 newest stored events, and stores at most one in an hour. The count goes on for all.
+An issue keeps the details of 3 events, the newest ones. It stores at most one in an hour, and also the one that opens it
+again. The count goes on for all.
 
 ## When the client sends
 
 - It collects events, and sends them every 30 seconds, when the page is hidden, and when you call `client.close()`.
-  `client` is what `init` returns.
-- When the server is busy or does not answer, it keeps the counts and tries again later, after 5 seconds to 5 minutes.
-  Events that the server refuses as wrong are dropped.
+  `client` is what `init` returns. With `captureUnhandled: false`, it does not send when the page is hidden: call `flush`.
+- When the server does not answer, it keeps the counts and tries again after 5 seconds to 5 minutes. When the app is over
+  its daily limit, it waits until the next UTC day. A page or program that ends in that time loses what it holds.
+- Events that the server refuses as wrong are dropped.
 - It holds up to 100 different issues at a time, and sends up to 200 different ones for each page, or each day in a
   program that keeps running.
 - **In Node.js**, it sends an error that nobody handles, waits for 2 seconds at most, prints it, and exits with code 1, as

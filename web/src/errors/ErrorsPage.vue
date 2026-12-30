@@ -64,6 +64,7 @@ const {
   error: listError,
   loading: listLoading,
   refresh: refreshList,
+  kept: listKept,
 } = useResource<IssueList>(() => issuesUrl(route.query, scope.value));
 
 const issues = computed(() => list.value?.issues ?? []);
@@ -243,7 +244,7 @@ watch(
     lastList.value = result;
 
     // The last page can lose all its issues, for example after they are resolved.
-    if (filters.value.start && filters.value.start >= result.total) {
+    if (!listKept.value && filters.value.start && filters.value.start >= result.total) {
       const last = Math.max(0, Math.ceil(result.total / ISSUES_PER_PAGE) - 1);
       void router.replace({ query: patchQuery(route.query, { start: last ? String(last * ISSUES_PER_PAGE) : null }) });
     }

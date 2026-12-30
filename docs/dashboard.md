@@ -11,7 +11,7 @@ The dashboard is at `/dashboard` on your server. One password opens it, on a com
 - The **code button** of a row shows the setup: the script for your pages, and the [error client](client.md).
 - The **gear button** opens the settings: the name, the [public page](#public-statistics-page), the links to
   [ignore your own visits](tracking.md#ignore-your-own-visits), the limits for errors, and removal.
-- A website without page views for more than 48 hours gets a warning.
+- A website gets a warning when its last page view is more than 48 hours ago.
 - When you remove a website, its data stays. Add the domain again to bring it back.
 
 ## Traffic

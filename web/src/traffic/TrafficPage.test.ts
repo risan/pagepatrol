@@ -49,7 +49,7 @@ const query = () => router.currentRoute.value.query;
 
 it.each([
   ['/dashboard', { site: 'all' }],
-  ['/dashboard?device=Mobile&page=/a', { site: 'all', device: 'Mobile', page: '/a' }],
+  ['/dashboard?device=Mobile&page=/a', { site: 'all', device: 'Mobile' }],
   ['/dashboard?site=example.org&page=/a', { site: 'site-2', page: '/a' }],
   ['/dashboard?site=gone&page=/a&device=Mobile', { site: 'all', device: 'Mobile' }],
 ])('goes from %s to a valid site', async (path, expected) => {
@@ -91,15 +91,24 @@ it('reads old numbers again when the tab is shown, without a sign of loading', a
   expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   await until(() => expect(views()).toContain('5,678'));
   expect(reports()).toHaveLength(2);
+  // One for the page, and one for the tab.
+  expect(calls.filter(({ url }) => url.includes('/live?'))).toHaveLength(3);
 });
 
-it('keeps the focus on a filter while its numbers load', async () => {
+it('keeps the focus on a filter while its numbers load, but no action of the old report', async () => {
   await openApp('/dashboard?site=site-1');
   await until(() => expect(views()).toContain('Visitors'));
   answers['/breakdown'] = () => new Promise(() => {});
   await router.push('/dashboard?site=site-1&device=Mobile');
   await until(() => expect(document.querySelector('.dashboard-stack[aria-busy="true"]')).not.toBeNull());
   expect(document.querySelector('[inert]')).toBeNull();
+
+  const data = document.querySelector<HTMLElement>('.dashboard-stack [aria-label="View data"]')!;
+  data.focus();
+  data.click();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(document.activeElement).toBe(data);
+  expect(document.querySelector('dialog')).toBeNull();
 });
 
 it('writes one of a thing in the singular', async () => {

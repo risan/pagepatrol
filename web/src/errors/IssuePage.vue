@@ -21,7 +21,7 @@ const props = defineProps<{ id: string }>();
 const route = useRoute();
 const router = useRouter();
 const path = `/dashboard/api/errors/issues/${props.id}`;
-const { data, error, refresh, change: showChange } = useResource<IssueDetails>(() => path);
+const { data, error, kept, refresh, change: showChange, forget } = useResource<IssueDetails>(() => path);
 const issue = computed(() => data.value?.issue);
 const sampleIndex = ref(0);
 const sample = computed(() => data.value?.samples[sampleIndex.value]);
@@ -38,6 +38,7 @@ watch(
 );
 
 const busy = ref(false);
+const locked = computed(() => busy.value || kept.value);
 const changeError = ref('');
 const deleting = ref(false);
 
@@ -64,6 +65,7 @@ async function changeStatus(change: StatusChange): Promise<void> {
 
 async function deleteIssue(): Promise<void> {
   await api(path, { method: 'DELETE' });
+  forget();
   await router.replace(list.value);
 }
 
@@ -161,7 +163,7 @@ const releases = computed(() => {
             <button
               class="btn btn-primary"
               type="button"
-              :disabled="busy"
+              :disabled="locked"
               @click="changeStatus({ status: 'resolved' })"
             >
               Resolve
@@ -171,7 +173,7 @@ const releases = computed(() => {
               class="btn"
               type="button"
               title="For a fix that is not live yet: events from the releases known now do not reopen the issue"
-              :disabled="busy"
+              :disabled="locked"
               @click="changeStatus({ status: 'resolved', next_release: true })"
             >
               Resolve in next release
@@ -181,18 +183,18 @@ const releases = computed(() => {
             v-if="issue.status !== 'open'"
             class="btn"
             type="button"
-            :disabled="busy"
+            :disabled="locked"
             @click="changeStatus({ status: 'open' })"
           >
             Reopen
           </button>
-          <IgnoreMenu v-if="issue.status !== 'ignored'" :disabled="busy" @change="changeStatus" />
+          <IgnoreMenu v-if="issue.status !== 'ignored'" :disabled="locked" @change="changeStatus" />
           <button
             class="btn btn-danger"
             type="button"
             aria-label="Delete issue"
             title="Delete issue"
-            :disabled="busy"
+            :disabled="locked"
             @click="deleting = true"
           >
             <Trash2Icon :size="15" aria-hidden="true" />
@@ -294,6 +296,7 @@ const releases = computed(() => {
                   class="text-button"
                   type="button"
                   :aria-label="issue.fix_ref ? 'Edit the linked fix' : 'Link a fix'"
+                  :disabled="kept"
                   @click="editFix"
                 >
                   {{ issue.fix_ref ? 'Edit' : 'Link a fix' }}

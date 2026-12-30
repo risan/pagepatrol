@@ -80,6 +80,7 @@ const filterLabels: Record<ReportFilterKey, string> = {
   excludeCity: 'Excluded city',
 };
 const requestSequence = createRequestSequence();
+let reading = new AbortController();
 
 const data = shallowRef<Breakdown | null>(null);
 const loading = ref(false);
@@ -227,8 +228,9 @@ function siteQueryIsCanonical(): boolean {
     return true;
   }
 
-  // Without a name, or under its domain, it is still the same site, and the filters stay.
-  const same = !named || entryOfQuery(reportQuery.value)?.id === selected;
+  // Under its domain, or as the only one, it is still the same site, and the filters stay. A page of an address without
+  // a site belongs to one that is not known, so it cannot stay in a report over all of them.
+  const same = entryOfQuery(reportQuery.value)?.id === selected || (!named && selected !== ALL_SITES);
   const query = same ? patchQuery(route.query, { site: selected }) : siteQuery(route.query, selected);
   void router.replace({ query });
   return false;
@@ -238,6 +240,7 @@ function siteQueryIsCanonical(): boolean {
 async function loadBreakdown(quiet = false): Promise<void> {
   if (!siteQueryIsCanonical()) {
     requestSequence.invalidate();
+    reading.abort();
     loading.value = false;
     data.value = null;
     loadError.value = null;
@@ -249,8 +252,15 @@ async function loadBreakdown(quiet = false): Promise<void> {
     dataLoadedAt.value = null;
   }
 
-  void loadLive();
+  // The tab reads this count itself when it is shown again, which is also when a quiet load happens.
+  if (!quiet) {
+    void loadLive();
+  }
+
   const request = requestSequence.begin();
+  // The server makes one report at a time, so it must stop with one that nobody waits for.
+  reading.abort();
+  reading = new AbortController();
   const requested = breakdownRequestKey(reportQuery.value);
 
   if (!quiet) {
@@ -259,7 +269,9 @@ async function loadBreakdown(quiet = false): Promise<void> {
   }
 
   try {
-    const breakdown = await api<Breakdown>(buildBreakdownUrl(reportQuery.value, localTimezoneOffset()));
+    const breakdown = await api<Breakdown>(buildBreakdownUrl(reportQuery.value, localTimezoneOffset()), {
+      signal: reading.signal,
+    });
 
     if (!requestSequence.isCurrent(request)) {
       return;
@@ -309,6 +321,14 @@ async function loadLive(): Promise<void> {
 function refreshLiveWhenVisible() {
   if (document.visibilityState === 'visible') {
     void loadLive();
+  }
+}
+
+/** The report shown while another one loads is not the one of the address. The focus can stay in it, but not act. */
+function holdWhileLoading(event: Event): void {
+  if (loading.value && (!(event instanceof KeyboardEvent) || ['Enter', ' '].includes(event.key))) {
+    event.preventDefault();
+    event.stopPropagation();
   }
 }
 
@@ -387,6 +407,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  requestSequence.invalidate();
+  reading.abort();
+
   if (clockTimer !== null) {
     window.clearInterval(clockTimer);
   }
@@ -576,7 +599,15 @@ onBeforeUnmount(() => {
       <MissingPages v-if="data" class="mt-3" :data="data" />
     </template>
 
-    <div v-else :key="data.site" class="dashboard-stack" :data-loading="loading" :aria-busy="loading">
+    <div
+      v-else
+      :key="data.site"
+      class="dashboard-stack"
+      :data-loading="loading"
+      :aria-busy="loading"
+      @click.capture="holdWhileLoading"
+      @keydown.capture="holdWhileLoading"
+    >
       <Stats :data="data" @filter="updateFilter" />
       <Overview :data="data" :loading="loading" @filter="updateFilter" />
       <Projects v-if="data.projects" :data="data" :rows="data.projects" @select="selectSite" />

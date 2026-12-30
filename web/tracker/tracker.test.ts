@@ -396,6 +396,23 @@ describe('tracker behavior', () => {
     expect(tracker.requests.map(({ body }) => (body as { path: string }).path)).toEqual(['/about/']);
   });
 
+  it('counts a page that the app reported before it was shown once, and not before', async () => {
+    for (const auto of [undefined, 'false']) {
+      const tracker = runTracker({ prerendering: true, auto });
+      const first = tracker.api.pageview();
+      const second = tracker.api.pageview();
+      await nextTick();
+      expect(tracker.requests).toHaveLength(0);
+
+      tracker.document.prerendering = false;
+      tracker.fire('document:prerenderingchange');
+      expect(await first).toMatchObject({ ok: true });
+      expect(await second).toMatchObject({ ok: true });
+      await nextTick();
+      expect(tracker.requests).toHaveLength(1);
+    }
+  });
+
   it('counts the way back in a single-page app, but nothing by itself with data-auto="false"', async () => {
     const move = async (tracker: ReturnType<typeof runTracker>) => {
       await tracker.api.last;

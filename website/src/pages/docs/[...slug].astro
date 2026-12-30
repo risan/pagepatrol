@@ -58,12 +58,19 @@ const data = {
         </nav>
       </details>
       <script is:inline>
-        // On a phone the list would push the guide off the first screen.
-        document.querySelector('.guides').open = matchMedia('(min-width: 48.0625rem)').matches;
+        // On a phone the list would push the guide off the first screen. On a wide screen it is always open.
+        {
+          const wide = matchMedia('(min-width: 48.0625rem)');
+          const list = document.querySelector('.guides');
+          list.open = wide.matches;
+          wide.addEventListener('change', () => {
+            list.open = wide.matches;
+          });
+        }
       </script>
 
       <article class={`page xp ${guide.tone}`}>
-        {index === 0 && <img class="peek" src="/patch-head.webp" alt="" width="336" height="204" />}
+        {index === 0 && <img class="peek" src="/patch-head.webp" alt="" width="332" height="216" />}
         <WindowBar title={`${guide.name} - PagePatrol Help`}><Icon name={guide.icon} /></WindowBar>
         <header class="intro">
           <h1>{guide.title}</h1>

@@ -152,8 +152,23 @@ export function installNodeHooks(client: Client, proc: NodeProcess): () => void 
       proc.exit(1);
     }
   };
-  const onException = fatal("uncaughtException");
-  const onRejection = fatal("unhandledRejection");
+  const reportException = fatal("uncaughtException");
+  const reportRejection = fatal("unhandledRejection");
+  // With --unhandled-rejections=strict, Node gives a rejection to these listeners first, and then as a rejection too.
+  let raised = false;
+  const onException = (error: unknown, origin?: string) => {
+    raised = origin === "unhandledRejection";
+    reportException(error);
+  };
+  const onRejection = (error: unknown) => {
+    if (raised) {
+      raised = false;
+
+      return;
+    }
+
+    reportRejection(error);
+  };
   const onBeforeExit = () => {
     void client.flush();
   };
@@ -186,15 +201,7 @@ export function installConsoleCapture(client: Client, con: Console): () => void 
       capturing = true;
 
       try {
-        const error = args.find((arg) => arg instanceof Error);
-
-        if (error) {
-          const text = args.filter((arg) => arg !== error).map(safeString).join(" ");
-
-          client.captureException(error, { level, ...(text && { extra: { console: text } }) });
-        } else {
-          client.captureMessage(args.map(safeString).join(" "), level);
-        }
+        client.captureConsole(args, level);
       } finally {
         capturing = false;
       }

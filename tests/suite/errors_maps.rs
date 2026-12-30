@@ -499,4 +499,5 @@ async fn a_stack_made_to_be_slow_is_mapped_in_part() {
 
     assert_eq!(mapped.iter().filter(|line| line.starts_with("at src/app.ts:1:")).count(), 200);
     assert_eq!(mapped[249], "at /js/app.js:1:250");
+    assert_eq!(details["map_lookup_failed"], true);
 }

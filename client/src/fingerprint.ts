@@ -157,5 +157,5 @@ export function fingerprintOf(input: FingerprintInput): string {
     return fnv1a64(`${input.level}\n${input.type}\n${frames.map((frame) => `${frame.fn} ${frame.file}`).join("\n")}`);
   }
 
-  return fnv1a64(`${input.level}\n${normalizeMessage(input.message.slice(0, MAX_MESSAGE))}`);
+  return fnv1a64(`${input.level}\n${normalizeMessage(input.message)}`);
 }

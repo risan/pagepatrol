@@ -62,10 +62,14 @@ let target: string | null = null;
 function loadFully(): void {
   const address = target ?? router.currentRoute.value.fullPath;
 
-  // Once for each address: a file that stays missing must not load the page again and again.
-  if (sessionStorage.getItem(RELOADED) !== address) {
-    sessionStorage.setItem(RELOADED, address);
-    window.location.assign(address);
+  try {
+    // Once for each address: a file that stays missing must not load the page again and again.
+    if (sessionStorage.getItem(RELOADED) !== address) {
+      sessionStorage.setItem(RELOADED, address);
+      window.location.assign(address);
+    }
+  } catch {
+    // Without storage it could go on forever, so the reader has to load the page.
   }
 }
 
@@ -87,14 +91,18 @@ router.beforeEach((to) => {
 router.afterEach((to, from, failure) => {
   target = null;
 
-  // Not for the load itself: a part of this page can still be missing, and must not load it again.
-  if (!failure && from !== START_LOCATION && sessionStorage.getItem(RELOADED) === to.fullPath) {
-    sessionStorage.removeItem(RELOADED);
-  }
-
   if (to.name === 'login') {
     clearWorkspace();
     forgetAnswers();
+  }
+
+  try {
+    // Not for the load itself: a part of this page can still be missing, and must not load it again.
+    if (!failure && from !== START_LOCATION && sessionStorage.getItem(RELOADED) === to.fullPath) {
+      sessionStorage.removeItem(RELOADED);
+    }
+  } catch {
+    // Blocked storage has nothing to remove.
   }
 });
 

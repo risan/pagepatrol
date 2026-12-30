@@ -480,11 +480,29 @@ describe("limits", () => {
     expect(items()).toHaveLength(1);
   });
 
+  it("keeps the limit in a page that stays open for days", async () => {
+    vi.stubGlobal("document", {});
+    const c = client();
+
+    for (let n = 0; n < 201; n += 1) {
+      c.captureMessage(`message ${"xy".repeat(n + 1)}`);
+
+      if (n % 100 === 99) {
+        await c.flush();
+      }
+    }
+
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    c.captureMessage("one more");
+    await c.flush();
+    expect(items()).toHaveLength(200);
+  });
+
   it("sends what is buffered when it closes", async () => {
     const c = client();
     c.captureMessage("last words");
     c.close();
-    await c.flush();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(items().map((item) => item.message)).toEqual(["last words"]);
   });
@@ -649,6 +667,29 @@ describe("console capture", () => {
     expect(String(items()[0]!.sample!.stack)).toContain("at save");
   });
 
+  it("hides private text around an error, and looks for `ignore` in all of the text", async () => {
+    const c = client({ redact: true, ignore: ["Failed to sync"] });
+    const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;
+    installConsoleCapture(c, fakeConsole);
+
+    fakeConsole.warn(errorAt("save", "no space"), { email: "bob@example.com" }, "for bob@example.com");
+    fakeConsole.error("Failed to sync", errorAt("sync", "no answer"));
+    await c.flush();
+
+    expect(items()).toHaveLength(1);
+    expect(items()[0]!.sample!.extra).toEqual({ console: expect.stringContaining("for <email>") });
+    expect(JSON.stringify(sent)).not.toContain("bob");
+  });
+
+  it("never throws into the app", () => {
+    const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    installConsoleCapture(client(), fakeConsole);
+
+    expect(() => fakeConsole.warn("details", proxy)).not.toThrow();
+  });
+
   it("leaves the later wrapper of another library, and is silent below it", async () => {
     const c = client();
     const error = vi.fn();
@@ -730,6 +771,24 @@ describe("node", () => {
 
     expect(own.mock.calls).toEqual([[error, "unhandledRejection"]]);
     expect(items()).toHaveLength(1);
+    expect(proc.exit).not.toHaveBeenCalled();
+  });
+
+  it("reports a rejection once when Node raises it as an exception first", async () => {
+    const c = client();
+    const proc = fakeProcess();
+    installNodeHooks(c, proc as unknown as NodeProcess);
+    const own = vi.fn();
+    proc.on("uncaughtException", own);
+
+    // The order of --unhandled-rejections=strict.
+    const error = errorAt("load", "rejected");
+    proc.emit("uncaughtException", error, "unhandledRejection");
+    proc.emit("unhandledRejection", error, Promise.resolve());
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(own).toHaveBeenCalledTimes(1);
+    expect(items()).toMatchObject([{ count: 1 }]);
     expect(proc.exit).not.toHaveBeenCalled();
   });
 

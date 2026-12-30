@@ -113,6 +113,34 @@ it('keeps the choice of all sites on Traffic, and shows the only website there',
   await until(() => expect(picker()).toContain('All sites'));
 });
 
+it('moves away from an empty last page, but not because of a kept answer', async () => {
+  let total = 25;
+  answers['/errors/issues'] = (url) => ({ ...issueList(Number(url.searchParams.get('offset')) ? 31 : 41), total });
+  const last = '/dashboard/errors?site=site-1&start=25';
+  await openApp(last);
+  await until(() => expect(text()).toContain('Problem 41'));
+  expect(query().start).toBeUndefined();
+
+  total = 26;
+  await router.push(last);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(text()).toContain('Problem 31');
+  expect(query().start).toBe('25');
+});
+
+it('lets nobody change an issue before the server confirmed what is shown', async () => {
+  answers['/errors/issues/31'] = () => ({ issue: issue(31), samples: [], daily: [], today: 0 });
+  await openApp('/dashboard/errors/31');
+  await until(() => expect(button('Resolve')?.disabled).toBe(false));
+  await router.push('/dashboard/errors/jobs');
+  const next = Promise.withResolvers<object>();
+  answers['/errors/issues/31'] = () => next.promise;
+  await router.push('/dashboard/errors/31');
+  await until(() => expect(button('Resolve')?.disabled).toBe(true));
+  next.resolve({ issue: { ...issue(31), status: 'resolved' }, samples: [], daily: [], today: 0 });
+  await until(() => expect(button('Reopen')?.disabled).toBe(false));
+});
+
 it('keeps the period between Traffic and Errors', async () => {
   await openApp('/dashboard?site=site-1&period=30d');
   await until(() => expect(link('30d')).toBeDefined());

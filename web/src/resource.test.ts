@@ -122,3 +122,51 @@ it('reads old numbers again when the tab is shown, and only then', async () => {
   expect(reads).toBe(3);
   vi.useRealTimers();
 });
+
+it('stops a read that nobody waits for, and does nothing after the page is gone', async () => {
+  const signals: AbortSignal[] = [];
+  vi.stubGlobal('fetch', (_: string, { signal }: { signal: AbortSignal }) => {
+    signals.push(signal);
+
+    return new Promise(() => {});
+  });
+  const url = ref('/one');
+  const scope = effectScope();
+  const { data, refresh, change } = scope.run(() => useResource<string>(() => url.value))!;
+  url.value = '/two';
+  await nextTick();
+  expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+  scope.stop();
+  expect(signals[1].aborted).toBe(true);
+
+  // A change that ends after a log out.
+  forgetAnswers();
+  change('private');
+  await refresh();
+  expect(signals).toHaveLength(2);
+  const next = effectScope();
+  expect([data.value, next.run(() => useResource<string>(() => '/two'))!.data.value]).toEqual([null, null]);
+  next.stop();
+});
+
+it('says that a kept answer is not confirmed yet, and forgets a deleted one', async () => {
+  vi.stubGlobal('fetch', async (url: string) => Response.json(url));
+  const visit = async () => {
+    const scope = effectScope();
+    const resource = scope.run(() => useResource<string>(() => '/issue'))!;
+    const first = [resource.data.value, resource.kept.value];
+    await until(() => expect([resource.data.value, resource.kept.value]).toEqual(['/issue', false]));
+
+    return { scope, first, forget: resource.forget };
+  };
+  forgetAnswers();
+  const before = await visit();
+  before.scope.stop();
+  const again = await visit();
+  expect(again.first).toEqual(['/issue', true]);
+  again.forget();
+  again.scope.stop();
+  const after = await visit();
+  expect(after.first).toEqual([null, false]);
+  after.scope.stop();
+});

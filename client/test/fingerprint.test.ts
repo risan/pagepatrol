@@ -135,12 +135,6 @@ describe("fingerprintOf", () => {
     expect(a).not.toBe(c);
   });
 
-  it("looks only at the part of a message that is sent", () => {
-    const of = (end: string) => fingerprintOf({ level: "error", type: "", message: "x".repeat(1000) + end });
-
-    expect(of("one")).toBe(of("two"));
-  });
-
   it("uses an explicit fingerprint when given", () => {
     const a = fingerprintOf({ ...base, fingerprint: "checkout-timeout" });
     const b = fingerprintOf({ level: "info", type: "X", message: "other", stack: "", fingerprint: "checkout-timeout" });

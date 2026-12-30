@@ -3,8 +3,10 @@ import { displayCellValue, gridCsvRows, matchesSearch } from './data-grid';
 
 describe('analytics grid helpers', () => {
   it('finds every word in the texts of a row, and never in its numbers', () => {
-    const row = ['Newsletter', 'Email campaign', 2026, null];
-    expect(['', '  ', 'news', 'CAMPAIGN news '].map((query) => matchesSearch(row, query))).toEqual(Array(4).fill(true));
+    const row = ['Newsletter', 'Email campaign', 2026, null, 'Café'];
+    expect(['', '  ', 'news', 'CAMPAIGN news ', 'cafe'].map((query) => matchesSearch(row, query))).toEqual(
+      Array(5).fill(true),
+    );
     expect(['newsltr', 'news social', '2026'].map((query) => matchesSearch(row, query))).toEqual(Array(3).fill(false));
   });
 

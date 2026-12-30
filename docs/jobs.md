@@ -45,7 +45,7 @@ A job is late after its time and a tenth more: at least 10 minutes, at most an h
 PagePatrol checks every 5 minutes, and needs a [mail server](setup.md#5-emails) to write to you.
 
 - You get one email about a late job, until it reports again. One email can name several jobs.
-- A job that throws an error reports no good run. You get another email about the error itself.
+- A job that throws an error reports no good run. The error itself is an issue, with [its own emails](dashboard.md#emails).
 - When you rename or remove a job, delete the old one under **Jobs**. Otherwise you get one email about it.
 
 ## Good to know

@@ -36,15 +36,16 @@ export function gridCsvRows<T extends RowData>(rows: T[], columns: GridColumn<T>
   );
 }
 
+/** Also without accents, so that "cafe" finds "Café". */
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 /** Every word of the search is somewhere in the texts of the row, in any order and case. */
 export function matchesSearch(values: readonly unknown[], query: string): boolean {
-  const text = values
-    .filter((value) => typeof value === 'string')
-    .join(' ')
-    .toLowerCase();
+  const text = plain(values.filter((value) => typeof value === 'string').join(' '));
 
-  return query
-    .toLowerCase()
+  return plain(query)
     .split(/\s+/)
     .every((word) => text.includes(word));
 }
