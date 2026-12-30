@@ -103,7 +103,8 @@ calls them Core Web Vitals, and uses them in its search results.
 - **The value** is the one that three of four views reach or beat. So a few very slow visits do not change it. It needs at
   least 5 measured views.
 - **Not every view has all three.** Safari and Firefox do not measure page jumps, and old browsers measure nothing.
-  Without a click there is no click response. A page that loads in a background tab has no time for the main content.
+  Without a click there is no click response. A page that loads in a background tab has no time for the main content, and
+  no page jumps.
 - **In a single-page app,** only the page that the browser loaded is measured, not the next ones that the app opens.
 - **The weekly email** names up to three pages of each website that became slower: a number is not good now, and at least a
   quarter worse than in the week before. Both weeks need 20 views that measured it.

@@ -68,7 +68,9 @@ pub fn dashboard(path: &str) -> Response {
 
 /// The tracker, for other websites.
 pub fn tracker() -> Response {
-    serve("script.js", "public, max-age=3600").unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
+    // After the hour a browser still uses its copy at once, and gets the new one for the next page.
+    serve("script.js", "public, max-age=3600, stale-while-revalidate=604800")
+        .unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
 }
 
 #[cfg(test)]
@@ -78,6 +80,21 @@ mod tests {
     #[test]
     fn the_table_is_sorted_as_the_search_needs() {
         assert!(ASSETS.is_sorted_by_key(|asset| asset.path));
+    }
+
+    #[test]
+    fn the_tracker_is_small_and_never_waits_for_a_newer_copy() {
+        // Needs scripts/build-web.sh first.
+        if ASSETS.is_empty() {
+            return;
+        }
+
+        let response = tracker();
+        let script = ASSETS.iter().find(|asset| asset.path == "script.js").unwrap();
+
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "public, max-age=3600, stale-while-revalidate=604800");
+        assert_eq!(response.headers()[header::CONTENT_ENCODING], "gzip");
+        assert!(script.gzip.len() < 3000, "{} bytes", script.gzip.len());
     }
 
     #[test]

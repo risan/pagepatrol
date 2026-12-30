@@ -284,6 +284,73 @@ async fn only_the_visitor_of_a_view_can_add_to_it() {
 }
 
 #[tokio::test]
+async fn a_reader_who_leaves_early_names_the_path() {
+    let test = owner_at(NOW).await;
+    let view = |path: &str| json!({ "site": "example.com", "path": path });
+    let leave = |path: &str, ms: i64| json!({ "site": "example.com", "path": path, "engaged_ms": ms, "lcp": 900 });
+    let stored = "SELECT json_array(path, engaged_ms, lcp_ms) FROM events ORDER BY id";
+
+    for path in ["/a/", "/a/", "/b/"] {
+        post(&test, "/api/v1/views", view(path)).await;
+    }
+
+    // The newest view of the page, and none when there is none.
+    assert_eq!(post(&test, "/api/v1/engagement", leave("/a/", 300)).await.0, 204);
+    assert_eq!(post(&test, "/api/v1/engagement", leave("/c/", 400)).await.0, 204);
+
+    let expected = json!([["/a/", null, null], ["/a/", 300, 900], ["/b/", null, null]]);
+
+    assert_eq!(rows(&test.app, stored), expected);
+
+    // An id says more than the path.
+    let mut both = leave("/a/", 350);
+
+    both["id"] = json!(3);
+    assert_eq!(post(&test, "/api/v1/engagement", both).await.0, 204);
+
+    let expected = json!([["/a/", null, null], ["/a/", 300, 900], ["/b/", 350, 900]]);
+
+    assert_eq!(rows(&test.app, stored), expected);
+
+    // A wrong id is an error, also with a path.
+    for id in [json!(null), json!(0), json!(1.5), json!("x")] {
+        let mut wrong = leave("/a/", 360);
+
+        wrong["id"] = id;
+        assert_eq!(post(&test, "/api/v1/engagement", wrong).await.0, 400);
+    }
+
+    assert_eq!(rows(&test.app, stored), expected);
+}
+
+#[tokio::test]
+async fn a_path_finds_only_the_own_view_of_the_last_minute() {
+    let test = owner_at(NOW).await;
+    let stored = "SELECT json_array(path, engaged_ms) FROM events ORDER BY id";
+    let from = async |ip: &str, path: &str, body: Value| {
+        send(&test, path, body, &[("cf-connecting-ip", ip), ("user-agent", CHROME)]).await.status
+    };
+    let view = json!({ "site": "example.com", "path": "/a/" });
+    let leave = |ms: i64| json!({ "site": "example.com", "path": "/a/", "engaged_ms": ms });
+
+    for ip in ["192.0.2.1", "192.0.2.2"] {
+        assert_eq!(from(ip, "/api/v1/views", view.clone()).await, 200);
+    }
+
+    // The newer view of the other visitor is not in the way, and somebody without a view changes nothing.
+    assert_eq!(from("192.0.2.1", "/api/v1/engagement", leave(300)).await, 204);
+    assert_eq!(from("192.0.2.3", "/api/v1/engagement", leave(400)).await, 204);
+    // This view has its time already, so the message is about one that did not come yet.
+    assert_eq!(from("192.0.2.1", "/api/v1/engagement", leave(900)).await, 204);
+    assert_eq!(rows(&test.app, stored), json!([["/a/", 300], ["/a/", null]]));
+
+    // Later it could be another visit.
+    test.advance(61_000);
+    assert_eq!(from("192.0.2.2", "/api/v1/engagement", leave(500)).await, 204);
+    assert_eq!(rows(&test.app, stored), json!([["/a/", 300], ["/a/", null]]));
+}
+
+#[tokio::test]
 async fn the_speed_of_a_page_comes_with_the_reading_time() {
     let test = owner_at(NOW).await;
     let view = json!({ "site": "example.com", "path": "/post/" });

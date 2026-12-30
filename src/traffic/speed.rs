@@ -70,7 +70,7 @@ fn thousandths(value: f64) -> i64 {
 struct P75;
 
 /// How often each value came. The accepted ranges bound its size, however many views there are.
-type Counts = BTreeMap<i64, i64>;
+type Counts = BTreeMap<u32, u32>;
 
 impl Aggregate<(Counts, i64), Option<f64>> for P75 {
     fn init(&self, _: &mut Context<'_>) -> rusqlite::Result<(Counts, i64)> {
@@ -81,7 +81,7 @@ impl Aggregate<(Counts, i64), Option<f64>> for P75 {
         *minimum = context.get(1)?;
 
         if let Some(value) = context.get::<Option<f64>>(0)? {
-            *counts.entry(thousandths(value)).or_default() += 1;
+            *counts.entry(thousandths(value) as u32).or_default() += 1;
         }
 
         Ok(())
@@ -89,7 +89,7 @@ impl Aggregate<(Counts, i64), Option<f64>> for P75 {
 
     fn finalize(&self, _: &mut Context<'_>, state: Option<(Counts, i64)>) -> rusqlite::Result<Option<f64>> {
         let (counts, minimum) = state.unwrap_or_default();
-        let total: i64 = counts.values().sum();
+        let total: i64 = counts.values().copied().map(i64::from).sum();
 
         if total < minimum {
             return Ok(None);
@@ -98,10 +98,10 @@ impl Aggregate<(Counts, i64), Option<f64>> for P75 {
         let mut reached = 0;
 
         for (value, count) in counts {
-            reached += count;
+            reached += i64::from(count);
 
             if reached * 4 >= total * 3 {
-                return Ok(Some(value as f64 / 1000.0));
+                return Ok(Some(f64::from(value) / 1000.0));
             }
         }
 
@@ -180,24 +180,35 @@ pub fn speed(scope: &Scope, has_previous: bool) -> rusqlite::Result<Speed> {
     let rows = format!(
         "{events} WHERE {of_site} AND created_at >= ?2 AND created_at < ?3 AND type = 'view' AND {MEASURED}{of_page}{filter}"
     );
-    let summary = |metric: Metric| {
+    let counts = Metric::ALL.map(|metric| {
         let column = metric.column();
         let (good, poor) = metric.limits();
-        let sql = format!(
-            "SELECT {}, COUNT({column}), COUNT(CASE WHEN {column} <= {good} THEN 1 END),
-              COUNT(CASE WHEN {column} > {poor} THEN 1 END) FROM {rows}",
-            p75(metric)
-        );
-        let previous = if has_previous {
-            scope.one(true, &format!("SELECT {} FROM {rows}", p75(metric)), |row| row.get(0))?
-        } else {
-            None
+
+        format!(
+            "COUNT({column}), COUNT(CASE WHEN {column} <= {good} THEN 1 END), COUNT(CASE WHEN {column} > {poor} THEN 1 END)"
+        )
+    });
+    let previous: [Option<f64>; 3] = if has_previous {
+        let sql = format!("SELECT {} FROM {rows}", Metric::ALL.map(p75).join(", "));
+
+        scope.one(true, &sql, |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]))?
+    } else {
+        [None; 3]
+    };
+    let sql = format!("SELECT {}, {} FROM {rows}", Metric::ALL.map(p75).join(", "), counts.join(", "));
+    let [lcp, inp, cls] = scope.one(false, &sql, |row| {
+        let summary = |index: usize| -> rusqlite::Result<Summary> {
+            Ok(Summary {
+                value: row.get(index)?,
+                previous: previous[index],
+                views: row.get(3 + index * 3)?,
+                good: row.get(4 + index * 3)?,
+                poor: row.get(5 + index * 3)?,
+            })
         };
 
-        scope.one(false, &sql, |row| {
-            Ok(Summary { value: row.get(0)?, previous, views: row.get(1)?, good: row.get(2)?, poor: row.get(3)? })
-        })
-    };
+        Ok([summary(0)?, summary(1)?, summary(2)?])
+    })?;
     let values_sql = values_sql();
     let devices_sql = format!(
         "SELECT COALESCE(device, 'Unknown') AS name, {values_sql} FROM {rows} GROUP BY 1 ORDER BY measured DESC, 1"
@@ -214,9 +225,9 @@ pub fn speed(scope: &Scope, has_previous: bool) -> rusqlite::Result<Speed> {
     );
 
     Ok(Speed {
-        lcp: summary(Metric::Content)?,
-        inp: summary(Metric::Response)?,
-        cls: summary(Metric::Jumps)?,
+        lcp,
+        inp,
+        cls,
         devices: scope
             .rows(false, &devices_sql, |row| Ok(DeviceSpeed { name: row.get("name")?, values: values(row)? }))?,
         pages: scope.rows(false, &pages_sql, |row| {

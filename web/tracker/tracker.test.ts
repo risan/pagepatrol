@@ -68,6 +68,8 @@ interface FakeOptions {
   /** What the browser measured before the script ran, by its type. Other types are not supported. */
   measured?: Record<string, object[]>;
   /** When a prepared page was opened, and how many clicks and keys it got. */
+  unobservable?: string;
+  noNavigation?: boolean;
   activationStart?: number;
   interactionCount?: number;
   /** When the tab went to the background, before the script ran. */
@@ -212,28 +214,42 @@ function runTracker(options: FakeOptions = {}) {
 
   /** Entries wait here until the browser calls the observer, or the script takes them. */
   const waiting: Record<string, object[]> = { ...options.measured };
+  const deliver: (() => void)[] = [];
+  const observed: string[] = [];
   const stopped: string[] = [];
   class FakeObserver {
     static supportedEntryTypes = Object.keys(options.measured ?? {});
-    type = '';
+    types: string[] = [];
+
+    constructor(callback: (list: { getEntries: () => object[] }) => void) {
+      deliver.push(() => {
+        const entries = this.takeRecords();
+        callback({ getEntries: () => entries });
+      });
+    }
 
     observe({ type }: { type: string }) {
-      this.type = type;
+      if (type === options.unobservable) {
+        throw new Error('not here');
+      }
+
+      this.types.push(type);
+      observed.push(type);
     }
 
     takeRecords() {
-      return waiting[this.type].splice(0);
+      return this.types.flatMap((entryType) => waiting[entryType].splice(0).map((entry) => ({ entryType, ...entry })));
     }
 
     disconnect() {
-      stopped.push(this.type);
+      stopped.push(...this.types);
     }
   }
   const performance = {
     interactionCount: options.interactionCount,
     getEntriesByType: (type: string) => {
       if (type === 'navigation') {
-        return [{ activationStart: options.activationStart ?? 0 }];
+        return options.noNavigation ? [] : [{ activationStart: options.activationStart ?? 0 }];
       }
 
       return options.hiddenAt === undefined ? [] : [{ name: 'hidden', startTime: options.hiddenAt }];
@@ -297,6 +313,8 @@ function runTracker(options: FakeOptions = {}) {
     replaced,
     performance,
     waiting,
+    deliver,
+    observed,
     stopped,
     leave,
   };
@@ -648,7 +666,7 @@ describe('tracker behavior', () => {
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ id: first.id, scroll_depth: 25 });
   });
 
-  it('reports a pending view once after a fast hide, even if a new route is active', async () => {
+  it('names the path when a reader leaves before the id is there, and the id later, even if a new route is active', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -667,13 +685,47 @@ describe('tracker behavior', () => {
     tracker.fire('window:pagehide');
     tracker.location.pathname = '/next/';
     const next = (await tracker.api.pageview()) as { id: number };
-    expect(tracker.beacons).toHaveLength(0);
+    const byPath = { site: 'example.com', path: '/blog/first/', engaged_ms: 1200, scroll_depth: 50 };
+    expect(tracker.beacons.map(({ body }) => JSON.parse(body))).toEqual([byPath]);
     release();
     const first = (await pending) as { id: number };
     expect(first.id).not.toBe(next.id);
     expect(tracker.beacons.map(({ body }) => JSON.parse(body))).toEqual([
+      byPath,
       { site: 'example.com', id: first.id, engaged_ms: 1200, scroll_depth: 50 },
     ]);
+  });
+
+  it('names the path when leaving the page cancels the request for the view', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const tracker = runTracker({ answer: () => Promise.reject(new TypeError('Failed to fetch')) });
+    expect(await tracker.api.last).toBeNull();
+    vi.setSystemTime(Date.now() + 1200);
+    tracker.document.visibilityState = 'hidden';
+    tracker.fire('document:visibilitychange');
+    expect(tracker.beacons.map(({ body }) => JSON.parse(body))).toMatchObject([
+      { path: '/blog/first/', engaged_ms: 1200 },
+    ]);
+  });
+
+  it.each([400, 429, 502])('sends nothing after a view that failed with %i', async (status) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const tracker = runTracker({ answer: async () => new Response('no', { status }) });
+    await tracker.api.last;
+    vi.setSystemTime(Date.now() + 1200);
+    tracker.document.visibilityState = 'hidden';
+    tracker.fire('document:visibilitychange');
+    expect(tracker.beacons).toEqual([]);
+  });
+
+  it('sends nothing about a view that the server did not count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const tracker = runTracker({ answer: async () => Response.json({ ok: true, id: null, views: 1, likes: 0 }) });
+    await tracker.api.last;
+    vi.setSystemTime(Date.now() + 1200);
+    tracker.document.visibilityState = 'hidden';
+    tracker.fire('document:visibilitychange');
+    expect(tracker.beacons).toEqual([]);
   });
 
   it('does no background posting and only reports external HTTP link activations', async () => {
@@ -1016,6 +1068,7 @@ describe('page speed', () => {
     vi.useRealTimers();
   });
 
+  const paint = () => ({ 'largest-contentful-paint': [{ startTime: 80 }] });
   const click = (interactionId: number, duration: number) => ({ interactionId, duration });
   const jump = (startTime: number, value: number, hadRecentInput = false) => ({ startTime, value, hadRecentInput });
 
@@ -1038,7 +1091,7 @@ describe('page speed', () => {
 
   it('ends a group of jumps after 5 seconds', async () => {
     const jumps = Array.from({ length: 10 }, (_, index) => jump(1000 + index * 900, 0.01));
-    const tracker = runTracker({ measured: { 'layout-shift': jumps } });
+    const tracker = runTracker({ measured: { ...paint(), 'layout-shift': jumps } });
 
     expect(await tracker.leave()).toMatchObject({ cls: 0.06 });
   });
@@ -1049,9 +1102,15 @@ describe('page speed', () => {
     expect(without).not.toHaveProperty('cls');
 
     // No jump is a good result, and no click is none.
-    const still = await runTracker({ measured: { 'layout-shift': [], event: [], 'first-input': [] } }).leave();
+    const still = await runTracker({
+      measured: { ...paint(), 'layout-shift': [], event: [], 'first-input': [] },
+    }).leave();
     expect(still.cls).toBe(0);
     expect(still).not.toHaveProperty('inp');
+
+    // Nothing was shown yet, so the page could not jump.
+    const empty = await runTracker({ measured: { 'largest-contentful-paint': [], 'layout-shift': [] } }).leave();
+    expect(empty).not.toHaveProperty('cls');
   });
 
   it('leaves one slow answer in 50 out', async () => {
@@ -1077,13 +1136,13 @@ describe('page speed', () => {
   });
 
   it('knows no loading time of a page that was in the background, but one of a prepared page', async () => {
-    const paint = () => ({ 'largest-contentful-paint': [{ startTime: 3000 }] });
+    const late = () => ({ 'largest-contentful-paint': [{ startTime: 3000 }] });
 
-    expect(await runTracker({ measured: paint(), hiddenAt: 500 }).leave()).not.toHaveProperty('lcp');
-    expect(await runTracker({ measured: paint(), hiddenAt: 0, activationStart: 2600 }).leave()).toMatchObject({
+    expect(await runTracker({ measured: late(), hiddenAt: 500 }).leave()).not.toHaveProperty('lcp');
+    expect(await runTracker({ measured: late(), hiddenAt: 0, activationStart: 2600 }).leave()).toMatchObject({
       lcp: 400,
     });
-    expect(await runTracker({ measured: paint(), activationStart: 5000 }).leave()).toMatchObject({ lcp: 0 });
+    expect(await runTracker({ measured: late(), activationStart: 5000 }).leave()).toMatchObject({ lcp: 0 });
   });
 
   it('keeps the loading time when the reader comes back, and goes on with clicks', async () => {
@@ -1112,11 +1171,11 @@ describe('page speed', () => {
   });
 
   it('ends with the page, also before the next one is counted and when there is nothing to send', async () => {
-    const tracker = runTracker({ measured: { 'layout-shift': [jump(100, 0.05)] } });
+    const tracker = runTracker({ measured: { ...paint(), 'layout-shift': [jump(100, 0.05)] } });
     await tracker.api.last;
     vi.setSystemTime(Date.now() + 1000);
     tracker.history.pushState({}, '', '/about/');
-    expect(tracker.stopped).toEqual(['layout-shift']);
+    expect(tracker.stopped).toEqual(['largest-contentful-paint', 'layout-shift']);
     await nextTick();
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ cls: 0.05 });
 
@@ -1142,5 +1201,83 @@ describe('page speed', () => {
     delete (tracker.waiting as Record<string, unknown>).event;
 
     expect(await tracker.leave()).toMatchObject({ engaged_ms: 2000 });
+  });
+
+  it('starts when the browser is idle, or when the reader leaves before that', async () => {
+    const early = runTracker({ measured: { ...paint() } });
+    await early.api.last;
+    expect(early.observed).toEqual([]);
+    await nextTick();
+    expect(early.observed).toEqual(['largest-contentful-paint']);
+
+    // The page was visible until now, so its loading time counts.
+    const tracker = runTracker({ measured: { ...paint() } });
+    await Promise.resolve();
+    tracker.document.visibilityState = 'hidden';
+    vi.setSystemTime(Date.now() + 500);
+    tracker.fire('document:visibilitychange');
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ engaged_ms: 500, lcp: 80, path: '/blog/first/' });
+  });
+
+  it('uses one observer, also when a click comes before the browser is idle', async () => {
+    let idle!: () => void;
+    const measured = { ...paint(), event: [click(1, 96)], 'layout-shift': [jump(100, 0.05)] };
+    const tracker = runTracker({
+      measured,
+      window: {
+        requestIdleCallback: (callback: () => void) => {
+          idle = callback;
+        },
+      },
+    });
+    await tracker.api.last;
+    await nextTick();
+    expect(tracker.observed).toEqual([]);
+
+    tracker.fire('document:pointerdown');
+    idle();
+    expect(tracker.deliver).toHaveLength(1);
+    expect(tracker.observed).toHaveLength(3);
+
+    // What the browser delivers counts once, together with what still waits at the end.
+    tracker.deliver[0]();
+    tracker.waiting['layout-shift'].push(jump(200, 0.02));
+    expect(await tracker.leave()).toMatchObject({ lcp: 80, inp: 96, cls: 0.07 });
+  });
+
+  it('keeps the other numbers when the browser cannot measure one', async () => {
+    const measured = () => ({ ...paint(), 'layout-shift': [jump(100, 0.05)] });
+    const partly = await runTracker({ measured: measured(), unobservable: 'layout-shift' }).leave();
+    expect(partly).toMatchObject({ lcp: 80 });
+    expect(partly).not.toHaveProperty('cls');
+    expect(await runTracker({ measured: measured(), noNavigation: true }).leave()).toMatchObject({
+      lcp: 80,
+      cls: 0.05,
+    });
+  });
+
+  it('does not change the numbers of a page that has ended', async () => {
+    const clicks = [click(1, 700), click(2, 300)];
+    const tracker = runTracker({ measured: { ...paint(), event: clicks }, interactionCount: 49 });
+    await tracker.api.last;
+    vi.setSystemTime(Date.now() + 1000);
+    tracker.history.pushState({}, '', '/next/');
+    tracker.performance.interactionCount = 50;
+    await tracker.api.pageview();
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ inp: 700 });
+  });
+
+  it('reports the first page of an app when the reader goes on before the id is there', async () => {
+    const tracker = runTracker({ measured: { ...paint() }, gate: () => new Promise(() => {}) });
+    await nextTick();
+    vi.setSystemTime(Date.now() + 800);
+    tracker.history.pushState({}, '', '/next/');
+    void tracker.api.pageview();
+    vi.setSystemTime(Date.now() + 600);
+    tracker.document.visibilityState = 'hidden';
+    tracker.fire('document:visibilitychange');
+    const sent = tracker.beacons.map(({ body }) => JSON.parse(body));
+    expect(sent.find(({ path }) => path === '/blog/first/')).toMatchObject({ engaged_ms: 800, lcp: 80 });
+    expect(sent.find(({ path }) => path === '/next/')).toMatchObject({ engaged_ms: 600 });
   });
 });
