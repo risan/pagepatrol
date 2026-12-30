@@ -12,7 +12,8 @@
 - The website is online since 2026-12-27 at `https://pagepatrol.risanb.com` (Worker `pagepatrol-website`). It is published
   by hand: `npm run build`, then `npx cf --profile risan deploy ./dist` in `website/`, with `CLOUDFLARE_ACCOUNT_ID` set.
 - Since 2026-12-28 all websites send only to PagePatrol, and the full history of PagePulse and Ooops! is imported. The old
-  apps stay online with their data (`stats.risanb.com`, `errors.risanb.com`).
+  apps stay online with their data (`stats.risanb.com`, `errors.risanb.com`). They are still offered to the public, so they
+  may get updates.
 - 2026-12-29: new homepage design and icon, yellow dashboard header, one chart color per subject (PR #4, squash `0266060`).
   Website and app are both live. Review `pagepatrol-worktree-homepage-patch-eb421062/433601` (Codex): clean, 14 of 16 fixed.
   The database copy is `/var/lib/pagepatrol/before-2026-12-29-design.db`. The change has no migration.
@@ -26,6 +27,7 @@
   #9, and `/var/lib/pagepatrol/before-2026-12-30-follow-ups.db` is the database copy from before PR #11.
 - 2026-12-30: the nine websites with the error client have 0.7.2, in `src/vendor/pagepatrol` (Reksadana: `src/lib/vendor/`).
   Their build secret is still `OOOPS_UPLOAD_TOKEN`, so each build hands it to `publishMaps` as `PAGEPATROL_UPLOAD_TOKEN`.
-  Without that, the build only warns, and the source maps are missing. The old PagePulse keeps 0.7.0 on purpose.
+  Without that, the build only warns, and the source maps are missing. PagePulse has it too, still in
+  `web/vendor/ooops`, because its public guide names that folder.
 - Known limits: printing a Traffic report before scrolling down can miss the map section, a domain with letters outside
   English cannot be added, and TypeScript stays on 6 in `web/` and `website/` until vue-tsc and @astrojs/check support 7.
