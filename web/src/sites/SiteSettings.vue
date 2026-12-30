@@ -4,7 +4,7 @@ let lastChange: Promise<unknown> = Promise.resolve();
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { api, errorText } from '../api';
 import type { Site } from '../shared/types';
 import { publicOrigin, reloadWorkspace } from '../workspace';
@@ -68,7 +68,18 @@ async function retry(): Promise<void> {
   }
 }
 
-onMounted(retry);
+const nameInput = ref<HTMLInputElement>();
+
+// The dialog cannot focus the field itself, because it is not there when it opens.
+onMounted(async () => {
+  await retry();
+  await nextTick();
+
+  // Not away from the tabs, which also open these settings.
+  if (!document.activeElement?.closest('[role="tablist"]')) {
+    nameInput.value?.focus();
+  }
+});
 
 async function send(method: 'PATCH' | 'DELETE', body: object): Promise<void> {
   if (busy.value) {
@@ -114,7 +125,9 @@ async function remove() {
   <p v-if="!ready && !error" role="status">Reading the current settings…</p>
   <fieldset v-if="ready" class="contents" :disabled="busy">
     <form class="form" @submit.prevent="save">
-      <label>Name <input v-model.trim="name" type="text" maxlength="64" autocomplete="off" required /></label>
+      <label
+        >Name <input ref="nameInput" v-model.trim="name" type="text" maxlength="64" autocomplete="off" required
+      /></label>
       <label class="switch">
         <input v-model="publicStats" type="checkbox" />
         <span>

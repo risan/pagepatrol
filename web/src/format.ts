@@ -105,9 +105,24 @@ export function formatTime(time: number): string {
   return times.format(time);
 }
 
+const utcDates = new Map<string, Intl.DateTimeFormat>();
+
+/** `toLocaleDateString` makes a new formatter for each call, and the charts format hundreds of dates. */
+export function formatUtc(date: Date | number, options: Intl.DateTimeFormatOptions): string {
+  const key = JSON.stringify(options);
+  let format = utcDates.get(key);
+
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options });
+    utcDates.set(key, format);
+  }
+
+  return format.format(date);
+}
+
 /** A day in UTC, as the number of days since 1970. */
 export function formatUtcDay(day: number, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) {
-  return new Date(day * 86_400_000).toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
+  return formatUtc(day * 86_400_000, options);
 }
 
 export function formatBytes(bytes: number): string {

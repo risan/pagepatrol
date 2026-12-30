@@ -50,86 +50,11 @@ describe('dashboard route data helpers', () => {
       start: '50',
       q: 'x',
     };
-    expect(siteQuery(query, 'b.com')).toEqual({ site: 'b.com', period: '30d', device: 'mobile', page: 'post', q: 'x' });
-    expect(siteQuery(query, 'all')).toEqual({ site: 'all', period: '30d', device: 'mobile', q: 'x' });
+    for (const site of ['b.com', 'all']) {
+      expect(siteQuery(query, site)).toEqual({ site, period: '30d', device: 'mobile', q: 'x' });
+    }
+
     expect(siteQuery(query, 'a.com')).toEqual(query);
-  });
-
-  it('builds a breakdown request with every active report filter and timezone', () => {
-    const url = buildBreakdownUrl(
-      {
-        site: 'site-1',
-        period: '30d',
-        page: 'posts/intro',
-        channel: 'social',
-        referrer: 'Hacker News',
-        device: 'mobile',
-        browser: 'Safari',
-        os: 'iOS',
-        metric: 'views',
-      },
-      420,
-    );
-    const parsed = new URL(url, 'https://stats.example.com');
-
-    expect(parsed.pathname).toBe('/dashboard/api/breakdown');
-    expect(Object.fromEntries(parsed.searchParams)).toEqual({
-      site: 'site-1',
-      period: '30d',
-      tz: '420',
-      page: 'posts/intro',
-      channel: 'social',
-      referrer: 'Hacker News',
-      device: 'mobile',
-      browser: 'Safari',
-      os: 'iOS',
-    });
-  });
-
-  it('builds inclusive geography and exclusion filters with their API parameter names', () => {
-    const url = buildBreakdownUrl(
-      {
-        site: 'site-1',
-        period: '7d',
-        country: 'ID',
-        city: 'ID:Bandung',
-        excludePage: 'posts/old',
-        excludeChannel: 'social',
-        excludeReferrer: 'social:Hacker News',
-        excludeDevice: 'tablet',
-        excludeBrowser: 'Safari',
-        excludeOs: 'macOS',
-        excludeCountry: 'US',
-        excludeCity: 'US:New York',
-      },
-      420,
-    );
-    const parsed = new URL(url, 'https://stats.example.com');
-
-    expect(Object.fromEntries(parsed.searchParams)).toEqual({
-      site: 'site-1',
-      period: '7d',
-      tz: '420',
-      country: 'ID',
-      city: 'ID:Bandung',
-      excludePage: 'posts/old',
-      excludeChannel: 'social',
-      excludeReferrer: 'social:Hacker News',
-      excludeDevice: 'tablet',
-      excludeBrowser: 'Safari',
-      excludeOs: 'macOS',
-      excludeCountry: 'US',
-      excludeCity: 'US:New York',
-    });
-  });
-
-  it('includes geography and exclusion filters in the request key', () => {
-    const base = { site: 'site-1', period: '7d', country: 'ID', city: 'ID:Bandung' };
-
-    expect(breakdownRequestKey({ ...base, excludeChannel: 'social' })).not.toBe(
-      breakdownRequestKey({ ...base, excludeChannel: 'search' }),
-    );
-    expect(breakdownRequestKey(base)).not.toBe(breakdownRequestKey({ ...base, excludeCity: 'US:Boston' }));
   });
 
   it('clears every report filter while preserving the site, period, and chart metric', () => {
@@ -158,23 +83,6 @@ describe('dashboard route data helpers', () => {
     ).toEqual({ site: 'site-1', period: '30d', metric: 'views' });
   });
 
-  it('does not include a chart metric in the data request key', () => {
-    const base = {
-      site: 'site-1',
-      period: '7d',
-      page: 'posts/intro',
-      channel: 'social',
-      referrer: null,
-      device: null,
-      browser: null,
-      os: null,
-    };
-
-    expect(breakdownRequestKey({ ...base, metric: 'visitors' })).toBe(
-      breakdownRequestKey({ ...base, metric: 'views' }),
-    );
-  });
-
   it('patches a query while removing cleared filter keys', () => {
     expect(
       patchQuery(
@@ -198,14 +106,42 @@ describe('dashboard route data helpers', () => {
   });
 });
 
-describe('custom reporting URLs', () => {
-  const query = { site: 'example.com', period: 'custom', from: '2024-02-29', to: '2024-03-02', page: 'about' };
-  it('includes both dates in URL and request identity only for a custom range', () => {
-    const url = new URL(buildBreakdownUrl(query, 330), 'https://example.com');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ ...query, tz: '330' });
-    expect(breakdownRequestKey(query)).not.toBe(breakdownRequestKey({ ...query, from: '2024-02-28' }));
-    expect(breakdownRequestKey(query)).not.toBe(breakdownRequestKey({ ...query, to: '2024-03-03' }));
-    expect(buildBreakdownUrl({ ...query, period: '7d' }, 0)).not.toMatch(/from=|to=/);
+describe('breakdown requests', () => {
+  const custom = { site: 'example.com', period: 'custom', from: '2024-02-29', to: '2024-03-02', page: 'about' };
+  const filters = {
+    page: 'posts/intro',
+    channel: 'social',
+    referrer: 'Hacker News',
+    device: 'mobile',
+    browser: 'Safari',
+    os: 'iOS',
+    country: 'ID',
+    city: 'ID:Bandung',
+    excludePage: 'posts/old',
+    excludeChannel: 'search',
+    excludeReferrer: 'search:Google',
+    excludeDevice: 'tablet',
+    excludeBrowser: 'Chrome',
+    excludeOs: 'macOS',
+    excludeCountry: 'US',
+    excludeCity: 'US:New York',
+  };
+
+  it.each([
+    ['every filter, and not the chart metric', { site: 'site-1', period: '30d', ...filters }, { metric: 'views' }],
+    ['both dates of a custom range', custom, {}],
+    ['no dates of another period', { site: 'site-1', period: '7d' }, { from: '2024-02-29', to: '2024-03-02' }],
+  ])('sends %s, and keys the request by what it sends', (_, sent, unsent) => {
+    const url = new URL(buildBreakdownUrl({ ...sent, ...unsent }, 420), 'https://stats.example.com');
+    expect(url.pathname).toBe('/dashboard/api/breakdown');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ...sent, tz: '420' });
+
+    const key = breakdownRequestKey({ ...sent, ...unsent });
+    expect(key).toBe(breakdownRequestKey(sent));
+
+    for (const name of Object.keys(sent)) {
+      expect(breakdownRequestKey({ ...sent, [name]: name === 'period' ? '90d' : 'other' })).not.toBe(key);
+    }
   });
 });
 

@@ -7,21 +7,21 @@ import CopyExample from '../components/CopyExample.vue';
 import ReportDialog from '../components/ReportDialog.vue';
 import TabList from '../components/TabList.vue';
 import type { ChangedProject } from '../errors/types';
-import { latestClient, patchProject, reloadWorkspace, type Entry } from '../workspace';
+import { latestClient, patchProject, trackErrors, type Entry } from '../workspace';
 import { buildCode, errorClientCode, exportClientCode, pageViewsCode, trackingTag, uploadMapsCode } from './setup-code';
 
-const props = defineProps<{ entry: Entry }>();
+type Tab = 'views' | 'errors' | 'maps';
+
+const props = defineProps<{ entry: Entry; firstTab?: Tab }>();
 const emit = defineEmits<{ close: [] }>();
 
-type Tab = 'views' | 'errors' | 'maps';
-const tab = ref<Tab>(props.entry.site ? 'views' : 'errors');
+const tab = ref<Tab>(props.firstTab ?? (props.entry.site ? 'views' : 'errors'));
 const tabs = computed(() => [
   ...(props.entry.site ? [{ key: 'views' as Tab, label: 'Page views' }] : []),
   { key: 'errors' as Tab, label: 'Errors' },
   ...(props.entry.project ? [{ key: 'maps' as Tab, label: 'Source maps' }] : []),
 ]);
 const project = computed(() => props.entry.project);
-const keyVisible = ref(false);
 const busy = ref(false);
 const error = ref('');
 /** Only in the answer that made it, so the dialog must not close by accident now. */
@@ -103,21 +103,6 @@ function createToken(): Promise<void> {
     }
   });
 }
-
-function trackErrors(): Promise<void> {
-  return run(async () => {
-    try {
-      await api('/dashboard/api/errors/projects', { method: 'POST', json: { site_id: props.entry.site!.id } });
-    } catch (cause) {
-      // The website got its project since this list was read. Then it only has to be shown.
-      if (!(cause instanceof ApiError && cause.status === 409)) {
-        throw cause;
-      }
-    }
-
-    await reloadWorkspace();
-  });
-}
 </script>
 
 <template>
@@ -133,7 +118,14 @@ function trackErrors(): Promise<void> {
       <template v-else-if="tab === 'errors' && !project">
         <p class="muted">Errors are not tracked on this website yet.</p>
         <div>
-          <button class="btn btn-primary" type="button" :disabled="busy" @click="trackErrors">Track errors</button>
+          <button
+            class="btn btn-primary"
+            type="button"
+            :disabled="busy"
+            @click="run(() => trackErrors(entry.site!.id))"
+          >
+            Track errors
+          </button>
         </div>
       </template>
 
@@ -150,11 +142,8 @@ function trackErrors(): Promise<void> {
         <div class="key">
           <label>
             Key
-            <input readonly :type="keyVisible ? 'text' : 'password'" autocomplete="off" :value="project.public_key" />
+            <input readonly :value="project.public_key" />
           </label>
-          <button class="btn" type="button" @click="keyVisible = !keyVisible">
-            {{ keyVisible ? 'Hide' : 'Show' }}
-          </button>
           <CopyButton :text="project.public_key" what="key" />
           <button class="btn" type="button" @click="confirming = 'key'">Replace…</button>
         </div>

@@ -15,13 +15,13 @@ const props = defineProps<{ data: Breakdown; rows: ProjectRow[] }>();
 const emit = defineEmits<{ select: [siteId: string] }>();
 
 const expanded = ref<{ search: string; sort: GridSort } | null>(null);
-const scope = 'All your projects, with their numbers in this period.';
-const empty = 'No projects yet.';
+const scope = 'All your sites, with their numbers in this period.';
+const empty = 'No sites yet.';
 const initialSort: GridSort[] = [{ id: 'views', desc: true }];
 const columns: GridColumn<ProjectRow>[] = [
   {
     id: 'project',
-    label: 'Project',
+    label: 'Site',
     value: (row) => (hasOwnName(row) ? `${row.name} (${row.domain})` : row.domain),
     width: 'minmax(10rem, 1fr)',
   },
@@ -43,17 +43,17 @@ function openProject(siteId: string): void {
 
 <template>
   <section class="panel projects-card tone-coral" aria-labelledby="projects-heading">
-    <h2 id="projects-heading" class="section-title"><PanelsTopLeftIcon aria-hidden="true" />Projects</h2>
+    <h2 id="projects-heading" class="section-title"><PanelsTopLeftIcon aria-hidden="true" />Sites</h2>
     <AnalyticsGrid
       :rows="rows"
       :columns="columns"
       :initial-sort="initialSort"
       :row-fill="(row) => row.views"
-      label="projects"
+      label="sites"
       :empty-text="empty"
     >
       <template #actions="{ search, sort }">
-        <CardHelp title="Projects" :text="`${scope} Choose a project to open its own report.`" />
+        <CardHelp title="Sites" :text="`${scope} Choose a site to open its own report.`" />
         <ViewDataButton @click="expanded = { search, sort }" />
       </template>
       <template #cell-project="{ row }">
@@ -65,8 +65,8 @@ function openProject(siteId: string): void {
     </AnalyticsGrid>
     <GridDataDialog
       v-if="expanded"
-      title="Projects"
-      :file-name="'projects-' + data.period"
+      title="Sites"
+      :file-name="'sites-' + data.period"
       :rows="rows"
       :columns="columns"
       :scope="scope"

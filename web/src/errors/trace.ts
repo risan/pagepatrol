@@ -8,7 +8,7 @@ const MAX_PUBLISHED_MAPS = 6;
 const MAX_PUBLISHED_LENGTH = 4_500_000;
 const MAX_SEGMENTS = 500_000;
 
-export interface Frame {
+interface Frame {
   text: string;
   /** Only when the whole location could be read. */
   position?: { asset: string; line: number; column: number; location: string };
@@ -164,7 +164,8 @@ function checkMappings({ mappings, sources, names }: RawMap): void {
 
 /** `budget` counts how far the source paths of several maps may expand together. */
 export function parseMap(text: string, budget?: { remaining: number }): TraceMap {
-  if (new TextEncoder().encode(text).length > MAX_MAP_BYTES) {
+  // A text is at least as long in UTF-8 bytes as in characters, so a long one needs no second copy.
+  if (text.length > MAX_MAP_BYTES || new TextEncoder().encode(text).length > MAX_MAP_BYTES) {
     throw new Error('Choose a source map smaller than 10 MB.');
   }
 

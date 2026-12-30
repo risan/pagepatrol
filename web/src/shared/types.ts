@@ -16,7 +16,6 @@ export interface SiteActivity {
 }
 
 export type SourceGroup = 'direct' | 'internal' | 'search' | 'social' | 'ai' | 'campaign' | 'other';
-export type DeviceType = 'desktop' | 'mobile' | 'tablet';
 export type Period = '24h' | '7d' | '30d' | '90d' | '12mo' | 'all' | 'custom';
 
 export type QualityGroup = 'channels' | 'referrers' | 'campaigns';
@@ -59,7 +58,7 @@ export interface SeriesPoint {
   views_per_visitor: number | null;
 }
 
-export interface TopPage {
+interface TopPage {
   slug: string;
   path: string;
   views: number;
@@ -78,7 +77,7 @@ export interface PageBreakdown {
   previous_views: number;
 }
 
-export interface TopSource {
+interface TopSource {
   name: string;
   channel: SourceGroup;
   views: number;

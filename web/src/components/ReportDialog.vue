@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { XIcon } from '@lucide/vue';
+import { onBackdropClick } from './backdrop';
 
 const props = defineProps<{
   title: string;
@@ -12,7 +13,13 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const dialog = ref<HTMLDialogElement>();
 const titleId = useId();
-onMounted(() => dialog.value?.showModal());
+onMounted(() => {
+  dialog.value?.showModal();
+  // A browser would focus the close button, which comes first.
+  dialog.value
+    ?.querySelector<HTMLElement>('.body :is(input:not([readonly]), select, textarea:not([readonly]))')
+    ?.focus();
+});
 onBeforeUnmount(() => dialog.value?.close());
 
 function dismiss(event: Event): void {
@@ -22,6 +29,8 @@ function dismiss(event: Event): void {
     dialog.value?.close();
   }
 }
+
+const backdrop = onBackdropClick(dismiss);
 
 /** A browser closes the dialog at the second Escape in a row, without asking. */
 function closed(): void {
@@ -34,14 +43,7 @@ function closed(): void {
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    :class="{ wide }"
-    :aria-labelledby="titleId"
-    @close="closed"
-    @cancel="dismiss"
-    @click.self="dismiss"
-  >
+  <dialog ref="dialog" :class="{ wide }" :aria-labelledby="titleId" @close="closed" @cancel="dismiss" v-on="backdrop">
     <header>
       <div>
         <h2 :id="titleId" class="section-title">{{ title }}</h2>

@@ -5,7 +5,7 @@ import xml from 'highlight.js/lib/languages/xml';
 hljs.registerLanguage('javascript', javascript);
 hljs.registerLanguage('xml', xml);
 
-export interface CodeToken {
+interface CodeToken {
   text: string;
   className?: string;
 }

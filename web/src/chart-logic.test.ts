@@ -40,34 +40,22 @@ function breakdown(overrides: Partial<Breakdown> = {}): Breakdown {
 }
 
 describe('overview chart logic', () => {
-  it('uses views when visitor IDs cover less than half of page views', () => {
+  it.each([
+    ['views when visitor IDs cover less than half of the page views', {}, null, 1, 'views'],
+    ['the visitor metric that was chosen, also then', {}, 'visitors', 1, 'visitors'],
+    [
+      'visitors when visitor IDs cover half of them',
+      { views: 100, visitors: 25, views_per_visitor: 2 },
+      null,
+      50,
+      'visitors',
+    ],
+  ] as const)('shows %s', (_, summary, chosen, coverage, metric) => {
     const data = breakdown();
+    Object.assign(data.summary, summary);
 
-    expect(visitorCoveragePercent(data.summary)).toBe(1);
-    expect(resolveMetric(data, null)).toBe('views');
-  });
-
-  it('keeps a visitor metric chosen manually even when visitor ID coverage is low', () => {
-    expect(resolveMetric(breakdown(), 'visitors')).toBe('visitors');
-  });
-
-  it('leads with visitors when visitor IDs cover at least half of page views', () => {
-    const data = breakdown({
-      summary: {
-        views: 100,
-        visitors: 25,
-        views_per_visitor: 2,
-        likes: 0,
-        bounce_rate: 0.4,
-        avg_engaged_seconds: 30,
-        avg_scroll_depth: 58,
-        external_views: 100,
-        pages: 2,
-      },
-    });
-
-    expect(visitorCoveragePercent(data.summary)).toBe(50);
-    expect(resolveMetric(data, null)).toBe('visitors');
+    expect(visitorCoveragePercent(data.summary)).toBe(coverage);
+    expect(resolveMetric(data, chosen)).toBe(metric);
   });
 
   it('compares only metrics with a meaningful previous period', () => {

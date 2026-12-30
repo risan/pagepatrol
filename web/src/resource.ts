@@ -2,9 +2,46 @@ import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { api, errorText } from './api';
 import { createRequestSequence } from './dashboard-data';
 
+/** The last answers, so that a page that is opened again is complete at once, and Back finds the old place. */
+const answers = new Map<string, unknown>();
+const KEPT_ANSWERS = 10;
+
+function keep(url: string, answer: unknown): void {
+  answers.delete(url);
+  answers.set(url, answer);
+
+  if (answers.size > KEPT_ANSWERS) {
+    answers.delete(answers.keys().next().value!);
+  }
+}
+
+const STALE_MS = 5 * 60 * 1000;
+
+/** Calls `refresh` when the tab is shown again with numbers that are older than five minutes. */
+export function refreshWhenStale(loadedAt: () => number | null, refresh: () => void): void {
+  function check(): void {
+    const time = loadedAt();
+    const stale = time !== null && Date.now() - time > STALE_MS;
+
+    // Not under an open dialog: new numbers can change or close it.
+    if (stale && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) {
+      refresh();
+    }
+  }
+
+  document.addEventListener('visibilitychange', check);
+  onScopeDispose(() => document.removeEventListener('visibilitychange', check));
+}
+
+/** For the end of a login. */
+export function forgetAnswers(): void {
+  answers.clear();
+}
+
 /**
  * Reads an address of the API now, and again when the address changes. Without an address it reads nothing.
- * The answer to another address goes away at once, because a change could reach the wrong thing. A refresh keeps it.
+ * The answer to another address goes away at once, because a change could reach the wrong thing. A refresh keeps it,
+ * and the kept answer to the same address shows until the new one is there.
  */
 export function useResource<T>(url: () => string | null) {
   const data = shallowRef<T | null>(null);
@@ -12,16 +49,22 @@ export function useResource<T>(url: () => string | null) {
   const loading = ref(false);
   const requests = createRequestSequence();
   let shown: string | null = null;
+  let loadedAt: number | null = null;
 
-  async function refresh(): Promise<void> {
+  /** A quiet read changes nothing on the page until a new answer is there. */
+  async function read(quiet: boolean): Promise<void> {
     const request = requests.begin();
     const target = url();
-    error.value = '';
-    loading.value = target !== null;
+
+    if (!quiet) {
+      error.value = '';
+      loading.value = target !== null;
+    }
 
     if (target !== shown) {
-      data.value = null;
+      data.value = (answers.get(target ?? '') as T | undefined) ?? null;
       shown = target;
+      loadedAt = null;
     }
 
     if (target === null) {
@@ -33,9 +76,12 @@ export function useResource<T>(url: () => string | null) {
 
       if (requests.isCurrent(request)) {
         data.value = answer;
+        error.value = '';
+        loadedAt = Date.now();
+        keep(target, answer);
       }
     } catch (cause) {
-      if (requests.isCurrent(request)) {
+      if (requests.isCurrent(request) && !quiet) {
         error.value = errorText(cause);
       }
     } finally {
@@ -45,8 +91,22 @@ export function useResource<T>(url: () => string | null) {
     }
   }
 
+  /** Shows a change that the server confirmed. An answer that is still on its way was made before it. */
+  function change(value: T): void {
+    requests.invalidate();
+    loading.value = false;
+    data.value = value;
+    keep(shown!, value);
+  }
+
+  const refresh = () => read(false);
+
   watch(url, refresh, { immediate: true });
   onScopeDispose(requests.invalidate);
+  refreshWhenStale(
+    () => (loading.value ? null : loadedAt),
+    () => void read(true),
+  );
 
-  return { data, error, loading, refresh };
+  return { data, error, loading, refresh, change };
 }

@@ -1,4 +1,3 @@
-import { rankItem } from '@tanstack/match-sorter-utils';
 import type { RowData } from '@tanstack/vue-table';
 import { formatNumber } from '../format';
 
@@ -37,18 +36,17 @@ export function gridCsvRows<T extends RowData>(rows: T[], columns: GridColumn<T>
   );
 }
 
-export function fuzzyMatches(values: readonly unknown[], query: string): boolean {
-  const normalizedQuery = query.trim();
-  if (!normalizedQuery) {
-    return true;
-  }
+/** Every word of the search is somewhere in the texts of the row, in any order and case. */
+export function matchesSearch(values: readonly unknown[], query: string): boolean {
+  const text = values
+    .filter((value) => typeof value === 'string')
+    .join(' ')
+    .toLowerCase();
 
-  const searchText = values
-    .filter((value) => value !== null && value !== undefined)
-    .map((value) => String(value))
-    .join(' ');
-
-  return rankItem(searchText, normalizedQuery).passed;
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
 }
 
 export function displayCellValue(value: unknown): string {

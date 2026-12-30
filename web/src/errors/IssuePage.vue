@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, ListIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue';
 import { api, errorText } from '../api';
@@ -21,18 +21,28 @@ const props = defineProps<{ id: string }>();
 const route = useRoute();
 const router = useRouter();
 const path = `/dashboard/api/errors/issues/${props.id}`;
-const { data, error, refresh } = useResource<IssueDetails>(() => path);
+const { data, error, refresh, change: showChange } = useResource<IssueDetails>(() => path);
 const issue = computed(() => data.value?.issue);
 const sampleIndex = ref(0);
 const sample = computed(() => data.value?.samples[sampleIndex.value]);
 const list = computed(() => ({ name: 'errors', query: route.query }));
+
+watch(
+  issue,
+  (shown) => {
+    if (shown) {
+      document.title = `${issueTitle(shown)}: ${shown.message} · PagePatrol`;
+    }
+  },
+  { immediate: true },
+);
 
 const busy = ref(false);
 const changeError = ref('');
 const deleting = ref(false);
 
 function patchIssue(changes: Partial<IssueDetails['issue']>): void {
-  data.value = { ...data.value!, issue: { ...issue.value!, ...changes } };
+  showChange({ ...data.value!, issue: { ...issue.value!, ...changes } });
 }
 
 async function changeStatus(change: StatusChange): Promise<void> {
@@ -99,7 +109,7 @@ const times = computed(() =>
         { label: 'Last seen', time: issue.value.last_seen },
         { label: 'Came back', time: issue.value.regressed_at },
         { label: 'Ignore ended', time: issue.value.ignore_ended_at },
-        { label: 'Sudden growth', time: issue.value.grown_at },
+        { label: 'Growing', time: issue.value.grown_at },
       ].flatMap(({ label, time }) => (time ? [{ label, time }] : []))
     : [],
 );
@@ -219,7 +229,12 @@ const releases = computed(() => {
             </button>
           </div>
         </div>
-        <EventSample v-if="sample" :key="sample.slot" :sample="sample" :project-id="issue.project_id" />
+        <EventSample
+          v-if="sample"
+          :key="`${sample.slot}:${sample.ts}`"
+          :sample="sample"
+          :project-id="issue.project_id"
+        />
         <div v-else class="message-panel">
           <p class="message-copy">The events were counted, but the details of none of them are stored.</p>
         </div>
