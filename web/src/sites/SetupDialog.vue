@@ -131,7 +131,8 @@ function createToken(): Promise<void> {
 
       <template v-else-if="tab === 'errors' && project">
         <p v-if="project.client_outdated" class="notice">
-          This app uses version {{ project.client }} of the error client. Version {{ latestClient }} is out.
+          The last error came from version {{ project.client }} of the error client. Version {{ latestClient }} is out.
+          If the app already has it, this note goes away with the next error.
         </p>
         <p class="muted">
           Write the error client into your app from the source folder of PagePatrol. Then start it with the code below,

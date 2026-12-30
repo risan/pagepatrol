@@ -639,7 +639,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "List the projects that collect errors: ID, name, website, the public key and endpoint for init() in the app, and the client version that each app sent last month. An outdated one lacks newer options.",
+        description = "List the projects that collect errors: ID, name, website, the public key and endpoint for init() in the app, and the client version that each app sent last month. An outdated one lacks newer options, but the app can have a newer one since its last error.",
         annotations(title = "List error projects", read_only_hint = true, open_world_hint = false)
     )]
     async fn list_projects(&self) -> CallToolResult {
