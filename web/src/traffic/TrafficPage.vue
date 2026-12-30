@@ -326,7 +326,10 @@ function refreshLiveWhenVisible() {
 
 /** The report shown while another one loads is not the one of the address. The focus can stay in it, but not act. */
 function holdWhileLoading(event: Event): void {
-  if (loading.value && (!(event instanceof KeyboardEvent) || ['Enter', ' '].includes(event.key))) {
+  // A dialog that is open already can still be closed.
+  const inDialog = (event.target as Element).closest('dialog');
+
+  if (loading.value && !inDialog && (!(event instanceof KeyboardEvent) || ['Enter', ' '].includes(event.key))) {
     event.preventDefault();
     event.stopPropagation();
   }

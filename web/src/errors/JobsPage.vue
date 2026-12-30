@@ -13,7 +13,9 @@ import { useResource } from '../resource';
 import { interval } from './triage';
 import type { Job } from './types';
 
-const { data, error, loading, kept, refresh } = useResource<{ jobs: Job[] }>(() => '/dashboard/api/errors/jobs');
+const { data, error, loading, kept, refresh, change } = useResource<{ jobs: Job[] }>(
+  () => '/dashboard/api/errors/jobs',
+);
 const deleting = ref<Job>();
 
 const columns: GridColumn<Job>[] = [
@@ -54,6 +56,8 @@ async function stopWatching({ project_id, name }: Job): Promise<void> {
   await api(`/dashboard/api/errors/jobs?${new URLSearchParams({ project_id: String(project_id), name })}`, {
     method: 'DELETE',
   });
+  // At once: the same name can come back with the next run, and the old row would remove that one.
+  change({ jobs: data.value!.jobs.filter((job) => job.project_id !== project_id || job.name !== name) });
   void refresh();
 }
 

@@ -6,7 +6,7 @@ import { redactFrames, redactName, redactPath, redactText } from "./redact.js";
 
 export { STALE_FILES } from "./noise.js";
 
-export const SDK_NAME = "ooops-js/0.7.1";
+export const SDK_NAME = "ooops-js/0.7.2";
 
 const DEFAULT_FLUSH_MS = 30_000;
 const MAX_BUFFER_ISSUES = 100;
@@ -513,18 +513,18 @@ export class Client {
         return;
       }
 
-      // The fields of an object can hold anything, also words that redactText() would keep.
-      const shown = values.map((value, index) =>
-        this.redact && Object(value) === value && !isError(value) ? `[${typeof value}]` : texts[index],
-      );
-      const error = values.findIndex(isError);
+      const error = values.find(isError);
+      // An object can say anything about itself, also words that redactText() would keep.
+      const text = values
+        .map((value, index) => (this.redact && Object(value) === value ? `[${typeof value}]` : texts[index]))
+        .filter((_, index) => error === undefined || values[index] !== error)
+        .join(" ");
+      const shown = this.redact ? redactText(text) : text;
 
-      if (error === -1) {
-        this.captureMessage(shown.join(" "), level);
+      if (error === undefined) {
+        this.add(level, undefined, shown, undefined, undefined);
       } else {
-        const rest = shown.filter((_, index) => index !== error).join(" ");
-
-        this.captureException(values[error], { level, ...(rest && { extra: { console: this.redact ? redactText(rest) : rest } }) });
+        this.captureException(error, { level, ...(shown && { extra: { console: shown } }) });
       }
     } catch {
       // Never throw into the host app.

@@ -104,6 +104,7 @@ it('shows the list at once on the way back from an issue, so that the place in i
   await router.push('/dashboard/errors?site=site-1&level=error');
   expect(text()).toContain('Problem 31');
   expect(text()).toContain('Problem 32');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Select issue 31"]')!.disabled).toBe(true);
 
   next.resolve(issueList(32));
   await until(() => expect(text()).not.toContain('Problem 31'));
@@ -146,6 +147,14 @@ it('lets nobody stop watching a job before the server confirmed the list', async
   await until(() => expect(button('Stop watching backup')?.disabled).toBe(true));
   next.resolve({ jobs: [job] });
   await until(() => expect(button('Stop watching backup')?.disabled).toBe(false));
+
+  // After it is gone, the old row must not wait for the next list.
+  answers['/errors/jobs'] = () => (calls.at(-1)!.method === 'DELETE' ? { ok: true } : new Promise(() => {}));
+  button('Stop watching backup').click();
+  await until(() => expect(dialog()).not.toBeNull());
+  button('Stop watching', dialog()!).click();
+  await until(() => expect(dialog()).toBeNull());
+  expect(button('Stop watching backup')).toBeUndefined();
 });
 
 it('lets nobody change an issue before the server confirmed what is shown', async () => {
