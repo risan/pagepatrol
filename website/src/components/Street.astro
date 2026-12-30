@@ -1,6 +1,6 @@
 ---
 /** A street in 3D where each house is a website. One Patch watches all of them. */
-import { BugIcon, CheckIcon, HammerIcon, MousePointer2Icon } from '@lucide/astro';
+import { BugIcon, CheckIcon, HammerIcon, MousePointer2Icon, PowerIcon } from '@lucide/astro';
 import { number, websites } from '../lib/demo';
 ---
 
@@ -19,7 +19,11 @@ import { number, websites } from '../lib/demo';
           </p>
           <p class="site-fine"><CheckIcon size={16} stroke-width={3} aria-hidden="true" /> All fine</p>
           <p class="site-error"><b>{error}</b> <code>{file}</code></p>
-          <button type="button" data-break aria-label={`Break ${domain}`}><BugIcon size={16} aria-hidden="true" /> Break it</button>
+          <p class="site-down"><b data-down>No answer</b></p>
+          <div class="site-keys">
+            <button type="button" data-off aria-label={`Turn off ${domain}`}><PowerIcon size={16} aria-hidden="true" /> Turn it off</button>
+            <button type="button" data-break aria-label={`Break ${domain}`}><BugIcon size={16} aria-hidden="true" /> Break it</button>
+          </div>
           <p class="site-work"><HammerIcon size={16} aria-hidden="true" /> Patch is on it</p>
         </li>
       ))
@@ -34,16 +38,19 @@ import { number, websites } from '../lib/demo';
   const status = street.querySelector('[data-status]')!;
   let scene: ReturnType<typeof import('../scene/street.js').startStreet> | undefined;
 
-  function set(site: string, state: 'broken' | '') {
+  function set(site: string, state: 'broken' | 'dark' | '') {
     const card = cards.get(site)!;
     const focus = card.contains(document.activeElement);
+    const button = card.dataset.state === 'dark' ? '[data-off]' : '[data-break]';
     card.dataset.state = state;
     if (focus) {
       // While Patch works there is no button, so the card itself keeps the focus.
       card.tabIndex = -1;
-      (state ? card : card.querySelector<HTMLElement>('[data-break]'))!.focus({ preventScroll: true });
+      (state ? card : card.querySelector<HTMLElement>(button))!.focus({ preventScroll: true });
     }
   }
+
+  const say = (site: string, text: string) => (cards.get(site)!.querySelector('[data-down]')!.textContent = text);
 
   const tell = {
     came(site: string) {
@@ -58,6 +65,19 @@ import { number, websites } from '../lib/demo';
       set(site, '');
       status.textContent = `Fixed ${site}.`;
     },
+    dark(site: string) {
+      say(site, 'No answer');
+      set(site, 'dark');
+    },
+    checked: (site: string, times: number) => say(site, `${times} of 3 checks failed`),
+    down(site: string) {
+      say(site, 'Down. You get an email.');
+      status.textContent = `${site} is down. You get an email.`;
+    },
+    up(site: string) {
+      set(site, '');
+      status.textContent = `${site} is up again.`;
+    },
   };
 
   cards.forEach((card, site) => {
@@ -70,6 +90,16 @@ import { number, websites } from '../lib/demo';
       // Without 3D, the error stays for a while, so that there is time to read it.
       tell.broke(site);
       setTimeout(() => scene || tell.fixed(site), 6000);
+    });
+    card.querySelector('[data-off]')!.addEventListener('click', () => {
+      if (scene) {
+        scene.turnOff(site);
+        return;
+      }
+
+      tell.dark(site);
+      tell.down(site);
+      setTimeout(() => scene || tell.up(site), 6000);
     });
   });
 
@@ -85,8 +115,9 @@ import { number, websites } from '../lib/demo';
       Promise.all([import('../scene/street.js'), document.fonts.load(`600 44px ${font}`).catch(() => {})])
         .then(([{ startStreet }]) => {
           const parts = { canvas: street.querySelector('canvas')!, labels: street.querySelector('.labels')! };
-          const broken = [...cards.keys()].filter((site) => cards.get(site)!.dataset.state);
-          scene = startStreet(parts, [...cards.keys()], tell, broken);
+          const sites = [...cards.keys()];
+          const those = (state: string) => sites.filter((site) => cards.get(site)!.dataset.state === state);
+          scene = startStreet(parts, sites, tell, those('broken'), those('dark'));
           street.dataset.ready = '';
         })
         .catch((error) => console.error(error));

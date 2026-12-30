@@ -1,6 +1,6 @@
 # PagePatrol
 
-Web analytics and error tracking in one small program, for your own websites and apps, on your own server.
+Web analytics, uptime checks and error tracking in one small program, for your own websites and apps, on your own server.
 
 - **Traffic:** views, visitors, sources, countries, devices, reading time, likes and button clicks. No cookies.
 - **Errors:** errors of your apps, grouped into issues, with source maps, releases, alerts by email, and a watch on

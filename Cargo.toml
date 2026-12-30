@@ -3,7 +3,7 @@ name = "pagepatrol"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
-description = "Web analytics and error tracking in one small binary"
+description = "Web analytics, uptime checks and error tracking in one small binary"
 license = "MIT"
 publish = false
 

@@ -213,11 +213,22 @@ export const origins = [
 ];
 export const visitedPages = ['/', '/', '/pricing', '/blog/hello', '/docs', '/signup', '/about'];
 
-/** The websites of the street, with the visitors of today and the error that Patch finds there. */
+/** The one time that the website was down in the last days, for the email and the assistant. There is a check each minute. */
+const down = 17;
+export const outage = {
+  from: '02:14',
+  day: '21 Dec',
+  minutes: down,
+  reason: 'Answered with error 503',
+  // Rounded down, as in the dashboard.
+  week: `${(Math.floor((1 - down / (7 * 24 * 60)) * 10_000) / 100).toFixed(2)}%`,
+};
+
+/** The websites of the street, with the visitors of today, the time of an answer, and the error that Patch finds there. */
 export const websites = [
-  { domain: 'example.com', visitors: 216, error: 'ChunkLoadError', file: 'src/main.ts:12' },
-  { domain: 'shop.example.com', visitors: 142, error: 'RangeError', file: 'src/lib/price.ts:9' },
-  { domain: 'app.example.com', visitors: 88, error: 'TypeError', file: 'src/pages/Signup.vue:48' },
-  { domain: 'blog.example.com', visitors: 164, error: 'SyntaxError', file: 'src/lib/post.ts:31' },
-  { domain: 'docs.example.com', visitors: 57, error: 'ReferenceError', file: 'src/pages/Search.vue:22' },
+  { domain: 'example.com', visitors: 216, answer: 178, error: 'ChunkLoadError', file: 'src/main.ts:12' },
+  { domain: 'shop.example.com', visitors: 142, answer: 243, error: 'RangeError', file: 'src/lib/price.ts:9' },
+  { domain: 'app.example.com', visitors: 88, answer: 131, error: 'TypeError', file: 'src/pages/Signup.vue:48' },
+  { domain: 'blog.example.com', visitors: 164, answer: 96, error: 'SyntaxError', file: 'src/lib/post.ts:31' },
+  { domain: 'docs.example.com', visitors: 57, answer: 112, error: 'ReferenceError', file: 'src/pages/Search.vue:22' },
 ];

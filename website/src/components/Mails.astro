@@ -1,7 +1,7 @@
 ---
 /** The emails of PagePatrol, each as a letter that comes out of its envelope. The texts are those of the real emails. */
 import Icon from './Icon.astro';
-import { number, report, site } from '../lib/demo';
+import { number, outage, report, site } from '../lib/demo';
 
 const totals = [
   ['Page views', report.views],
@@ -55,16 +55,15 @@ const busiest = Math.max(...report.days.map(([, views]) => views));
   </li>
   <li class="news">
     <div class="letter">
-      <p class="subject">1 job did not run in {site.name}</p>
-      <p><b>1 job did not run</b>, or did not end well, in {site.name}</p>
-      <p><b>nightly import</b></p>
-      <p><small>last good run 20 Dec, 02:00, runs every 24 hours</small></p>
-      <p class="view-link">Open jobs</p>
+      <p class="subject">{site.domain} is down</p>
+      <p><b>{site.domain} is down</b></p>
+      <p><small>Down since {outage.day}, {outage.from} · {outage.reason}</small></p>
+      <p class="view-link">Open uptime</p>
     </div>
     <div class="pocket">
-      <span class="tile"><Icon name="clock" /></span>
-      <h3>When a job stays silent</h3>
-      <p>For a backup or another scheduled job that does not report its run.</p>
+      <span class="tile"><Icon name="health" /></span>
+      <h3>When a website is down</h3>
+      <p>After three failed checks. The next email tells you that it is up again, and how long it was down.</p>
     </div>
   </li>
 </ul>

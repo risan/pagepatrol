@@ -2,7 +2,7 @@
 /** A chat with an assistant that reads PagePatrol. The answers use the numbers of the other demos. */
 import Icon from './Icon.astro';
 import WindowBar from './WindowBar.astro';
-import { issues, number, periods, site } from '../lib/demo';
+import { issues, number, outage, periods, site } from '../lib/demo';
 
 const [week] = periods;
 const [issue] = issues;
@@ -21,6 +21,12 @@ const talks = [
     question: `How did ${site.name} do in the last 7 days?`,
     tools: ['get_report'],
     answer: `${visitors} visitors, ${change.slice(1)} more than in the 7 days before. The busiest day was Friday, with ${Math.max(...week.days)} visitors. Search brought the most views: ${number(week.sources[0][1])}.`,
+  },
+  {
+    short: 'Was it down?',
+    question: `Was ${site.name} down this week?`,
+    tools: ['get_uptime'],
+    answer: `Once. On ${outage.day} it was down for ${outage.minutes} minutes, from ${outage.from}. It ${outage.reason[0].toLowerCase()}${outage.reason.slice(1)}. It is up again now, and it was up for ${outage.week} of the last 7 days.`,
   },
   {
     short: 'Any broken links?',
