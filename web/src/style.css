@@ -40,35 +40,35 @@
 }
 
 /* One color for each subject, also on the public page and in emails: blue for visitors, time, clicks and devices, coral
-   for page views, pages and errors, yellow for sources, and green for places. */
+   for page views, pages and errors, yellow for sources, and green for places. The wash is 14% of the color, and the bar
+   80% on white: Chrome before 111 has no color-mix. */
 :root,
 .tone-blue {
   --chart: #3f7fe8;
   --chart-line: #3473dc;
+  --chart-wash: #3f7fe824;
+  --bar: #6599ed;
 }
 
 .tone-coral {
   --chart: #f0705a;
   --chart-line: #d94f38;
+  --chart-wash: #f0705a24;
+  --bar: #f38d7b;
 }
 
 .tone-yellow {
   --chart: #eeab12;
   --chart-line: #b57a00;
+  --chart-wash: #eeab1224;
+  --bar: #f1bc41;
 }
 
 .tone-green {
   --chart: #35b07c;
   --chart-line: #1f8f60;
-}
-
-:root,
-.tone-blue,
-.tone-coral,
-.tone-yellow,
-.tone-green {
-  --chart-wash: color-mix(in srgb, var(--chart) 14%, transparent);
-  --bar: color-mix(in srgb, var(--chart) 80%, #fff);
+  --chart-wash: #35b07c24;
+  --bar: #5dc096;
 }
 
 *,
@@ -142,11 +142,18 @@ html:has(.filter-chips) {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  height: 100dvh;
+  height: 100vh;
   overflow-y: auto;
   padding: 18px 14px 14px;
   border-right: 1px solid var(--line);
   background: var(--panel);
+}
+
+/* Chrome before 108 has no dvh. Tailwind would remove a plain 100vh in front of it. */
+@supports (height: 1dvh) {
+  .sidebar {
+    height: 100dvh;
+  }
 }
 
 .brand {

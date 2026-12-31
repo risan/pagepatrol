@@ -269,20 +269,21 @@ function onKeydown(event: KeyboardEvent, day: number, hour: number): void {
   background: var(--canvas);
 }
 
+/* 10, 20, 35 and 55% of the coral on white: Chrome before 111 has no color-mix. */
 .heat-level-1 {
-  background: color-mix(in srgb, var(--chart) 10%, var(--panel));
+  background: #fef1ef;
 }
 
 .heat-level-2 {
-  background: color-mix(in srgb, var(--chart) 20%, var(--panel));
+  background: #fce2de;
 }
 
 .heat-level-3 {
-  background: color-mix(in srgb, var(--chart) 35%, var(--panel));
+  background: #facdc5;
 }
 
 .heat-level-4 {
-  background: color-mix(in srgb, var(--chart) 55%, var(--panel));
+  background: #f7b0a4;
 }
 
 .heat-level-5 {

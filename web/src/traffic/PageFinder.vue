@@ -341,6 +341,7 @@ kbd {
   overflow-wrap: anywhere;
 }
 [role='listbox'] {
+  max-height: min(40vh, 330px);
   max-height: min(40dvh, 330px);
   overflow-y: auto;
 }

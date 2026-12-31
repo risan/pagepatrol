@@ -59,6 +59,7 @@ async function logIn(): Promise<void> {
 <style scoped>
 main {
   display: grid;
+  min-height: 100vh;
   min-height: 100dvh;
   place-items: center;
   padding: 24px 16px 12vh;
