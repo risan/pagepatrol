@@ -61,6 +61,7 @@ function closed(): void {
 dialog {
   width: min(460px, 100% - 24px);
   max-width: none;
+  max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   margin: auto;
   padding: 0;

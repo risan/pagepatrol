@@ -302,7 +302,7 @@ function barWidth(value: number, maximum: number): string {
 }
 
 .distribution-fill-neutral {
-  background: color-mix(in srgb, var(--chart) 45%, var(--panel));
+  background: var(--bar-pale);
 }
 
 .distribution-count {

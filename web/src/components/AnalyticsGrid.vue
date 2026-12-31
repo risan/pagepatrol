@@ -449,7 +449,7 @@ function toggleMobileSortDirection(): void {
 
 .analytics-grid-search:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 0 2px #8554001f;
 }
 
 .analytics-grid-search label {
@@ -525,7 +525,7 @@ function toggleMobileSortDirection(): void {
   gap: 0.45rem;
   align-items: center;
   padding: 0.48rem 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-bottom: 1px solid #dce2ebb3;
 }
 
 .analytics-grid-row:last-child {

@@ -332,7 +332,7 @@ function campaignSearchValue(row: CampaignRow): string {
   padding: 0.75rem;
   border: 1px dashed var(--line-strong);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--canvas) 70%, var(--panel));
+  background: #f9f9fb;
   color: var(--muted);
   font-size: 0.79rem;
   line-height: 1.5;

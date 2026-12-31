@@ -164,7 +164,6 @@ function onKeydown(event: KeyboardEvent, day: number, hour: number): void {
   width: 100%;
   table-layout: fixed;
   border-collapse: separate;
-  border-spacing: 2px;
   padding: 0;
   text-align: center;
   font-size: 11px;
@@ -269,34 +268,44 @@ function onKeydown(event: KeyboardEvent, day: number, hour: number): void {
   background: var(--canvas);
 }
 
+/* 10, 20, 35 and 55% of the coral on white: Chrome before 111 has no color-mix. */
 .heat-level-1 {
-  background: color-mix(in srgb, var(--chart) 10%, var(--panel));
+  background: #fef1ef;
 }
 
 .heat-level-2 {
-  background: color-mix(in srgb, var(--chart) 20%, var(--panel));
+  background: #fce2de;
 }
 
 .heat-level-3 {
-  background: color-mix(in srgb, var(--chart) 35%, var(--panel));
+  background: #facdc5;
 }
 
 .heat-level-4 {
-  background: color-mix(in srgb, var(--chart) 55%, var(--panel));
+  background: #f7b0a4;
 }
 
 .heat-level-5 {
   background: var(--chart);
 }
 
-/* The whole day fits on a phone, with a label for every third hour. */
-@container (width < 460px) {
+/* The whole day fits on a phone, with a label for every third hour. Chrome before 105 has no container queries, so it
+   always gets these. */
+.heatmap-table {
+  border-spacing: 1px;
+}
+
+.heatmap-hour-heading:not(:nth-child(3n + 2)) {
+  color: transparent;
+}
+
+@container (width >= 460px) {
   .heatmap-table {
-    border-spacing: 1px;
+    border-spacing: 2px;
   }
 
   .heatmap-hour-heading:not(:nth-child(3n + 2)) {
-    color: transparent;
+    color: var(--muted);
   }
 }
 </style>
