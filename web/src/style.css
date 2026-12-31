@@ -40,14 +40,15 @@
 }
 
 /* One color for each subject, also on the public page and in emails: blue for visitors, time, clicks and devices, coral
-   for page views, pages and errors, yellow for sources, and green for places. The wash is 14% of the color, and the bar
-   80% on white: Chrome before 111 has no color-mix. */
+   for page views, pages and errors, yellow for sources, and green for places. The wash is 14% of the color, and the bars
+   are 80% and 45% on white: Chrome before 111 has no color-mix. */
 :root,
 .tone-blue {
   --chart: #3f7fe8;
   --chart-line: #3473dc;
   --chart-wash: #3f7fe824;
   --bar: #6599ed;
+  --bar-pale: #a9c5f5;
 }
 
 .tone-coral {
@@ -55,6 +56,7 @@
   --chart-line: #d94f38;
   --chart-wash: #f0705a24;
   --bar: #f38d7b;
+  --bar-pale: #f8bfb5;
 }
 
 .tone-yellow {
@@ -62,6 +64,7 @@
   --chart-line: #b57a00;
   --chart-wash: #eeab1224;
   --bar: #f1bc41;
+  --bar-pale: #f7d994;
 }
 
 .tone-green {
@@ -69,6 +72,7 @@
   --chart-line: #1f8f60;
   --chart-wash: #35b07c24;
   --bar: #5dc096;
+  --bar-pale: #a4dbc4;
 }
 
 *,

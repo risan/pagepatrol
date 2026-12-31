@@ -302,8 +302,7 @@ function barWidth(value: number, maximum: number): string {
 }
 
 .distribution-fill-neutral {
-  /* 45% of the coral on white: Chrome before 111 has no color-mix. */
-  background: #f8bfb5;
+  background: var(--bar-pale);
 }
 
 .distribution-count {

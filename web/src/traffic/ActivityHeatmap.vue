@@ -164,7 +164,6 @@ function onKeydown(event: KeyboardEvent, day: number, hour: number): void {
   width: 100%;
   table-layout: fixed;
   border-collapse: separate;
-  border-spacing: 2px;
   padding: 0;
   text-align: center;
   font-size: 11px;
@@ -290,14 +289,23 @@ function onKeydown(event: KeyboardEvent, day: number, hour: number): void {
   background: var(--chart);
 }
 
-/* The whole day fits on a phone, with a label for every third hour. */
-@container (width < 460px) {
+/* The whole day fits on a phone, with a label for every third hour. Chrome before 105 has no container queries, so it
+   always gets these. */
+.heatmap-table {
+  border-spacing: 1px;
+}
+
+.heatmap-hour-heading:not(:nth-child(3n + 2)) {
+  color: transparent;
+}
+
+@container (width >= 460px) {
   .heatmap-table {
-    border-spacing: 1px;
+    border-spacing: 2px;
   }
 
   .heatmap-hour-heading:not(:nth-child(3n + 2)) {
-    color: transparent;
+    color: var(--muted);
   }
 }
 </style>
