@@ -354,7 +354,7 @@
       var view = { path: location.pathname, sentMs: 0, sentScroll: -1 };
       current = view;
       lastPath = location.pathname;
-      referrer = location.href.split(/[?#]/)[0];
+      referrer = location.origin + location.pathname;
       engagedMs = 0;
       wasVisible = false;
       maxScroll = null;
@@ -479,7 +479,9 @@
 
         scrollTimer = setTimeout(function () {
           scrollTimer = null;
-          updateScroll();
+          if (visibleSince !== null) {
+            updateScroll();
+          }
         }, 200);
       },
       { passive: true },

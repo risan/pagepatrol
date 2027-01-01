@@ -100,6 +100,7 @@ function runTracker(options: FakeOptions = {}) {
   const location = {
     hostname,
     pathname: '/blog/first/',
+    origin: `https://${hostname}`,
     search: options.search ?? '',
     get href() {
       return `https://${hostname}${this.pathname}${this.search}`;
@@ -832,6 +833,25 @@ describe('tracker behavior', () => {
     tracker.fire('window:pagehide');
 
     expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ scroll_depth: 10 });
+  });
+
+  it('leaves out what a hidden tab scrolls by itself', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const tracker = runTracker({ scroll: { height: 2000, view: 500, top: 0 } });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await tracker.api.last;
+    tracker.document.visibilityState = 'hidden';
+    tracker.fire('document:visibilitychange');
+    tracker.window.scrollY = 1500;
+    tracker.fire('window:scroll');
+    await vi.advanceTimersByTimeAsync(250);
+    tracker.window.scrollY = 0;
+    tracker.document.visibilityState = 'visible';
+    tracker.fire('document:visibilitychange');
+    await vi.advanceTimersByTimeAsync(1000);
+    tracker.fire('window:pagehide');
+
+    expect(JSON.parse(tracker.beacons.at(-1)!.body)).toMatchObject({ engaged_ms: 16_000, scroll_depth: 25 });
   });
 
   it('does not send scroll_depth for a tab that was never visible', async () => {

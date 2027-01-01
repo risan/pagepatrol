@@ -176,7 +176,7 @@ it('does not call a job on time that nobody watches', async () => {
   answers['/errors/jobs'] = () => ({
     jobs: [
       { ...job, name: 'staging', late: false, watched: false },
-      { ...job, name: 'next', late: false, watched: true },
+      { ...job, name: 'next', late: false },
       { ...job, name: 'live', late: true, watched: true },
     ],
   });

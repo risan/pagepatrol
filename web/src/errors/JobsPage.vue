@@ -54,7 +54,8 @@ function stateOf({ late, watched }: Job) {
     return 'Late';
   }
 
-  return watched ? 'On time' : 'Not watched';
+  // A server of an older version does not tell it.
+  return watched === false ? 'Not watched' : 'On time';
 }
 
 const late = computed(() => data.value?.jobs.filter((job) => job.late).length ?? 0);
@@ -120,8 +121,8 @@ function ago(time: number): string {
           </span>
           <span
             v-else
-            :class="row.watched ? 'on-time' : 'muted'"
-            :title="row.watched ? undefined : 'This environment sends no emails'"
+            :class="row.watched === false ? 'muted' : 'on-time'"
+            :title="row.watched === false ? 'This environment sends no emails' : undefined"
             >{{ stateOf(row) }}</span
           >
         </template>

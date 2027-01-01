@@ -234,10 +234,9 @@ pub fn is_scheme(text: &str) -> bool {
 /// The domain in what the owner typed, in lowercase and without `www.`. Other letters become what browsers send, such as
 /// xn--mller-kva.de for müller.de.
 pub fn domain(raw: &str) -> Option<String> {
-    let lower = trim(raw).to_lowercase();
-    let host = without_any_scheme(&lower).split(['/', '?', '#']).next().unwrap_or_default();
+    let host = without_any_scheme(trim(raw)).split(['/', '?', '#']).next().unwrap_or_default();
     let host = strip_www(&url::Host::parse(host).ok()?.to_string());
-    let (labels, ending) = host.rsplit_once('.')?;
+    let (_, ending) = host.rsplit_once('.')?;
     let is_label = |label: &str| {
         (1..=63).contains(&label.len())
             && !label.starts_with('-')
@@ -248,8 +247,10 @@ pub fn domain(raw: &str) -> Option<String> {
 
     (host.len() <= 253
         && ending.len() >= 2
-        && (ending.bytes().all(|byte| byte.is_ascii_lowercase()) || (ending.starts_with("xn--") && is_label(ending)))
-        && labels.split('.').all(is_label))
+        && (ending.starts_with("xn--") || ending.bytes().all(|byte| byte.is_ascii_lowercase()))
+        // `origin_matches` would take it for the same website as the domain without it.
+        && !host.starts_with("www.")
+        && host.split('.').all(is_label))
     .then_some(host)
 }
 
@@ -458,6 +459,7 @@ mod tests {
         assert_eq!(domain("https://www.Müller.de/").unwrap(), "xn--mller-kva.de");
         assert_eq!(domain("пример.рф").unwrap(), "xn--e1afmkfd.xn--p1ai");
         assert_eq!(domain("www。example。com").unwrap(), "example.com");
+        assert!(origin_matches("https://ΟΣ-shop.gr", &domain("ΟΣ-shop.gr").unwrap()));
 
         let long = format!("{}.com", "x".repeat(260));
 
@@ -474,6 +476,8 @@ mod tests {
             "xn--a.com",
             "example.xn--a",
             "127.0.0.1",
+            "www.www.example.com",
+            &format!("example.{}", "a".repeat(64)),
             "a b.de",
             "ü/b",
             &long,

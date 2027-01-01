@@ -117,7 +117,7 @@ export interface Job {
   due_at: number;
   late: boolean;
   /** False when the project no longer sends emails about the environment of the job. */
-  watched: boolean;
+  watched?: boolean;
 }
 
 export interface Usage {
