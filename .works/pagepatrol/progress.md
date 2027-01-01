@@ -5,9 +5,8 @@
 - The old apps and PagePatrol gave the same answers to 160 requests, with the same stored rows. The two scripts for that
   are gone since PR #9, because the move is done. Known and kept: half an emoji is stored as one replacement character,
   not three.
-- `scripts/measure.sh` with 200,000 events (AC4): 1.3 MB of own memory after the start, 3.1 MB at rest after heavy use,
-  12.4 MB during the largest report. A 12-month report took about 6 s at that size, and a quarter to a third less since
-  2027-01-01.
+- `scripts/measure.sh` with 200,000 events (AC4): 1.3 MB of own memory after the start, 3.2 MB at rest after heavy use,
+  12.7 MB during the largest report. A 12-month report takes about 3 s at that size, a 7-day one 0.1 to 0.2 s.
 - Runs in the container `public-apps` (CT 103) on `127.0.0.1:8083`, public at `https://patrol.risanb.com` through the
   tunnel `public-apps`.
 - The website is online since 2026-12-27 at `https://pagepatrol.risanb.com` (Worker `pagepatrol-website`). It is published

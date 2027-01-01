@@ -175,16 +175,14 @@ it('does not call a job on time that nobody watches', async () => {
   const job = { project_id: 1, project_name: 'worker', every: 60, last_at: 0, due_at: 0 };
   answers['/errors/jobs'] = () => ({
     jobs: [
-      { ...job, name: 'live', late: true, watched: true },
-      { ...job, name: 'next', late: false, watched: true },
       { ...job, name: 'staging', late: false, watched: false },
+      { ...job, name: 'next', late: false, watched: true },
+      { ...job, name: 'live', late: true, watched: true },
     ],
   });
   await openApp('/dashboard/jobs');
   await until(() => expect(text()).toContain('staging'));
-  expect(document.querySelector('.late')!.textContent!.trim()).toBe('Late');
-  expect(document.querySelectorAll('.on-time')).toHaveLength(1);
-  expect(text()).toContain('Not watched');
+  expect(text()).toMatch(/live.*Late.*next.*On time.*staging.*Not watched/s);
 });
 
 it('keeps the event on the screen when a newer one arrives', async () => {

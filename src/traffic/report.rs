@@ -891,11 +891,11 @@ impl Tally {
 }
 
 /// The entry of a name, which is new at its first view.
-fn of_name<'a, T: Default>(names: &'a mut BTreeMap<String, T>, name: Option<&str>) -> &'a mut T {
+fn of_name<'a>(names: &'a mut BTreeMap<String, Tally>, name: Option<&str>) -> &'a mut Tally {
     let name = name.unwrap_or("Unknown");
 
     if !names.contains_key(name) {
-        names.insert(name.to_string(), T::default());
+        names.insert(name.to_string(), Tally::default());
     }
 
     names.get_mut(name).expect("it was just added")
@@ -930,14 +930,13 @@ fn fill_audience(report: &mut Breakdown, scope: &Scope, views: &str) -> rusqlite
         ENGAGEMENT.map(|(label, min_seconds, max_seconds)| EngagementBin { label, min_seconds, max_seconds, views: 0 });
     let mut scroll = SCROLL.map(|(label, min_depth, max_depth)| ScrollBin { label, min_depth, max_depth, views: 0 });
     let mut reading = Reading::default();
-    // The cities of each country.
-    let mut places: BTreeMap<String, BTreeMap<String, Tally>> = BTreeMap::new();
+    let mut countries: BTreeMap<String, Tally> = BTreeMap::new();
     let mut browsers: BTreeMap<String, Tally> = BTreeMap::new();
     let mut systems: BTreeMap<String, Tally> = BTreeMap::new();
     let mut devices: BTreeMap<String, Tally> = BTreeMap::new();
     let offset = report.tz_offset;
     let sql = format!(
-        "SELECT unixepoch(created_at), engaged_ms, scroll_depth, country, city, browser, os, device
+        "SELECT unixepoch(created_at), engaged_ms, scroll_depth, country, browser, os, device
       FROM {} WHERE {views}",
         scope.events
     );
@@ -968,10 +967,10 @@ fn fill_audience(report: &mut Breakdown, scope: &Scope, views: &str) -> rusqlite
             reading.completed_reads += i64::from(ms >= 10_000 && depth >= 90);
         }
 
-        of_name(of_name(&mut places, name(3)?), name(4)?).add(engaged_ms);
-        of_name(&mut browsers, name(5)?).add(engaged_ms);
-        of_name(&mut systems, name(6)?).add(engaged_ms);
-        of_name(&mut devices, name(7)?).add(engaged_ms);
+        of_name(&mut countries, name(3)?).add(engaged_ms);
+        of_name(&mut browsers, name(4)?).add(engaged_ms);
+        of_name(&mut systems, name(5)?).add(engaged_ms);
+        of_name(&mut devices, name(6)?).add(engaged_ms);
 
         Ok(())
     })?;
@@ -986,21 +985,20 @@ fn fill_audience(report: &mut Breakdown, scope: &Scope, views: &str) -> rusqlite
     report.scroll = Bins { total: scroll.iter().map(|bin| bin.views).sum(), bins: scroll.into() };
     report.reader_totals.reading = reading;
 
-    let countries = places
-        .iter()
-        .map(|(code, cities)| Country { code: code.clone(), views: cities.values().map(|tally| tally.views).sum() });
+    let countries = countries.into_iter().map(|(code, tally)| Country { code, views: tally.views });
 
     report.countries = most_viewed(countries, |country| country.views, usize::MAX);
 
-    let mut cities: Vec<City> = places
-        .into_iter()
-        .flat_map(|(country, cities)| {
-            cities.into_iter().map(move |(city, tally)| City { city, country: country.clone(), views: tally.views })
-        })
-        .collect();
+    // There can be too many cities to count them in memory.
+    let cities_sql = format!(
+        "SELECT COALESCE(city, 'Unknown') AS city, COALESCE(country, 'Unknown') AS country, COUNT(*) AS views
+      FROM {} WHERE {views}
+      GROUP BY 1, 2 ORDER BY views DESC, 1 ASC, 2 ASC LIMIT 50",
+        scope.events
+    );
 
-    cities.sort_by(|a, b| a.city.cmp(&b.city));
-    report.cities = most_viewed(cities.into_iter(), |city| city.views, 50);
+    report.cities = scope
+        .rows(false, &cities_sql, |row| Ok(City { city: row.get(0)?, country: row.get(1)?, views: row.get(2)? }))?;
 
     let named = |names: BTreeMap<String, Tally>| {
         most_viewed(names.into_iter().map(|(name, tally)| Named { name, views: tally.views }), |row| row.views, 10)

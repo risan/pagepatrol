@@ -129,8 +129,8 @@
       return Math.min(100, Math.max(0, Math.round(((top + view) / height) * 100)));
     };
 
-    var updateScroll = function (force) {
-      if (!force && document.visibilityState !== 'visible') {
+    var updateScroll = function () {
+      if (!wasVisible) {
         return;
       }
 
@@ -307,8 +307,8 @@
         scrollTimer = null;
       }
 
-      if (measureScroll !== false && wasVisible) {
-        updateScroll(true);
+      if (measureScroll !== false) {
+        updateScroll();
       }
 
       if (current && (engagedMs > current.sentMs || (maxScroll !== null && maxScroll > current.sentScroll))) {
@@ -326,7 +326,8 @@
     };
 
     var lastPath = null;
-    var referrer = document.referrer;
+    // Without the query and the hash, which can hold secrets, or be too long for the server.
+    var referrer = document.referrer.split(/[?#]/)[0];
 
     var pageview = function () {
       var params = new URLSearchParams(location.search);
@@ -353,8 +354,7 @@
       var view = { path: location.pathname, sentMs: 0, sentScroll: -1 };
       current = view;
       lastPath = location.pathname;
-      // Without the query and the hash, which can hold secrets, or be too long for the server.
-      referrer = location.origin + location.pathname;
+      referrer = location.href.split(/[?#]/)[0];
       engagedMs = 0;
       wasVisible = false;
       maxScroll = null;
@@ -479,7 +479,7 @@
 
         scrollTimer = setTimeout(function () {
           scrollTimer = null;
-          updateScroll(false);
+          updateScroll();
         }, 200);
       },
       { passive: true },

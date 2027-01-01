@@ -18,6 +18,9 @@ const { data, error, loading, kept, refresh, change } = useResource<{ jobs: Job[
 );
 const deleting = ref<Job>();
 
+/** In the order of the column: the last one comes first. */
+const STATES = ['Not watched', 'On time', 'Late'];
+
 const columns: GridColumn<Job>[] = [
   { id: 'name', label: 'Job', value: (job) => job.name, width: 'minmax(7rem, 1.6fr)' },
   { id: 'project', label: 'Site or app', value: (job) => job.project_name, width: 'minmax(6.5rem, 1.2fr)' },
@@ -39,19 +42,19 @@ const columns: GridColumn<Job>[] = [
   {
     id: 'state',
     label: 'State',
-    value: (job) => Number(job.late),
+    value: (job) => STATES.indexOf(stateOf(job)),
     searchValue: stateOf,
     width: 'minmax(5rem, 0.7fr)',
   },
   { id: 'actions', label: 'Actions', value: () => '', sortable: false, align: 'end', width: '4rem' },
 ];
 
-function stateOf({ late, watched }: Job): string {
-  if (!watched) {
-    return 'Not watched';
+function stateOf({ late, watched }: Job) {
+  if (late) {
+    return 'Late';
   }
 
-  return late ? 'Late' : 'On time';
+  return watched ? 'On time' : 'Not watched';
 }
 
 const late = computed(() => data.value?.jobs.filter((job) => job.late).length ?? 0);

@@ -100,7 +100,6 @@ function runTracker(options: FakeOptions = {}) {
   const location = {
     hostname,
     pathname: '/blog/first/',
-    origin: `https://${hostname}`,
     search: options.search ?? '',
     get href() {
       return `https://${hostname}${this.pathname}${this.search}`;
@@ -131,7 +130,7 @@ function runTracker(options: FakeOptions = {}) {
         return null;
       },
     },
-    referrer: 'https://www.google.com/',
+    referrer: 'https://www.google.com/?q=secret#part',
     visibilityState: options.prerendering ? 'hidden' : 'visible',
     prerendering: options.prerendering ?? false,
     documentElement: options.scroll

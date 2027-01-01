@@ -48,7 +48,7 @@ function seed() {
     SELECT '${SITE}', CASE WHEN a % 20 = 0 THEN 'like' ELSE 'view' END, 'post-' || (a % 600), '/posts/post-' || (a % 600) || '/',
       CASE b % 4 WHEN 0 THEN NULL WHEN 1 THEN 'google.com' ELSE 'site' || (b % 900) || '.example' END,
       CASE b % 4 WHEN 0 THEN 'direct' WHEN 1 THEN 'search' ELSE 'other' END,
-      substr('USDEIDFRNLJPBRIN', 1 + 2 * (a % 8), 2), 'City ' || (b % 300),
+      substr('USDEIDFRNLJPBRIN', 1 + 2 * (a % 8), 2), 'City ' || (b % 90000),
       CASE a % 3 WHEN 0 THEN 'Chrome' WHEN 1 THEN 'Safari' ELSE 'Firefox' END,
       CASE b % 3 WHEN 0 THEN 'Windows' WHEN 1 THEN 'iOS' ELSE 'macOS' END,
       CASE b % 3 WHEN 1 THEN 'mobile' ELSE 'desktop' END,
