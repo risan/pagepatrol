@@ -351,15 +351,18 @@ pub fn referrer_predicate(name: &str, bind: &mut dyn FnMut(&str) -> String) -> S
 
 /// Views of each source, and of each `part` such as a day. One source can have many hosts, such as google.com and
 /// google.co.id, so they are joined here, before a caller cuts the list. The inner query leaves one row for each
-/// host, so each name is matched once.
+/// host, so each name and channel is looked up once.
 pub fn source_views_sql(events_where: &str, part: &str) -> String {
     format!(
         "SELECT part, CASE WHEN channel IN ('direct', 'internal') THEN 'other' ELSE {LABEL_SQL} END AS name,
           channel, SUM(views) AS views
         FROM (
-          SELECT {part} AS part, referrer, {CHANNEL_SQL} AS channel, COUNT(*) AS views
-          FROM {events_where}
-          GROUP BY 1, 2, 3
+          SELECT part, referrer, {CHANNEL_SQL} AS channel, views
+          FROM (
+            SELECT {part} AS part, referrer, source_group, utm_source, COUNT(*) AS views
+            FROM {events_where}
+            GROUP BY 1, 2, 3, 4
+          )
         ) GROUP BY 1, 2, 3"
     )
 }

@@ -393,9 +393,12 @@ async fn only_the_chosen_environments_are_watched() {
     assert_eq!(subjects(&test), ["2 jobs did not run in web"]);
 
     let list = test.get(&format!("{API}/jobs")).await.json();
-    let late: Vec<_> = list["jobs"].as_array().unwrap().iter().map(|job| (&job["name"], &job["late"])).collect();
+    let jobs = list["jobs"].as_array().unwrap().iter().map(|job| json!([job["name"], job["late"], job["watched"]]));
 
-    assert_eq!(late, [(&json!("live"), &json!(true)), (&json!("none"), &json!(true)), (&json!("old"), &json!(false))]);
+    assert_eq!(
+        jobs.collect::<Vec<_>>(),
+        [json!(["live", true, true]), json!(["none", true, true]), json!(["old", false, false])]
+    );
 
     for (query, status) in [("project_id=x&name=old", 404), (&*format!("project_id={}&name=old", web.id), 200)] {
         assert_eq!(test.delete(&format!("{API}/jobs?{query}")).await.status, status);

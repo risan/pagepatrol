@@ -7,6 +7,7 @@ const TOP_FRAMES = 5;
 const MINIFIED_COLUMN = 120;
 const MINIFIED_FIRST_LINE_COLUMN = 40;
 const MAX_MESSAGE = 1000;
+const MAX_HASHED = 16_384;
 const encoder = new TextEncoder();
 
 export type Frame = { fn: string; file: string; minified: boolean };
@@ -157,5 +158,6 @@ export function fingerprintOf(input: FingerprintInput): string {
     return fnv1a64(`${input.level}\n${input.type}\n${frames.map((frame) => `${frame.fn} ${frame.file}`).join("\n")}`);
   }
 
-  return fnv1a64(`${input.level}\n${normalizeMessage(input.message)}`);
+  // Hashing a whole megabyte would stop the page for a moment.
+  return fnv1a64(`${input.level}\n${normalizeMessage(input.message.slice(0, MAX_HASHED))}`);
 }

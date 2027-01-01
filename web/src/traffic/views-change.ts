@@ -19,7 +19,8 @@ export function viewsChangeColumn(report: () => Breakdown): GridColumn<ComparedV
       return row.views > 0 ? Number.POSITIVE_INFINITY : null;
     }
 
-    return ((row.views - row.previous_views) / row.previous_views) * 100;
+    // Rounded here, so that the sign and the color are those of the number that is shown.
+    return Math.round(((row.views - row.previous_views) / row.previous_views) * 100);
   }
 
   return {
@@ -49,5 +50,5 @@ function formatChange(change: unknown): string {
     return '—';
   }
 
-  return `${change > 0 ? '+' : ''}${Math.round(change)}%`;
+  return `${change > 0 ? '+' : ''}${change}%`;
 }

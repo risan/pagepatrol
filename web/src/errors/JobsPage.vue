@@ -40,11 +40,20 @@ const columns: GridColumn<Job>[] = [
     id: 'state',
     label: 'State',
     value: (job) => Number(job.late),
-    searchValue: (job) => (job.late ? 'late' : 'on time'),
+    searchValue: stateOf,
     width: 'minmax(5rem, 0.7fr)',
   },
   { id: 'actions', label: 'Actions', value: () => '', sortable: false, align: 'end', width: '4rem' },
 ];
+
+function stateOf({ late, watched }: Job): string {
+  if (!watched) {
+    return 'Not watched';
+  }
+
+  return late ? 'Late' : 'On time';
+}
+
 const late = computed(() => data.value?.jobs.filter((job) => job.late).length ?? 0);
 
 const example = `import { checkIn } from './vendor/pagepatrol/index.js';
@@ -94,6 +103,7 @@ function ago(time: number): string {
         :initial-sort="[{ id: 'state', desc: true }]"
         label="Jobs"
         empty-text="No jobs."
+        keep-page
       >
         <template #cell-name="{ row }">
           <strong>{{ row.name }}</strong>
@@ -105,7 +115,12 @@ function ago(time: number): string {
           <span v-if="row.late" class="late" :title="`Late since ${formatTime(row.due_at)}`">
             <TriangleAlertIcon :size="14" aria-hidden="true" />Late
           </span>
-          <span v-else class="on-time">On time</span>
+          <span
+            v-else
+            :class="row.watched ? 'on-time' : 'muted'"
+            :title="row.watched ? undefined : 'This environment sends no emails'"
+            >{{ stateOf(row) }}</span
+          >
         </template>
         <template #cell-actions="{ row }">
           <Tip text="Stop watching">

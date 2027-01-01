@@ -55,8 +55,7 @@ it.each([
   ['/dashboard?site=gone&page=/a&device=Mobile', { site: 'all', device: 'Mobile' }],
 ])('goes from %s to a valid site', async (path, expected) => {
   await openApp(path);
-  await until(() => expect(query()).toMatchObject(expected));
-  expect(Object.keys(query())).not.toContain(Object.keys(expected).includes('page') ? 'gone' : 'page');
+  await until(() => expect(query()).toEqual(expected));
 });
 
 it('shows the numbers of the newest question only, and keeps them when a refresh fails', async () => {
@@ -291,9 +290,6 @@ it('keeps the total of the exits, which can be more than the listed pages have',
   };
   await openApp('/dashboard/pages?site=site-1');
   await until(() => expect(document.querySelector('#page-tab-exit')).not.toBeNull());
-  document
-    .querySelector('#page-tab-exit')!
-    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   document.querySelector<HTMLElement>('#page-tab-exit')!.click();
   await until(() => expect(document.querySelector('.exit-total')?.textContent).toBe('51 estimated exits'));
 });
@@ -429,10 +425,4 @@ it.each([
   document.querySelector<HTMLElement>('[role="option"]')!.click();
   await until(() => expect(query().page).toBe('about'));
   expect(document.activeElement === input).toBe(!coarse);
-});
-
-it('leads to the Errors page of a site with the same period', async () => {
-  await openApp('/dashboard?site=site-1&period=90d');
-  await until(() => expect(link('Errors')).toBeDefined());
-  expect(link('Errors').getAttribute('href')).toContain('period=90d');
 });

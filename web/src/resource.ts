@@ -113,7 +113,7 @@ export function useResource<T>(url: () => string | null) {
       return;
     }
 
-    requests.invalidate();
+    requests.begin();
     loading.value = false;
     data.value = value;
     keep(shown!, value);
@@ -121,7 +121,7 @@ export function useResource<T>(url: () => string | null) {
 
   /** After what it shows is deleted. */
   function forget(): void {
-    requests.invalidate();
+    requests.begin();
     answers.delete(shown!);
   }
 
@@ -130,7 +130,7 @@ export function useResource<T>(url: () => string | null) {
   watch(url, refresh, { immediate: true });
   onScopeDispose(() => {
     disposed = true;
-    requests.invalidate();
+    requests.begin();
     reading.abort();
   });
   refreshWhenStale(

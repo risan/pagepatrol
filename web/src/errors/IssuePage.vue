@@ -25,6 +25,15 @@ const { data, error, kept, refresh, change: showChange, forget } = useResource<I
 const issue = computed(() => data.value?.issue);
 const sampleIndex = ref(0);
 const sample = computed(() => data.value?.samples[sampleIndex.value]);
+
+// A newer event moves the others, and the one on the screen must stay.
+watch(data, (next, old) => {
+  const shown = old?.samples[sampleIndex.value];
+  const index = next?.samples.findIndex(({ slot, ts }) => slot === shown?.slot && ts === shown?.ts) ?? -1;
+
+  sampleIndex.value = Math.max(index, 0);
+});
+
 const list = computed(() => ({ name: 'errors', query: route.query }));
 
 watch(

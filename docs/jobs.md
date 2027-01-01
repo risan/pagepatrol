@@ -51,8 +51,8 @@ PagePatrol checks every 5 minutes, and needs a [mail server](setup.md#5-emails) 
 ## Good to know
 
 - **Environments:** a job is known by its app and its name. When staging runs it too, give each place its own
-  `environment`, and choose under **Sites** which ones send emails. A report from the others is not stored. A report without
-  an `environment` always counts.
+  `environment`, and choose under **Sites** which ones send emails. A report from the others is not stored, and a job that
+  already had one shows **Not watched**. A report without an `environment` always counts.
 - **Limits:** an app has at most 20 jobs. A report counts as one of the daily items of the app. When the app reaches its
   daily limit, reports are refused too, so there is no email about late jobs on that day and the next one.
 - **Bad connection:** the client tries up to three times. When it cannot reach the server for longer, the job looks late.

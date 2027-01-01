@@ -10,12 +10,12 @@ use mcp_starter::server::buffer_body;
 use rusqlite::{OptionalExtension, Transaction};
 use serde_json::json;
 
-use super::json::{Fields, NotFields, integer_from, text_of, units};
+use super::json::{Fields, NotFields, integer_from, units};
 use super::projects::{exists, hash_token, is_token};
 use super::source_map::{SourceMap, is_asset};
 use super::{Problem, Reply, cleanup, storage_full};
 use crate::app::{App, Shared};
-use crate::http::{BodyError, cut_body, header as header_text, json as answer, read_body};
+use crate::http::{BodyError, cut_body, header as header_text, json as answer, read_body, text_of};
 
 const MAX_BYTES: usize = 1_500_000;
 /// For the fields around a map, and for a request without one.

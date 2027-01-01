@@ -353,7 +353,8 @@
       var view = { path: location.pathname, sentMs: 0, sentScroll: -1 };
       current = view;
       lastPath = location.pathname;
-      referrer = location.href;
+      // Without the query and the hash, which can hold secrets, or be too long for the server.
+      referrer = location.origin + location.pathname;
       engagedMs = 0;
       wasVisible = false;
       maxScroll = null;
@@ -469,13 +470,6 @@
         flush(true);
       }
     });
-    window.addEventListener(
-      'load',
-      function () {
-        updateScroll(false);
-      },
-      { once: true },
-    );
     window.addEventListener(
       'scroll',
       function () {

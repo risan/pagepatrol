@@ -231,25 +231,27 @@ pub fn is_scheme(text: &str) -> bool {
         && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"+.-".contains(&byte))
 }
 
-/// The domain in what the owner typed, in lowercase and without `www.`.
+/// The domain in what the owner typed, in lowercase and without `www.`. Other letters become what browsers send, such as
+/// xn--mller-kva.de for müller.de.
 pub fn domain(raw: &str) -> Option<String> {
     let lower = trim(raw).to_lowercase();
     let host = without_any_scheme(&lower).split(['/', '?', '#']).next().unwrap_or_default();
     let host = host.strip_prefix("www.").unwrap_or(host);
+    let host = if host.is_ascii() { host.to_string() } else { url::Host::parse(host).ok()?.to_string() };
     let (labels, ending) = host.rsplit_once('.')?;
     let is_label = |label: &str| {
         !label.is_empty()
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && !label.contains("--")
+            && (!label.contains("--") || label.starts_with("xn--"))
             && label.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
     };
 
     (host.len() <= 253
         && (2..=63).contains(&ending.len())
-        && ending.bytes().all(|byte| byte.is_ascii_lowercase())
+        && (ending.bytes().all(|byte| byte.is_ascii_lowercase()) || (ending.starts_with("xn--") && is_label(ending)))
         && labels.split('.').all(is_label))
-    .then(|| host.to_string())
+    .then_some(host)
 }
 
 /// What an outbound click may name: the hostname of another website, or a GitHub repository.
@@ -454,10 +456,25 @@ mod tests {
     #[test]
     fn domains_are_cleaned_and_checked() {
         assert_eq!(domain(" https://www.My-Blog.dev/posts?x=1 ").unwrap(), "my-blog.dev");
+        assert_eq!(domain("https://www.Müller.de/").unwrap(), "xn--mller-kva.de");
+        assert_eq!(domain("пример.рф").unwrap(), "xn--e1afmkfd.xn--p1ai");
 
         let long = format!("{}.com", "x".repeat(260));
 
-        for bad in ["", "localhost", "not a domain", "-bad.com", "a..com", "<script>.com", "a--b.com", "a.c1", &long] {
+        for bad in [
+            "",
+            "localhost",
+            "not a domain",
+            "-bad.com",
+            "a..com",
+            "<script>.com",
+            "a--b.com",
+            "a.c1",
+            "a.xn--",
+            "a b.de",
+            "ü/b",
+            &long,
+        ] {
             assert_eq!(domain(bad), None, "{bad}");
         }
     }

@@ -3,7 +3,6 @@ import {
   breakdownRequestKey,
   buildBreakdownUrl,
   clearBreakdownFilters,
-  createRequestSequence,
   elapsedLabel,
   normalizedDashboardQuery,
   patchQuery,
@@ -90,19 +89,6 @@ describe('dashboard route data helpers', () => {
         { page: null, channel: null, metric: 'bounce_rate' },
       ),
     ).toEqual({ site: 'site-1', period: '7d', metric: 'bounce_rate' });
-  });
-
-  it('keeps only the latest request current', () => {
-    const requests = createRequestSequence();
-    const first = requests.begin();
-    const second = requests.begin();
-
-    expect(requests.isCurrent(first)).toBe(false);
-    expect(requests.isCurrent(second)).toBe(true);
-
-    const invalidated = requests.invalidate();
-    expect(requests.isCurrent(second)).toBe(false);
-    expect(requests.isCurrent(invalidated)).toBe(true);
   });
 });
 

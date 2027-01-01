@@ -131,8 +131,8 @@ export async function loadWorkspace(): Promise<void> {
 
 /** For the end of a login. An answer that is still on its way cannot bring anything back. */
 export function clearWorkspace(): void {
-  requests.invalidate();
-  loads.invalidate();
+  requests.begin();
+  loads.begin();
   latest = Promise.resolve();
   sites.value = [];
   projects.value = [];

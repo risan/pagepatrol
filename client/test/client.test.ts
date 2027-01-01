@@ -667,6 +667,17 @@ describe("console capture", () => {
     expect(String(items()[0]!.sample!.stack)).toContain("at save");
   });
 
+  it("keeps the start of a long text around an error", async () => {
+    const c = client();
+    const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;
+    installConsoleCapture(c, fakeConsole);
+
+    fakeConsole.error("State:", { big: "x".repeat(5000) }, errorAt("save", "no space"));
+    await c.flush();
+
+    expect(String((items()[0]!.sample!.extra as { console: string }).console)).toMatch(/^State: \{"big":"x{900}/);
+  });
+
   it("hides private text around an error, and looks for `ignore` in all of the text", async () => {
     const c = client({ redact: true, ignore: ["Failed to sync"] });
     const fakeConsole = { error: vi.fn(), warn: vi.fn() } as unknown as Console;

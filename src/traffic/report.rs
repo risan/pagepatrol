@@ -1,6 +1,9 @@
 //! The reports of the dashboard: the big one, the details of one point of its chart, the comparison of sources, and
 //! the visitors of the last minutes. docs/metrics.md says what each number means.
 
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
+
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{Request, StatusCode};
@@ -498,7 +501,6 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
 
     let totals_sql = format!(
         "SELECT
-      COUNT(DISTINCT CASE WHEN type = 'view' THEN visitor_hash END) AS visitors,
       COUNT(CASE WHEN type = 'view' THEN 1 END) AS views,
       COUNT(CASE WHEN type = 'view' AND visitor_hash IS NOT NULL THEN 1 END) AS hashed_views,
       COUNT(CASE WHEN type = 'view' AND source_group <> 'internal' THEN 1 END) AS external_views,
@@ -517,16 +519,15 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         String::new()
     };
     // The totals, the views with a visitor hash, and the number of pages.
-    let totals = |previous: bool, bounce_rate: Option<f64>| {
+    let totals = |previous: bool, visitors: i64, bounced: i64| {
         scope.one(previous, &totals_sql, |row| {
-            let visitors = row.get("visitors")?;
             // Rows from before version 1 have no visitor hash, so only the hashed views are divided.
             let hashed_views = row.get("hashed_views")?;
             let totals = Totals {
                 visitors,
                 views: row.get("views")?,
                 likes: row.get("likes")?,
-                bounce_rate,
+                bounce_rate: ratio(bounced, visitors),
                 avg_engaged_seconds: seconds(row, "avg_engaged_ms")?,
                 avg_scroll_depth: row.get("avg_scroll_depth")?,
                 views_per_visitor: ratio(hashed_views, visitors),
@@ -599,15 +600,15 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
             Ok(())
         })?;
 
-        Ok::<_, rusqlite::Error>((points, ratio(bounced, visitors)))
+        Ok::<_, rusqlite::Error>((points, visitors, bounced))
     };
-    let (mut current, bounce_rate) = series(false, &window.buckets)?;
-    let (previous_points, previous_bounce_rate) = series(true, &window.previous_buckets)?;
-    let (summary, hashed_views, pages) = totals(false, bounce_rate)?;
+    let (mut current, visitors, bounced) = series(false, &window.buckets)?;
+    let (previous_points, previous_visitors, previous_bounced) = series(true, &window.previous_buckets)?;
+    let (summary, hashed_views, pages) = totals(false, visitors, bounced)?;
 
     report.summary = Summary { totals: summary, pages };
     report.visitor_views = hashed_views;
-    report.previous = totals(true, previous_bounce_rate)?.0;
+    report.previous = totals(true, previous_visitors, previous_bounced)?.0;
 
     // All time begins with the first month that has something to show.
     if report.period == Period::All {
@@ -655,20 +656,18 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         "WITH steps AS (
         SELECT path, slug, created_at, ({chosen}) AS relevant,
           LEAD(slug) OVER visitor AS next_slug, LEAD(path) OVER visitor AS next_path,
-          LEAD(created_at) OVER visitor AS next_time
+          COALESCE(LEAD(created_at) OVER visitor <= datetime(created_at, '+30 minutes'), 0) AS goes_on
         FROM {events} WHERE {in_window} AND type = 'view' AND visitor_hash IS NOT NULL
         WINDOW visitor AS (PARTITION BY visitor_hash, date(created_at) ORDER BY created_at, id)
       ), journeys AS (
         SELECT path, next_path, COUNT(*) AS n, NULL AS eligible_views, SUM(COUNT(*)) OVER () AS total
         FROM steps
-        WHERE relevant AND next_slug <> slug AND next_slug IS NOT ?7
-          AND next_time <= datetime(created_at, '+30 minutes')
+        WHERE relevant AND goes_on AND next_slug <> slug AND next_slug IS NOT ?7
         GROUP BY path, next_path ORDER BY n DESC, path, next_path LIMIT {PAGE_LIST_LIMIT}
       ), exits AS (
         SELECT path, NULL AS next_path, n, eligible_views, SUM(n) OVER () AS total
         FROM (
-          SELECT path, COUNT(*) AS eligible_views,
-            SUM(next_time IS NULL OR next_time > datetime(created_at, '+30 minutes')) AS n
+          SELECT path, COUNT(*) AS eligible_views, SUM(NOT goes_on) AS n
           FROM steps WHERE relevant AND created_at <= ?8 AND time(created_at) < '23:30:00'
           GROUP BY path
         ) WHERE n > 0 ORDER BY n DESC, path LIMIT {PAGE_LIST_LIMIT}
@@ -831,20 +830,7 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         Ok(Referrer { name: row.get(0)?, channel: row.get(1)?, views: row.get(2)?, previous_views: row.get(3)? })
     })?;
 
-    // SQLite has Sunday as 0.
-    let hours_sql = format!(
-        "SELECT (CAST(strftime('%w', created_at, {local}) AS INTEGER) + 6) % 7 AS weekday,
-        CAST(strftime('%H', created_at, {local}) AS INTEGER) AS hour,
-        COUNT(*) AS views
-      FROM {events} WHERE {views}
-      GROUP BY weekday, hour ORDER BY weekday, hour"
-    );
-
-    report.hours = scope.rows(false, &hours_sql, |row| {
-        Ok(HourRow { day: row.get::<_, i64>(0)? as usize, hour: row.get::<_, i64>(1)? as usize, views: row.get(2)? })
-    })?;
-
-    fill_bins(report, scope, &views)?;
+    fill_audience(report, scope, &views)?;
 
     let campaigns_sql = format!(
         "SELECT cur.*, COALESCE(prev.views, 0) AS previous_views
@@ -871,48 +857,6 @@ fn fill(report: &mut Breakdown, scope: &Scope, window: &Window, has_tag: bool) -
         })
     })?;
 
-    let countries_sql = format!(
-        "SELECT COALESCE(country, 'Unknown') AS code, COUNT(*) AS views
-      FROM {events} WHERE {views}
-      GROUP BY 1 ORDER BY views DESC, code ASC"
-    );
-    let cities_sql = format!(
-        "SELECT COALESCE(city, 'Unknown') AS city, COALESCE(country, 'Unknown') AS country, COUNT(*) AS views
-      FROM {events} WHERE {views}
-      GROUP BY 1, 2 ORDER BY views DESC, 1 ASC LIMIT 50"
-    );
-    let names = |column: &str| {
-        let sql = format!(
-            "SELECT COALESCE({column}, 'Unknown') AS name, COUNT(*) AS views
-      FROM {events} WHERE {views}
-      GROUP BY 1 ORDER BY views DESC, 1 ASC LIMIT 10"
-        );
-
-        scope.rows(false, &sql, |row| Ok(Named { name: row.get(0)?, views: row.get(1)? }))
-    };
-    let devices_sql = format!(
-        "SELECT COALESCE(device, 'Unknown') AS name, COUNT(*) AS views,
-        COUNT(CASE WHEN engaged_ms > 0 THEN 1 END) AS timed_views,
-        AVG(CASE WHEN engaged_ms > 0 THEN engaged_ms END) AS avg_engaged_ms
-      FROM {events} WHERE {views}
-      GROUP BY 1 ORDER BY views DESC, 1 ASC LIMIT 10"
-    );
-
-    report.countries =
-        scope.rows(false, &countries_sql, |row| Ok(Country { code: row.get(0)?, views: row.get(1)? }))?;
-    report.cities = scope
-        .rows(false, &cities_sql, |row| Ok(City { city: row.get(0)?, country: row.get(1)?, views: row.get(2)? }))?;
-    report.browsers = names("browser")?;
-    report.operating_systems = names("os")?;
-    report.devices = scope.rows(false, &devices_sql, |row| {
-        Ok(Device {
-            name: row.get(0)?,
-            views: row.get(1)?,
-            timed_views: row.get(2)?,
-            avg_engaged_seconds: seconds(row, "avg_engaged_ms")?,
-        })
-    })?;
-
     Ok(())
 }
 
@@ -927,7 +871,49 @@ fn reading(row: &Row) -> rusqlite::Result<Reading> {
     Ok(Reading { reading_views: row.get("reading_views")?, completed_reads: row.get("completed_reads")? })
 }
 
-fn fill_bins(report: &mut Breakdown, scope: &Scope, views: &str) -> rusqlite::Result<()> {
+/// What is counted for one name of a list, such as a browser.
+#[derive(Default)]
+struct Tally {
+    views: i64,
+    timed_views: i64,
+    engaged_ms: i64,
+}
+
+impl Tally {
+    fn add(&mut self, engaged_ms: Option<i64>) {
+        self.views += 1;
+
+        if let Some(ms) = engaged_ms {
+            self.timed_views += 1;
+            self.engaged_ms += ms;
+        }
+    }
+}
+
+/// The entry of a name, which is new at its first view.
+fn of_name<'a, T: Default>(names: &'a mut BTreeMap<String, T>, name: Option<&str>) -> &'a mut T {
+    let name = name.unwrap_or("Unknown");
+
+    if !names.contains_key(name) {
+        names.insert(name.to_string(), T::default());
+    }
+
+    names.get_mut(name).expect("it was just added")
+}
+
+/// The names with the most views. Equal ones stay in the order of the names.
+fn most_viewed<T>(rows: impl Iterator<Item = T>, views: impl Fn(&T) -> i64, limit: usize) -> Vec<T> {
+    let mut rows: Vec<T> = rows.collect();
+
+    rows.sort_by_key(|row| Reverse(views(row)));
+    rows.truncate(limit);
+
+    rows
+}
+
+/// The lists with few different names, and the counts with fixed steps, from one pass over the views. In SQL, each list
+/// would sort all rows again.
+fn fill_audience(report: &mut Breakdown, scope: &Scope, views: &str) -> rusqlite::Result<()> {
     const ENGAGEMENT: [(&str, i64, Option<i64>); 6] = [
         ("Under 10s", 0, Some(10)),
         ("10–30s", 10, Some(30)),
@@ -939,41 +925,100 @@ fn fill_bins(report: &mut Breakdown, scope: &Scope, views: &str) -> rusqlite::Re
     const SCROLL: [(&str, i64, Option<i64>); 4] =
         [("Under 25%", 0, Some(25)), ("25–50%", 25, Some(50)), ("50–75%", 50, Some(75)), ("75–100%", 75, None)];
 
-    let counts = |column: &str, condition: &str, factor: i64, bins: &[(&str, i64, Option<i64>)]| -> String {
-        bins.iter()
-            .map(|(_, min, max)| {
-                let below = max.map_or(String::new(), |max| format!(" AND {column} < {}", max * factor));
-
-                format!(", COUNT(CASE WHEN {condition} AND {column} >= {}{below} THEN 1 END)", min * factor)
-            })
-            .collect()
-    };
+    let mut hours = [[0; 24]; 7];
+    let mut engagement =
+        ENGAGEMENT.map(|(label, min_seconds, max_seconds)| EngagementBin { label, min_seconds, max_seconds, views: 0 });
+    let mut scroll = SCROLL.map(|(label, min_depth, max_depth)| ScrollBin { label, min_depth, max_depth, views: 0 });
+    let mut reading = Reading::default();
+    // The cities of each country.
+    let mut places: BTreeMap<String, BTreeMap<String, Tally>> = BTreeMap::new();
+    let mut browsers: BTreeMap<String, Tally> = BTreeMap::new();
+    let mut systems: BTreeMap<String, Tally> = BTreeMap::new();
+    let mut devices: BTreeMap<String, Tally> = BTreeMap::new();
+    let offset = report.tz_offset;
     let sql = format!(
-        "SELECT {READING_COUNTS}{}{} FROM {} WHERE {views} AND (engaged_ms > 0 OR scroll_depth IS NOT NULL)",
-        counts("engaged_ms", "engaged_ms > 0", 1000, &ENGAGEMENT),
-        counts("scroll_depth", "scroll_depth IS NOT NULL", 1, &SCROLL),
+        "SELECT unixepoch(created_at), engaged_ms, scroll_depth, country, city, browser, os, device
+      FROM {} WHERE {views}",
         scope.events
     );
 
     scope.each(false, &sql, |row| {
-        report.reader_totals.reading = reading(row)?;
+        let local = row.get::<_, i64>(0)?.div_euclid(60) + offset;
+        let engaged_ms = row.get::<_, Option<i64>>(1)?.filter(|ms| *ms > 0);
+        let depth: Option<i64> = row.get(2)?;
+        let name = |column: usize| row.get_ref(column)?.as_str_or_null().map_err(rusqlite::Error::from);
 
-        for (index, (label, min_seconds, max_seconds)) in ENGAGEMENT.into_iter().enumerate() {
-            let views = row.get(2 + index)?;
+        // 1 January 1970 was a Thursday, and Monday is 0.
+        hours[(local.div_euclid(1440) + 3).rem_euclid(7) as usize][(local.rem_euclid(1440) / 60) as usize] += 1;
 
-            report.engagement.bins.push(EngagementBin { label, min_seconds, max_seconds, views });
-            report.engagement.total += views;
+        if let Some(ms) = engaged_ms
+            && let Some(bin) = engagement.iter_mut().find(|bin| bin.max_seconds.is_none_or(|max| ms < max * 1000))
+        {
+            bin.views += 1;
         }
 
-        for (index, (label, min_depth, max_depth)) in SCROLL.into_iter().enumerate() {
-            let views = row.get(2 + ENGAGEMENT.len() + index)?;
-
-            report.scroll.bins.push(ScrollBin { label, min_depth, max_depth, views });
-            report.scroll.total += views;
+        if let Some(depth) = depth
+            && let Some(bin) = scroll.iter_mut().find(|bin| bin.max_depth.is_none_or(|max| depth < max))
+        {
+            bin.views += 1;
         }
+
+        if let (Some(ms), Some(depth)) = (engaged_ms, depth) {
+            reading.reading_views += 1;
+            reading.completed_reads += i64::from(ms >= 10_000 && depth >= 90);
+        }
+
+        of_name(of_name(&mut places, name(3)?), name(4)?).add(engaged_ms);
+        of_name(&mut browsers, name(5)?).add(engaged_ms);
+        of_name(&mut systems, name(6)?).add(engaged_ms);
+        of_name(&mut devices, name(7)?).add(engaged_ms);
 
         Ok(())
-    })
+    })?;
+
+    for (day, hours) in hours.into_iter().enumerate() {
+        let hours = hours.into_iter().enumerate().filter(|(_, views)| *views > 0);
+
+        report.hours.extend(hours.map(|(hour, views)| HourRow { day, hour, views }));
+    }
+
+    report.engagement = Bins { total: engagement.iter().map(|bin| bin.views).sum(), bins: engagement.into() };
+    report.scroll = Bins { total: scroll.iter().map(|bin| bin.views).sum(), bins: scroll.into() };
+    report.reader_totals.reading = reading;
+
+    let countries = places
+        .iter()
+        .map(|(code, cities)| Country { code: code.clone(), views: cities.values().map(|tally| tally.views).sum() });
+
+    report.countries = most_viewed(countries, |country| country.views, usize::MAX);
+
+    let mut cities: Vec<City> = places
+        .into_iter()
+        .flat_map(|(country, cities)| {
+            cities.into_iter().map(move |(city, tally)| City { city, country: country.clone(), views: tally.views })
+        })
+        .collect();
+
+    cities.sort_by(|a, b| a.city.cmp(&b.city));
+    report.cities = most_viewed(cities.into_iter(), |city| city.views, 50);
+
+    let named = |names: BTreeMap<String, Tally>| {
+        most_viewed(names.into_iter().map(|(name, tally)| Named { name, views: tally.views }), |row| row.views, 10)
+    };
+
+    report.browsers = named(browsers);
+    report.operating_systems = named(systems);
+
+    let devices = devices.into_iter().map(|(name, tally)| Device {
+        name,
+        views: tally.views,
+        timed_views: tally.timed_views,
+        avg_engaged_seconds: ratio(tally.engaged_ms, tally.timed_views).map(|ms| ms / 1000.0),
+    });
+
+    report.devices = most_viewed(devices, |device| device.views, 10);
+
+    Ok(())
 }
 
 fn projects(scope: &Scope) -> rusqlite::Result<Vec<Project>> {

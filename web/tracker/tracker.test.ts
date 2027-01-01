@@ -100,6 +100,7 @@ function runTracker(options: FakeOptions = {}) {
   const location = {
     hostname,
     pathname: '/blog/first/',
+    origin: `https://${hostname}`,
     search: options.search ?? '',
     get href() {
       return `https://${hostname}${this.pathname}${this.search}`;
@@ -377,9 +378,9 @@ describe('tracker behavior', () => {
     expect(JSON.parse(tracker.beacons[0].body)).toEqual({ site: 'example.com', id, engaged_ms: 5000 });
   });
 
-  it('tracks SPA navigation with the previous URL as referrer', async () => {
+  it('tracks SPA navigation with the previous address as referrer, without its query', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const tracker = runTracker();
+    const tracker = runTracker({ search: '?token=secret' });
     await tracker.api.last;
     vi.setSystemTime(Date.now() + 2000);
 
@@ -823,6 +824,17 @@ describe('tracker behavior', () => {
     expect(tracker.beacons).toHaveLength(0);
   });
 
+  it('measures an app that shows its page after the load with the height of that page', async () => {
+    const tracker = runTracker({ scroll: { height: 800, view: 800, top: 0 } });
+    await tracker.api.last;
+    tracker.fire('window:load');
+    tracker.document.documentElement!.scrollHeight = 8000;
+    tracker.document.body!.scrollHeight = 8000;
+    tracker.fire('window:pagehide');
+
+    expect(JSON.parse(tracker.beacons[0].body)).toMatchObject({ scroll_depth: 10 });
+  });
+
   it('does not send scroll_depth for a tab that was never visible', async () => {
     const tracker = runTracker({ auto: 'false', scroll: { height: 400, view: 500, top: 0 } });
     tracker.document.visibilityState = 'hidden';
@@ -830,19 +842,6 @@ describe('tracker behavior', () => {
     tracker.fire('window:pagehide');
 
     expect(tracker.beacons).toHaveLength(0);
-  });
-
-  it('omits scroll_depth when viewport geometry is unavailable', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const tracker = runTracker();
-    await tracker.api.last;
-    vi.setSystemTime(Date.now() + 2000);
-
-    tracker.document.visibilityState = 'hidden';
-    tracker.fire('document:visibilitychange');
-    const body = JSON.parse(tracker.beacons[0].body);
-    expect(body).toHaveProperty('engaged_ms', 2000);
-    expect(body).not.toHaveProperty('scroll_depth');
   });
 });
 

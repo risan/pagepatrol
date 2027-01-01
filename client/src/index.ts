@@ -6,7 +6,7 @@ import { redactFrames, redactName, redactPath, redactText } from "./redact.js";
 
 export { STALE_FILES } from "./noise.js";
 
-export const SDK_NAME = "ooops-js/0.7.2";
+export const SDK_NAME = "ooops-js/0.7.3";
 
 const DEFAULT_FLUSH_MS = 30_000;
 const MAX_BUFFER_ISSUES = 100;
@@ -524,7 +524,7 @@ export class Client {
       if (error === undefined) {
         this.add(level, undefined, shown, undefined, undefined);
       } else {
-        this.captureException(error, { level, ...(shown && { extra: { console: shown } }) });
+        this.captureException(error, { level, ...(shown && { extra: { console: shown.slice(0, MAX_MESSAGE) } }) });
       }
     } catch {
       // Never throw into the host app.

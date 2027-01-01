@@ -1,6 +1,7 @@
 //! A whole app on a temporary database, with a clock the test moves and a mailer that sends nothing.
 
 use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, LazyLock};
 
@@ -67,8 +68,11 @@ impl TestApp {
     }
 
     pub async fn with(change: impl FnOnce(&mut Config)) -> TestApp {
+        // In memory where there is such a folder: waiting for the disk took most of the time of the tests.
+        let folder = Some(PathBuf::from("/dev/shm")).filter(|path| path.is_dir()).unwrap_or_else(std::env::temp_dir);
         // The login store refuses a folder that others may write to.
-        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let private = std::fs::Permissions::from_mode(0o700);
+        let dir = tempfile::Builder::new().permissions(private).tempdir_in(folder).unwrap();
         let mut config = Config::load(&|name| match name {
             "PAGEPATROL_PUBLIC_URL" => format!("https://{HOST}"),
             _ => String::new(),

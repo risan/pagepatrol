@@ -3,7 +3,7 @@
 use serde_json::{Map, Value};
 
 /// The version of the client in this repository. Raise it with each new one, or apps with the new one show as old.
-pub const LATEST: &str = "0.7.2";
+pub const LATEST: &str = "0.7.3";
 
 /// 1.2.3 is 1002003, so that SQL can compare versions.
 fn number_of(text: &str) -> Option<i64> {

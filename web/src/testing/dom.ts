@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
-/** Faster than the default of 50 ms for each step. */
-export const until = <T>(check: () => T) => vi.waitFor(check, { interval: 2 });
+/** Looks more often than the default of 50 ms. Waits long, because a busy computer takes seconds to load a page. */
+export const until = <T>(check: () => T) => vi.waitFor(check, { interval: 2, timeout: 10_000 });
 
 export const text = () => document.body.textContent;
 

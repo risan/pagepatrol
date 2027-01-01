@@ -10,7 +10,6 @@ export interface MetricDefinition {
   kind: MetricKind;
   unit: string;
   help: string;
-  lowerIsBetter?: boolean;
 }
 
 export interface MetricDelta {
@@ -25,7 +24,7 @@ export const metricDefinitions: MetricDefinition[] = [
     label: 'Visitors',
     kind: 'count',
     unit: 'visitors',
-    help: 'Different people, counted without cookies.',
+    help: 'Different people per day, counted without cookies.',
   },
   {
     key: 'views',
@@ -47,7 +46,6 @@ export const metricDefinitions: MetricDefinition[] = [
     kind: 'percent',
     unit: 'bounced',
     help: 'Visitors who left after one page.',
-    lowerIsBetter: true,
   },
   {
     key: 'avg_engaged_seconds',
@@ -131,8 +129,6 @@ export function metricDelta(
     return { text: 'no data before', direction: 0, tone: 'flat' };
   }
 
-  const definition = metricDefinitions.find((candidate) => candidate.key === metric);
-  const lowerIsBetter = definition?.lowerIsBetter ?? false;
   if (metric === 'bounce_rate') {
     const points = Math.round((current - previous) * 100);
     if (points === 0) {
@@ -143,13 +139,13 @@ export function metricDelta(
     return {
       text: `${points > 0 ? '+' : ''}${points} pts`,
       direction,
-      tone: lowerIsBetter ? (direction < 0 ? 'good' : 'bad') : direction > 0 ? 'good' : 'bad',
+      tone: direction < 0 ? 'good' : 'bad',
     };
   }
 
   if (previous === 0) {
     return current > 0
-      ? { text: 'new', direction: 1, tone: lowerIsBetter ? 'bad' : 'good' }
+      ? { text: 'new', direction: 1, tone: 'good' }
       : { text: 'none before', direction: 0, tone: 'flat' };
   }
 
@@ -162,36 +158,11 @@ export function metricDelta(
   return {
     text: `${change > 0 ? '+' : ''}${Math.abs(change) > 999 ? '>999' : change}%`,
     direction,
-    tone: lowerIsBetter ? (direction < 0 ? 'good' : 'bad') : direction > 0 ? 'good' : 'bad',
+    tone: direction > 0 ? 'good' : 'bad',
   };
 }
 
-type FilterQuery = Partial<
-  Record<
-    | 'page'
-    | 'utm_source'
-    | 'utm_medium'
-    | 'utm_campaign'
-    | 'channel'
-    | 'referrer'
-    | 'device'
-    | 'browser'
-    | 'os'
-    | 'country'
-    | 'city'
-    | 'excludePage'
-    | 'excludeChannel'
-    | 'excludeReferrer'
-    | 'excludeDevice'
-    | 'excludeBrowser'
-    | 'excludeOs'
-    | 'excludeCountry'
-    | 'excludeCity',
-    unknown
-  >
->;
-
-export function canShowLikes(filters: FilterQuery): boolean {
+export function canShowLikes(filters: Record<string, unknown>): boolean {
   return ![
     filters.utm_source,
     filters.utm_medium,
@@ -312,7 +283,10 @@ function csvCell(value: string | number | null): string {
 
   let text = String(value);
   const firstVisibleCharacter = text.trimStart().charAt(0);
-  if (typeof value === 'string' && ['=', '+', '-', '@'].includes(firstVisibleCharacter)) {
+  // A change such as +50% is no formula.
+  const isChange = /^[+-]\d+%$/.test(text);
+
+  if (typeof value === 'string' && ['=', '+', '-', '@'].includes(firstVisibleCharacter) && !isChange) {
     text = `'${text}`;
   }
 
