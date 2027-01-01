@@ -58,10 +58,6 @@ codegen-units = 1
 panic = "abort"
 strip = "symbols"
 
-# Nearly all the time of a report is SQLite's. This makes it a quarter shorter, for 0.9 MB.
-[profile.release.package.libsqlite3-sys]
-opt-level = 3
-
 # Tests hash passwords and run many reports; both are far too slow without optimization.
 [profile.dev.package.bcrypt]
 opt-level = 3
