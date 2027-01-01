@@ -26,7 +26,7 @@ use axum::routing::get;
 use serde_json::{Map, Value};
 
 use crate::app::Shared;
-use crate::http::{BodyError, Failure, error, read_body};
+use crate::http::{BodyError, Failure, error, json_object, read_body, text_of};
 
 /// Real payloads are well under 2 KB.
 const BODY_LIMIT: usize = 8 * 1024;
@@ -73,44 +73,9 @@ async fn read_object(request: Request<Body>) -> Result<Map<String, Value>, Probl
         BodyError::Broken => Problem::wrong("Invalid JSON body"),
     })?;
 
-    crate::http::json_object(&bytes)
-        .or_else(|| crate::http::json_object(&repair(&bytes)))
+    json_object(&bytes)
+        .or_else(|| json_object(text_of(bytes).as_bytes()))
         .ok_or_else(|| Problem::wrong("Invalid JSON body"))
-}
-
-/// A browser can cut a text inside an emoji and send the half as `\ud83d`. The old worker read that, and also a byte
-/// order mark at the start, but serde does not.
-fn repair(bytes: &[u8]) -> Vec<u8> {
-    let text = String::from_utf8_lossy(bytes);
-    let mut result = String::with_capacity(text.len());
-    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    let unit = |text: &str| -> Option<u32> {
-        text.strip_prefix("\\u").and_then(|hex| u32::from_str_radix(hex.get(..4)?, 16).ok())
-    };
-
-    while let Some(start) = rest.find('\\') {
-        result.push_str(&rest[..start]);
-        rest = &rest[start..];
-
-        let length = match (unit(rest), rest.get(6..).and_then(unit)) {
-            (Some(0xd800..0xdc00), Some(0xdc00..0xe000)) => 12,
-            (Some(0xd800..0xe000), _) => {
-                result.push('\u{fffd}');
-                rest = &rest[6..];
-
-                continue;
-            }
-            // Also skips the second backslash of `\\`.
-            _ => 1 + rest[1..].chars().next().map_or(0, char::len_utf8),
-        };
-
-        result.push_str(&rest[..length]);
-        rest = &rest[length..];
-    }
-
-    result.push_str(rest);
-
-    result.into_bytes()
 }
 
 /// `/api/v1/*`, the older `/api/*` aliases, and `/public/<site>`.
@@ -153,24 +118,4 @@ pub fn daily(app: &Shared) -> bool {
     }
 
     result.is_ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::repair;
-
-    #[test]
-    fn half_an_emoji_becomes_a_replacement_character() {
-        for (raw, repaired) in [
-            (r#"{"a":"x\ud83d"}"#, "{\"a\":\"x\u{fffd}\"}"),
-            (r#"{"a":"\ud83c\udf89 \udf89\n"}"#, "{\"a\":\"\\ud83c\\udf89 \u{fffd}\\n\"}"),
-            (r#"{"a":"\\ud83d"}"#, r#"{"a":"\\ud83d"}"#),
-            (r"\", r"\"),
-        ] {
-            assert_eq!(String::from_utf8(repair(raw.as_bytes())).unwrap(), repaired);
-        }
-
-        assert_eq!(repair("\u{feff}{}".as_bytes()), b"{}");
-        assert_eq!(repair(b"a\xffb"), "a\u{fffd}b".as_bytes());
-    }
 }

@@ -21,7 +21,7 @@ use serde_json::{Map, Value, json};
 use tower::ServiceExt;
 
 use crate::app::Shared;
-use crate::errors::trace;
+use crate::errors::{issues, trace};
 
 pub static SERVICE: ServiceInfo = ServiceInfo {
     command: "pagepatrol",
@@ -54,7 +54,6 @@ const LISTS: [&str; 16] = [
     "operating_systems",
     "projects",
 ];
-const DAY_MS: i64 = 86_400_000;
 
 #[derive(Clone)]
 pub struct Tools {
@@ -847,21 +846,8 @@ impl Tools {
                 }
 
                 let answer = self.issue(input.issue_id).await?;
-                let today = answer["today"].as_i64().unwrap_or_default();
-                let count = |day: i64| {
-                    let row = answer["daily"].as_array().into_iter().flatten().find(|row| row["day"] == day);
 
-                    row.map_or(Value::from(0), |row| row["count"].clone())
-                };
-                let rows: Vec<Value> = (today - days + 1..=today)
-                    .map(|day| {
-                        let date = iso(&Value::from(day * DAY_MS));
-
-                        json!({ "date": date.as_str().unwrap_or_default().get(..10), "count": count(day) })
-                    })
-                    .collect();
-
-                Ok(text(&rows.into()))
+                Ok(text(&issues::trend(&answer, days).into()))
             }
             .await,
         )

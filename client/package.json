@@ -1,6 +1,6 @@
 {
   "name": "pagepatrol-client",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,7 +8,7 @@
   },
   "scripts": {
     "export": "node export.mjs",
-    "test": "vitest run",
+    "test": "vitest run --no-isolate",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

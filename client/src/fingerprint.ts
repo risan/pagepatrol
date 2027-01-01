@@ -7,6 +7,8 @@ const TOP_FRAMES = 5;
 const MINIFIED_COLUMN = 120;
 const MINIFIED_FIRST_LINE_COLUMN = 40;
 const MAX_MESSAGE = 1000;
+// Reading a whole megabyte would stop the page for a moment.
+const MAX_SCANNED = 16_384;
 const encoder = new TextEncoder();
 
 export type Frame = { fn: string; file: string; minified: boolean };
@@ -127,6 +129,15 @@ export function messageShape(message: string): string {
   return normalizeMessage(text);
 }
 
+// V8 repeats the message above the frames, and it can hold any text.
+export function afterMessage(stack: string, message: string): string {
+  const header = `: ${message}\n`;
+  const at = stack.indexOf(header);
+  const start = at === -1 ? 0 : at + header.length;
+
+  return stack.slice(start, start + MAX_SCANNED);
+}
+
 export type FingerprintInput = {
   level: string;
   type: string;
@@ -142,7 +153,8 @@ export function fingerprintOf(input: FingerprintInput): string {
     return fnv1a64(`custom\n${parts.map(String).join("\n")}`);
   }
 
-  const frames = parseStack(input.stack ?? "").slice(0, TOP_FRAMES);
+  const message = input.message.slice(0, MAX_SCANNED);
+  const frames = parseStack(afterMessage(input.stack ?? "", input.message)).slice(0, TOP_FRAMES);
 
   if (frames.length > 0 && frames.some((frame) => frame.minified)) {
     // Without real names, unrelated errors in one bundle look the same, so the
@@ -150,12 +162,12 @@ export function fingerprintOf(input: FingerprintInput): string {
     const type = input.type.length > 3 ? input.type : "_";
     const lines = frames.map((frame) => `${stableName(frame)} ${frame.file}`);
 
-    return fnv1a64(`${input.level}\n${type}\n${lines.join("\n")}\n${messageShape(input.message)}`);
+    return fnv1a64(`${input.level}\n${type}\n${lines.join("\n")}\n${messageShape(message)}`);
   }
 
   if (frames.length > 0) {
     return fnv1a64(`${input.level}\n${input.type}\n${frames.map((frame) => `${frame.fn} ${frame.file}`).join("\n")}`);
   }
 
-  return fnv1a64(`${input.level}\n${normalizeMessage(input.message)}`);
+  return fnv1a64(`${input.level}\n${normalizeMessage(message)}`);
 }

@@ -223,15 +223,12 @@ export function stepPeriod(
     : { back: back ? String(back) : null };
 }
 
+/** Tells the newest request from older ones. Without a request, `begin` makes all earlier ones old. */
 export function createRequestSequence() {
   let sequence = 0;
 
   return {
     begin() {
-      sequence += 1;
-      return sequence;
-    },
-    invalidate() {
       sequence += 1;
       return sequence;
     },

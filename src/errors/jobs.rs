@@ -128,13 +128,14 @@ pub async fn run_alerts(app: &App) -> rusqlite::Result<()> {
 pub fn list(app: &App) -> Result<Value, Problem> {
     let sql = format!(
         "SELECT j.project_id, p.name AS project_name, j.name, j.every, j.last_at, j.due_at,
-           (j.due_at <= ? AND {WATCHED}) AS late
+           {WATCHED} AS watched, (j.due_at <= ? AND {WATCHED}) AS late
          FROM jobs j JOIN projects p ON p.id = j.project_id ORDER BY late DESC, p.name, j.name"
     );
     let mut jobs: Vec<Map<String, Value>> = app.db.get(|connection| objects(connection, &sql, [app.now()]))?;
 
     for job in &mut jobs {
         make_flag(job, "late");
+        make_flag(job, "watched");
     }
 
     Ok(json!({ "jobs": jobs }))

@@ -2,49 +2,11 @@
 
 use std::collections::HashMap;
 
-use axum::body::Bytes;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Params, Row};
 use serde::de::IgnoredAny;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
-
-/// The text of a body. JavaScript cuts an emoji in half without a word, and serde_json refuses the half that is left,
-/// so it becomes the replacement character.
-pub fn text_of(body: Bytes) -> String {
-    // A byte order mark says nothing, and serde_json refuses it.
-    let mut bytes =
-        String::from_utf8_lossy(body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&body)).into_owned().into_bytes();
-
-    drop(body);
-
-    let mut at = 0;
-
-    while let Some(offset) = bytes[at..].iter().position(|byte| *byte == b'\\') {
-        at += offset;
-
-        match unit_at(&bytes, at) {
-            None => at += 2,
-            Some(0xd800..=0xdbff) if matches!(unit_at(&bytes, at + 6), Some(0xdc00..=0xdfff)) => at += 12,
-            Some(0xd800..=0xdfff) => {
-                bytes[at + 2..at + 6].copy_from_slice(b"fffd");
-                at += 6;
-            }
-            Some(_) => at += 6,
-        }
-
-        at = at.min(bytes.len());
-    }
-
-    String::from_utf8(bytes).expect("only ASCII was changed")
-}
-
-/// The number of a `\u1234` that starts at `at`.
-fn unit_at(bytes: &[u8], at: usize) -> Option<u32> {
-    let digits = bytes.get(at..at + 6)?.strip_prefix(b"\\u")?;
-
-    digits.iter().try_fold(0, |unit, digit| Some(unit * 16 + (*digit as char).to_digit(16)?))
-}
 
 pub enum NotFields {
     BadJson,
@@ -155,26 +117,6 @@ pub fn names(json: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn half_an_emoji_becomes_the_replacement_character() {
-        for (body, text) in [
-            (r#""a\ud83d""#, "a\u{fffd}"),
-            (r#""\ude00b""#, "\u{fffd}b"),
-            (r#""\ud83d\ud83d\ude00""#, "\u{fffd}😀"),
-            (r#""\\ud83d""#, r"\ud83d"),
-            (r#""\n\u00e9""#, "\né"),
-        ] {
-            let read = text_of(Bytes::from(body));
-
-            assert_eq!(serde_json::from_str::<String>(&read).unwrap(), text, "{body}");
-        }
-
-        assert_eq!(text_of(Bytes::from_static(b"\xef\xbb\xbf{}")), "{}");
-        assert_eq!(text_of(Bytes::from_static(b"\\")), "\\");
-        assert_eq!(text_of(Bytes::from_static(b"\\u12")), "\\u12");
-        assert_eq!(text_of(Bytes::from_static(b"a\xffb")), "a\u{fffd}b");
-    }
 
     #[test]
     fn broken_json_is_told_from_another_shape() {

@@ -238,6 +238,19 @@ describe("minified builds", () => {
     expect(messageShape('User "a \\" b" left')).toBe(messageShape('User "eve" left'));
   });
 
+  it("looks only at the start of a huge message", () => {
+    const of = (end: string) => fingerprintOf({ level: "error", type: "", message: `${"state ".repeat(5000)}${end}` });
+
+    expect(of("one")).toBe(of("two"));
+  });
+
+  it("does not take a line of the message for a frame", () => {
+    const of = (message: string) =>
+      fingerprintOf({ level: "error", type: "Error", message, stack: `Error: ${message}\n    at save (https://a.test/app.js:3:5)` });
+
+    expect(of(`failed\n    at ${"x".repeat(1_000_000)}`)).toBe(of("failed"));
+  });
+
   it("keeps words and property names that tell errors apart", () => {
     const pairs = [
       ["Cannot read properties of null (reading 'id')", "Cannot read properties of null (reading 'to')"],

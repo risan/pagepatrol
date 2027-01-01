@@ -2,6 +2,8 @@
 //! takes well under a millisecond. Reports can take longer, so they get a thread and a connection
 //! of their own, one at a time, and both are gone when the report is done. That bounds the memory.
 
+use std::fs::OpenOptions;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -146,6 +148,8 @@ pub fn copy_to(database: &Path, file: &Path) -> std::result::Result<(), String> 
         let connection = Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
 
         configure(&connection, MAIN_CACHE_KB)?;
+        // SQLite fills an empty file, and would let everybody read one that it makes itself.
+        OpenOptions::new().write(true).create_new(true).mode(0o600).open(&part)?;
         connection.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
         std::fs::File::open(&part)?.sync_all()?;
         // Fails when the name was taken meanwhile. A rename would replace that file.
@@ -176,6 +180,8 @@ fn migrate(connection: &mut Connection) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
 
     #[test]
@@ -250,6 +256,7 @@ mod tests {
             Connection::open(&file).unwrap().query_row("SELECT value FROM state", [], |row| row.get(0)).unwrap();
 
         assert_eq!(value, "1");
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
         assert!(copy_to(db.path(), &file).is_err());
     }
 

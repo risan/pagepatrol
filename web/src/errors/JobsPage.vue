@@ -18,6 +18,9 @@ const { data, error, loading, kept, refresh, change } = useResource<{ jobs: Job[
 );
 const deleting = ref<Job>();
 
+/** In the order of the column: the last one comes first. */
+const STATES = ['Not watched', 'On time', 'Late'];
+
 const columns: GridColumn<Job>[] = [
   { id: 'name', label: 'Job', value: (job) => job.name, width: 'minmax(7rem, 1.6fr)' },
   { id: 'project', label: 'Site or app', value: (job) => job.project_name, width: 'minmax(6.5rem, 1.2fr)' },
@@ -39,12 +42,22 @@ const columns: GridColumn<Job>[] = [
   {
     id: 'state',
     label: 'State',
-    value: (job) => Number(job.late),
-    searchValue: (job) => (job.late ? 'late' : 'on time'),
+    value: (job) => STATES.indexOf(stateOf(job)),
+    searchValue: stateOf,
     width: 'minmax(5rem, 0.7fr)',
   },
   { id: 'actions', label: 'Actions', value: () => '', sortable: false, align: 'end', width: '4rem' },
 ];
+
+function stateOf({ late, watched }: Job) {
+  if (late) {
+    return 'Late';
+  }
+
+  // A server of an older version does not tell it.
+  return watched === false ? 'Not watched' : 'On time';
+}
+
 const late = computed(() => data.value?.jobs.filter((job) => job.late).length ?? 0);
 
 const example = `import { checkIn } from './vendor/pagepatrol/index.js';
@@ -94,6 +107,7 @@ function ago(time: number): string {
         :initial-sort="[{ id: 'state', desc: true }]"
         label="Jobs"
         empty-text="No jobs."
+        keep-page
       >
         <template #cell-name="{ row }">
           <strong>{{ row.name }}</strong>
@@ -105,7 +119,12 @@ function ago(time: number): string {
           <span v-if="row.late" class="late" :title="`Late since ${formatTime(row.due_at)}`">
             <TriangleAlertIcon :size="14" aria-hidden="true" />Late
           </span>
-          <span v-else class="on-time">On time</span>
+          <span
+            v-else
+            :class="row.watched === false ? 'muted' : 'on-time'"
+            :title="row.watched === false ? 'This environment sends no emails' : undefined"
+            >{{ stateOf(row) }}</span
+          >
         </template>
         <template #cell-actions="{ row }">
           <Tip text="Stop watching">

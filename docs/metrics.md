@@ -13,7 +13,7 @@ What each number means, how it is counted, and what is stored. All data is in on
 It also stores:
 
 - **Clicks on buttons that you named, and likes:** the name or the number, with the page, the place, the browser, and
-  the visitor hash.
+  the visitor hash. A click also keeps the source and the campaign tags of its view.
 - **Clicks on links to other websites:** the hostname, and for GitHub also the owner and the repository. With the page,
   the source, the place and the browser of the view, but no visitor hash.
 - **Visits to missing pages:** the address, and the page or website that linked there. Nothing about the visitor.

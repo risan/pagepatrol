@@ -12,10 +12,10 @@ use super::client_version::client_number;
 use super::context::bot_name;
 use super::issues::LEVELS;
 use super::jobs::{self, Job};
-use super::json::{Fields, NotFields, cut, integer_from, names, text_of, units};
+use super::json::{Fields, NotFields, cut, integer_from, names, units};
 use super::{DAY_MS, Problem, Reply, day_of, storage_full};
 use crate::app::{App, Shared};
-use crate::http::{BodyError, Query, cors, json as answer, read_body};
+use crate::http::{BodyError, Query, cors, json as answer, read_body, text_of};
 
 const MAX_BODY: usize = 65_536;
 const MAX_ITEMS: usize = 50;

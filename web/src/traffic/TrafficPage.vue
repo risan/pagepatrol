@@ -237,7 +237,7 @@ function siteQueryIsCanonical(): boolean {
 /** A quiet load changes nothing on the page until a new report is there. */
 async function loadBreakdown(quiet = false): Promise<void> {
   if (!siteQueryIsCanonical()) {
-    requestSequence.invalidate();
+    requestSequence.begin();
     reading.abort();
     loading.value = false;
     data.value = null;
@@ -410,7 +410,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  requestSequence.invalidate();
+  requestSequence.begin();
   reading.abort();
 
   if (clockTimer !== null) {

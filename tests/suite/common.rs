@@ -67,8 +67,11 @@ impl TestApp {
     }
 
     pub async fn with(change: impl FnOnce(&mut Config)) -> TestApp {
+        let mut folder = tempfile::Builder::new();
         // The login store refuses a folder that others may write to.
-        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        folder.permissions(std::fs::Permissions::from_mode(0o700));
+        // In memory where that is possible: waiting for the disk took most of the time of the tests.
+        let dir = folder.tempdir_in("/dev/shm").or_else(|_| folder.tempdir()).unwrap();
         let mut config = Config::load(&|name| match name {
             "PAGEPATROL_PUBLIC_URL" => format!("https://{HOST}"),
             _ => String::new(),

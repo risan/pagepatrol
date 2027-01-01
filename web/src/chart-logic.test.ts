@@ -116,7 +116,8 @@ describe('overview chart logic', () => {
         ['Day', 'Views'],
         ['=SUM(A1:A2)', 2],
         ['A, "quoted" day', 3],
+        ['-1+cmd', '+25%'],
       ]),
-    ).toBe('"Day","Views"\r\n"\'=SUM(A1:A2)","2"\r\n"A, ""quoted"" day","3"');
+    ).toBe('"Day","Views"\r\n"\'=SUM(A1:A2)","2"\r\n"A, ""quoted"" day","3"\r\n"\'-1+cmd","+25%"');
   });
 });

@@ -26,6 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   closeApp();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -140,7 +141,16 @@ it('moves away from an empty last page, but not because of a kept answer', async
 });
 
 it('lets nobody stop watching a job before the server confirmed the list', async () => {
-  const job = { project_id: 1, project_name: 'worker', name: 'backup', every: 60, last_at: 0, due_at: 0, late: false };
+  const job = {
+    project_id: 1,
+    project_name: 'worker',
+    name: 'backup',
+    every: 60,
+    last_at: 0,
+    due_at: 0,
+    late: false,
+    watched: true,
+  };
   answers['/errors/jobs'] = () => ({ jobs: [job] });
   await openApp('/dashboard/jobs');
   await until(() => expect(button('Stop watching backup')?.disabled).toBe(false));
@@ -159,6 +169,44 @@ it('lets nobody stop watching a job before the server confirmed the list', async
   button('Stop watching', dialog()!).click();
   await until(() => expect(dialog()).toBeNull());
   expect(button('Stop watching backup')).toBeUndefined();
+});
+
+it('does not call a job on time that nobody watches', async () => {
+  const job = { project_id: 1, project_name: 'worker', every: 60, last_at: 0, due_at: 0 };
+  answers['/errors/jobs'] = () => ({
+    jobs: [
+      { ...job, name: 'staging', late: false, watched: false },
+      { ...job, name: 'next', late: false },
+      { ...job, name: 'live', late: true, watched: true },
+    ],
+  });
+  await openApp('/dashboard/jobs');
+  await until(() => expect(text()).toContain('staging'));
+  expect(text()).toMatch(/live.*Late.*next.*On time.*staging.*Not watched/s);
+});
+
+it('keeps the event on the screen when a newer one arrives', async () => {
+  const sample = (slot: number, ts: number) => ({
+    slot,
+    ts,
+    release: null,
+    environment: null,
+    data: { stack: `at ${ts}` },
+  });
+  const answer = (...samples: object[]) => ({ issue: issue(11), samples, daily: [], today: 20_800 });
+  answers['/errors/issues/11'] = () => answer(sample(1, 200), sample(0, 100));
+  await openApp('/dashboard/errors/11');
+  await until(() => expect(text()).toContain('1 of 2'));
+  button('Older event').click();
+  await until(() => expect(text()).toContain('2 of 2'));
+
+  answers['/errors/issues/11'] = () => answer(sample(2, 300), sample(1, 200), sample(0, 100));
+  // Old numbers are read again when the tab is shown.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() + 6 * 60_000);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await until(() => expect(text()).toContain('3 of 3'));
+  expect(text()).toContain('at 100');
 });
 
 it('shows which website is down and why, and one that never answered without an alarm', async () => {

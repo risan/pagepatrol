@@ -182,6 +182,7 @@ const columns: GridColumn<Row>[] = [
       :initial-sort="[{ id: 'name', desc: false }]"
       label="sites"
       empty-text="No sites yet. Choose Add site to add your first website or app."
+      keep-page
     >
       <template #cell-name="{ row }">
         <span class="name">

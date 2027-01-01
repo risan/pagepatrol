@@ -1,12 +1,12 @@
 import { type Breadcrumb, displayContext, observeBrowser } from "./breadcrumbs.js";
-import { fingerprintOf } from "./fingerprint.js";
+import { afterMessage, fingerprintOf } from "./fingerprint.js";
 import { matchesAny, usablePatterns } from "./noise.js";
 import { installConsoleCapture, installDefaultHooks, safeString } from "./platform.js";
 import { redactFrames, redactName, redactPath, redactText } from "./redact.js";
 
 export { STALE_FILES } from "./noise.js";
 
-export const SDK_NAME = "ooops-js/0.7.2";
+export const SDK_NAME = "ooops-js/0.7.3";
 
 const DEFAULT_FLUSH_MS = 30_000;
 const MAX_BUFFER_ISSUES = 100;
@@ -27,7 +27,6 @@ const MAX_CAUSE_MESSAGE = 300;
 const MAX_CAUSE_FRAMES = 8;
 const MAX_CAUSE_FIELDS = 10;
 const MAX_LINE = 1000;
-const MAX_STACK_SCAN = 16_384;
 const BACKOFF_START_MS = 5000;
 const BACKOFF_MAX_MS = 300_000;
 const DEFAULT_RETRY_AFTER_S = 60;
@@ -174,15 +173,6 @@ function hasHeader(stack: string, message: string): boolean {
   const at = stack.indexOf(`: ${message}\n`);
 
   return at !== -1 && /^[\w$]+$/.test(stack.slice(0, at));
-}
-
-// V8 repeats the message above the frames, and it can hold any text.
-function afterMessage(stack: string, message: string): string {
-  const header = `: ${message}\n`;
-  const at = stack.indexOf(header);
-  const start = at === -1 ? 0 : at + header.length;
-
-  return stack.slice(start, start + MAX_STACK_SCAN);
 }
 
 // One line for the error and one for each frame, all short enough for the
@@ -524,7 +514,7 @@ export class Client {
       if (error === undefined) {
         this.add(level, undefined, shown, undefined, undefined);
       } else {
-        this.captureException(error, { level, ...(shown && { extra: { console: shown } }) });
+        this.captureException(error, { level, ...(shown && { extra: { console: shown.slice(0, MAX_MESSAGE) } }) });
       }
     } catch {
       // Never throw into the host app.
